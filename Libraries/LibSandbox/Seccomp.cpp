@@ -3108,6 +3108,16 @@ void SeccompPolicy::allow_signals()
     append(SECCOMP_ALLOW);
     append(SECCOMP_LOAD_SYSCALL_NR);
 #endif
+#if defined(AK_OS_ANDROID) && defined(__NR_rt_tgsigqueueinfo)
+    // Bionic's abort() and raise() signal the calling thread with rt_tgsigqueueinfo(), which carries the abort message
+    // to Android's crash reports. Refused, an abort would end the process as a sandbox violation instead. Like tgkill(),
+    // it may only signal this process.
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_rt_tgsigqueueinfo, 0, 4));
+    append(SECCOMP_LOAD_ARGUMENT(0));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<u32>(getpid()), 0, 1));
+    append(SECCOMP_ALLOW);
+    append(SECCOMP_LOAD_SYSCALL_NR);
+#endif
 #ifdef __NR_tkill
     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_tkill, 0, 1));
     append(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP | emulate_tkill_trap));
