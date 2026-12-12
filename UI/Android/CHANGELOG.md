@@ -7,6 +7,18 @@ made.
 
 ## Unreleased
 
+This is a test prerelease.
+
+### Added
+- The developer tools can turn off WebGL. Tap Version in Settings five times to show them.
+- When a part of the browser crashes, its crash report goes to the system log, under the tag `Serenity`.
+
+### Fixed
+- iDEAL payments ended at "Sorry, something went wrong": pages were told that the screen was 0 by 0 pixels.
+- Rendering on the CPU, in the developer tools, had stopped doing anything. It now takes effect when the app is opened
+  again.
+- No crash reports were kept for the parts of the browser that run apart from the app.
+
 ## 0.3.2 (2026-12-12)
 
 This is a test prerelease.
