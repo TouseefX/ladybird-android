@@ -28,6 +28,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewStructure
+import android.view.WindowManager
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -797,8 +798,15 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
 
     private fun pushGeometry(w: Int, h: Int) {
         impl.setDevicePixelRatio(pageDensity(w))
+        val screen = screenSize()
+        impl.setScreenSize(screen.width(), screen.height())
         impl.setViewportGeometry(w, h)
     }
+
+    /** The size of the display, which pages read as screen.width and its kin, as it is turned now. */
+    private fun screenSize(): Rect =
+        context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
+            ?: resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)

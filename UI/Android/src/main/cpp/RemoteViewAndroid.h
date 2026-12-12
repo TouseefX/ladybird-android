@@ -79,6 +79,7 @@ public:
     void set_presentation_paused(bool);
     void set_viewport_size(int width, int height);
     void set_device_pixel_ratio(double);
+    void set_screen_size(int width, int height);
     void set_has_focus(bool);
     void set_visible(bool);
 
@@ -172,6 +173,7 @@ private:
     // The size of the frame last copied into the window, which its own buffer has.
     Gfx::IntSize m_window_buffer_size;
     Gfx::IntSize m_viewport_size;
+    Gfx::IntSize m_screen_size;
     double m_device_pixel_ratio { 1.0 };
     bool m_presentation_paused { false };
     bool m_input_method_enabled { false };

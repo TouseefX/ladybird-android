@@ -235,6 +235,11 @@ LADYBIRD_JNI(void, nativeSetDevicePixelRatio, JNIEnv*, jobject, jlong instance, 
     view_from(instance).set_device_pixel_ratio(ratio);
 }
 
+LADYBIRD_JNI(void, nativeSetScreenSize, JNIEnv*, jobject, jlong instance, jint w, jint h)
+{
+    view_from(instance).set_screen_size(w, h);
+}
+
 LADYBIRD_JNI(void, nativeSetHasFocus, JNIEnv*, jobject, jlong instance, jboolean has_focus)
 {
     view_from(instance).set_has_focus(has_focus);

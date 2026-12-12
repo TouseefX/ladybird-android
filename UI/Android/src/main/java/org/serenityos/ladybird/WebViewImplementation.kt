@@ -110,6 +110,7 @@ class WebViewImplementation(private val view: WebView) {
         nativeScrollGesture(nativeInstance, phase, x, y, rawX, rawY, deltaX, deltaY)
         fun setViewportGeometry(w: Int, h: Int) = nativeSetViewportGeometry(nativeInstance, w, h)
     fun setDevicePixelRatio(ratio: Float) = nativeSetDevicePixelRatio(nativeInstance, ratio)
+    fun setScreenSize(w: Int, h: Int) = nativeSetScreenSize(nativeInstance, w, h)
     fun setHasFocus(focus: Boolean) = nativeSetHasFocus(nativeInstance, focus)
     fun setVisible(visible: Boolean) = nativeSetVisible(nativeInstance, visible)
 
@@ -349,6 +350,7 @@ class WebViewImplementation(private val view: WebView) {
     private external fun nativeSetPresentationPaused(instance: Long, paused: Boolean)
     private external fun nativeSetViewportGeometry(instance: Long, w: Int, h: Int)
     private external fun nativeSetDevicePixelRatio(instance: Long, ratio: Float)
+    private external fun nativeSetScreenSize(instance: Long, w: Int, h: Int)
     private external fun nativeSetHasFocus(instance: Long, focus: Boolean)
     private external fun nativeSetVisible(instance: Long, visible: Boolean)
     private external fun nativeLoadURL(instance: Long, url: String)

@@ -427,6 +427,17 @@ void RemoteViewAndroid::set_device_pixel_ratio(double device_pixel_ratio)
         HubConnection::the().async_view_set_viewport(m_view_id, Web::DevicePixelSize { m_viewport_size.width(), m_viewport_size.height() }, m_device_pixel_ratio);
 }
 
+void RemoteViewAndroid::set_screen_size(int width, int height)
+{
+    if (width <= 0 || height <= 0 || m_screen_size == Gfx::IntSize { width, height })
+        return;
+    m_screen_size = { width, height };
+    // The app shares the phone's one display with the system's bars, and like Chrome on Android, pages are told that
+    // all of it is available. Some reject a screen with no room, such as iDEAL's payment page.
+    Web::DevicePixelRect screen { 0, 0, width, height };
+    HubConnection::the().async_view_set_screen_rects(m_view_id, { .rects = { screen }, .available_rects = { screen }, .main_screen_index = 0 });
+}
+
 void RemoteViewAndroid::set_has_focus(bool has_focus)
 {
     HubConnection::the().async_view_set_has_system_focus(m_view_id, has_focus);
