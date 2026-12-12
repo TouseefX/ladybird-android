@@ -183,7 +183,13 @@ ErrorOr<NonnullOwnPtr<CrashReport>> CrashReport::create(ProcessType process_type
     //     temporary file on other platforms, only its owner can read and write it.
     auto fd = TRY(Core::System::anon_create(build_description_offset + sizeof(u32) + maximum_build_description_length, O_CLOEXEC, Core::System::AllowSealing::Yes));
     auto file = TRY(Core::File::adopt_fd(fd, Core::File::OpenMode::ReadWrite));
+#        if defined(AK_OS_ANDROID)
+    // Android doesn't let apps change the mode of anonymous memory. Nothing can open it by a path, so the handle that
+    // the processes pass between them is the only way to it.
+    (void)Core::System::fchmod(fd, 0600);
+#        else
     TRY(Core::System::fchmod(fd, 0600));
+#        endif
     TRY(Core::System::fcntl(fd, F_ADD_SEALS, static_cast<uintptr_t>(F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL)));
 #    else
     auto pattern = ByteString::formatted("{}/ladybird-crash-XXXXXX", Core::StandardPaths::tempfile_directory());
@@ -388,6 +394,12 @@ ErrorOr<void> CrashReport::save(int exit_status, ByteString const& path, Optiona
         builder.append("Unavailable: the process exited without a captured native stack.\n"sv);
     builder.append("\nStacks may be partial.\n"sv);
 
+#if defined(AK_OS_ANDROID)
+    // Android's own crash reports don't see a helper that our handler ended, and the app's reports can't be read from
+    // outside it, so the system's log is where someone looking into a crash can find what happened.
+    for (auto line : builder.string_view().lines())
+        warnln("{}", line);
+#endif
     m_saved_name = TRY(CrashReportStore { path }.store_report(m_process_type, builder.string_view(), crashed_time));
     return {};
 }
