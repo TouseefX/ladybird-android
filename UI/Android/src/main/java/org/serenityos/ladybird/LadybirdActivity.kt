@@ -567,6 +567,8 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         // one. Phones whose kernel gives a process 512 GiB (39-bit addresses) run out of it from the fifth thread on.
         nativeSetEnvironment("LIBJS_JIT", if (store.forbidNewCode) "off" else "compile-threads=2")
         nativeSetEnvironment("LADYBIRD_DISABLE_SANDBOX", if (store.sandbox) null else "1")
+        nativeSetEnvironment("LADYBIRD_FORCE_CPU_PAINTING", if (store.cpuPainting) "1" else null)
+        nativeSetEnvironment("LADYBIRD_DISABLE_WEBGL", if (store.webgl) null else "1")
         nativeSetEnvironment("MEMTAG_OPTIONS", if (store.memoryTagging && nativeSupportsMemoryTagging()) "async" else null)
     }
 
@@ -3366,6 +3368,9 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                     chooseSetting("Let tabs share a process", processes.values.toTypedArray(), processes.keys.toList(), settings.tabProcesses) { settings.setTabProcesses(it) }
                 }
                 link(R.drawable.ic_speed, "Rendering", if (store.cpuPainting) "CPU" else "GPU (Vulkan)") { chooseRenderer() }
+                toggle(R.drawable.ic_code, "WebGL", "Lets pages draw with the GPU. Takes effect when the app is opened again.", store.webgl) {
+                    store.webgl = it
+                }
                 toggle(R.drawable.ic_speed, "Show frame rate", checked = store.showFrameRate) {
                     store.showFrameRate = it
                     updateFrameRateOverlay()
@@ -4068,13 +4073,8 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                 if (cpu == store.cpuPainting)
                     return@setSingleChoiceItems
                 store.cpuPainting = cpu
-                // Each tab's process picks its renderer when it starts, so restart them: background tabs reload
-                // when shown, and the active tab reloads now.
-                for (tab in tabs)
-                    tab.discard()
-                activeTab?.let { activateTab(it) }
                 refreshSettingsPages()
-                Snackbar.make(binding.content, "Pages now render on the ${if (cpu) "CPU" else "GPU"}", Snackbar.LENGTH_SHORT).show()
+                Snackbar.make(binding.content, "Pages render on the ${if (cpu) "CPU" else "GPU"} once the app is closed and opened again", Snackbar.LENGTH_LONG).show()
             }
             .showAsScreen { chooseRenderer() }
     }

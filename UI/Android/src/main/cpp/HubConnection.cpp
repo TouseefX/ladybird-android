@@ -84,6 +84,8 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
     arguments.append(ByteString::formatted("--ui-pid={}", Core::System::getpid()));
     if (getenv("LADYBIRD_DISABLE_SANDBOX"))
         arguments.append("--disable-sandbox"sv);
+    if (getenv("LADYBIRD_FORCE_CPU_PAINTING"))
+        arguments.append("--force-cpu-painting"sv);
     arguments.extend(move(extra_arguments));
 
     Core::ProcessSpawnOptions spawn_options {

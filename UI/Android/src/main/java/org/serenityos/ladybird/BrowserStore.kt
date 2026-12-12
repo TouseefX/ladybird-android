@@ -52,11 +52,15 @@ class BrowserStore(context: Context) {
         get() = prefs.getBoolean("desktopSite", false)
         set(value) = prefs.edit().putBoolean("desktopSite", value).apply()
 
-    /** Rasterize pages on the CPU instead of the GPU. Read by each tab's WebContent process when it starts. */
+    /** Rasterize pages on the CPU instead of the GPU. The engine reads it when the app starts. */
     var cpuPainting: Boolean
         get() = prefs.getBoolean(KEY_CPU_PAINTING, false)
-        // commit() rather than apply(): the next WebContent process reads the file right away.
-        set(value) { prefs.edit().putBoolean(KEY_CPU_PAINTING, value).commit() }
+        set(value) = prefs.edit().putBoolean(KEY_CPU_PAINTING, value).apply()
+
+    /** Lets pages draw with WebGL. The engine reads it when the app starts. */
+    var webgl: Boolean
+        get() = prefs.getBoolean("webgl", true)
+        set(value) = prefs.edit().putBoolean("webgl", value).apply()
 
     /** Uses HTTPS where a page or an address asks for HTTP, and asks before going on without it. */
     var httpsFirst: Boolean
@@ -267,9 +271,6 @@ class BrowserStore(context: Context) {
     companion object {
         private const val MAX_HISTORY = 2000
         private const val KEY_CPU_PAINTING = "cpuPainting"
-
-        fun readCpuPainting(context: Context) =
-            context.getSharedPreferences("browser", Context.MODE_PRIVATE).getBoolean(KEY_CPU_PAINTING, false)
 
         fun isRecordable(url: String) = url.startsWith("http://") || url.startsWith("https://")
 

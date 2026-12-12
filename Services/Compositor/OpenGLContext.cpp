@@ -27,6 +27,7 @@ extern "C" {
 #include <Compositor/PaintingSurface.h>
 #include <LibGfx/Bitmap.h>
 #include <LibGfx/SharedImageBuffer.h>
+#include <stdlib.h>
 #ifdef USE_VULKAN_DMABUF_IMAGES
 #    include <LibGfx/VulkanImage.h>
 #endif
@@ -251,6 +252,9 @@ OwnPtr<OpenGLContext> OpenGLContext::create(RefPtr<Gfx::SkiaBackendContext> skia
 {
 #ifdef ENABLE_WEBGL
 #    if defined(AK_OS_ANDROID)
+    // The app's settings can turn WebGL off, which keeps the system's OpenGL ES driver out of the Compositor.
+    if (getenv("LADYBIRD_DISABLE_WEBGL"))
+        return {};
     bool use_cpu_painting_surface = true;
 #    else
     bool use_cpu_painting_surface = !skia_backend_context;
