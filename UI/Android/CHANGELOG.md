@@ -7,6 +7,8 @@ made.
 
 ## Unreleased
 
+## 0.3.3 (2026-12-12)
+
 This is a test prerelease.
 
 ### Added
