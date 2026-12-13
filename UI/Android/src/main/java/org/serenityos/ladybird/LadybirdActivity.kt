@@ -216,9 +216,13 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
 
         if (!adoptTabs())
             restoreTabs()
+        // The shortcut that opened the app may be an old one, made before shortcuts carried the secret.
+        acceptsShortcutWithoutToken = !store.shortcutsHaveToken
+        addTokenToShortcuts()
         // A new activity for the same task still has the intent of the first one, whose page is among the tabs.
         if (sharedSiteNotifications?.handleClick(intent) != true && (savedInstanceState == null || tabs.isEmpty()))
             openUrlFromIntent(intent)
+        acceptsShortcutWithoutToken = false
         if (tabs.isEmpty())
             createTab(null, activate = true)
 
@@ -261,12 +265,14 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             return
         }
         val url = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
-        // The user put a shortcut of their own on the home screen, which isn't a link from another app.
-        val fromShortcut = intent.getBooleanExtra(EXTRA_FROM_SHORTCUT, false)
+        // The user put a shortcut of their own on the home screen, which isn't a link from another app. Other apps can't
+        // know the secret that it carries.
+        val fromShortcut = intent.getStringExtra(EXTRA_SHORTCUT_TOKEN) == store.shortcutToken ||
+            (acceptsShortcutWithoutToken && intent.getBooleanExtra(EXTRA_FROM_SHORTCUT, false))
         if (url.scheme?.lowercase() !in setOf("http", "https") || url.host.isNullOrEmpty())
             return
-        // Any app can name an installed site, but only the site's own addresses open as it.
-        val webApp = intent.getStringExtra(EXTRA_WEB_APP)?.let { webApps[it] }?.takeIf { it.isInScope(url.toString()) }
+        // Only a shortcut opens an installed site, and only on the site's own addresses.
+        val webApp = intent.getStringExtra(EXTRA_WEB_APP)?.takeIf { fromShortcut }?.let { webApps[it] }?.takeIf { it.isInScope(url.toString()) }
         if (webApp != null) {
             openWebApp(webApp, url.toString())
             return
@@ -289,6 +295,25 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrEmpty())
             return null
         return url
+    }
+
+    /** Whether an old shortcut, without the secret, is still taken for one: only while the app starts from it. */
+    private var acceptsShortcutWithoutToken = false
+
+    /** Adds the secret, once, to the shortcuts on the home screen that were made before shortcuts carried it. */
+    private fun addTokenToShortcuts() {
+        if (store.shortcutsHaveToken)
+            return
+        runCatching {
+            val shortcuts = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+            val updated = shortcuts.pinnedShortcuts.mapNotNull { info ->
+                val intent = info.intent?.takeIf { it.getBooleanExtra(EXTRA_FROM_SHORTCUT, false) } ?: return@mapNotNull null
+                val withToken = Intent(intent).putExtra(EXTRA_SHORTCUT_TOKEN, store.shortcutToken).apply { removeExtra(EXTRA_FROM_SHORTCUT) }
+                android.content.pm.ShortcutInfo.Builder(this, info.id).setIntent(withToken).build()
+            }
+            if (updated.isEmpty() || shortcuts.updateShortcuts(updated))
+                store.shortcutsHaveToken = true
+        }.onFailure { android.util.Log.w("Ladybird", "Couldn't update the home screen shortcuts: ${it.message}") }
     }
 
     /** Shows the installed site's tab, as it was left, or opens one for it. */
@@ -350,8 +375,19 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
 
     override fun onStop() {
         super.onStop()
+        trimEngineLog()
         // Such as when the picture-in-picture window was closed, which stops the activity without pausing it again.
         activeTab?.view?.impl?.takeIf { it.isInitialized }?.setVisible(false)
+    }
+
+    /**
+     * Empties the log of the engine's processes (HubConnection.cpp) once it's too big: it grows for as long as they run,
+     * and what they write can name pages, incognito ones too.
+     */
+    private fun trimEngineLog() {
+        val log = File(cacheDir, "ladybird.log")
+        if (log.length() > MAX_ENGINE_LOG_BYTES)
+            runCatching { java.io.RandomAccessFile(log, "rw").use { it.setLength(0) } }
     }
 
     override fun onUserLeaveHint() {
@@ -410,6 +446,9 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         // Pages wait for the answers to these.
         for (dialog in pageDialogs.keys.toList())
             dialog.dismiss()
+        for (waiting in waitingPageDialogs.values.flatten())
+            waiting.dismiss()
+        waitingPageDialogs.clear()
         if (isChangingConfigurations) {
             for (tab in tabs)
                 tab.detach()
@@ -1090,6 +1129,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         if (fullscreenTab === tab)
             exitFullscreen(byUser = true)
         val wasActive = activeTab === tab
+        waitingPageDialogs.remove(tab)
         tab.close()
         tabs.removeAt(index)
         if (undoable)
@@ -1418,6 +1458,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         updateToolbar()
         updateTabCount()
         applyChromeColors()
+        binding.root.post { showWaitingPageDialogs() }
     }
 
     private fun updateTabCount() {
@@ -1496,12 +1537,12 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
     private val dangerColor get() =
         if (ColorUtils.calculateLuminance(binding.urlField.currentTextColor) > 0.5) Color.rgb(255, 180, 171) else Color.rgb(179, 38, 30)
 
-    /** Keeps incognito pages out of the pictures that Android keeps of recent apps. */
+    /** Keeps incognito pages out of screenshots, screen recordings and the pictures that Android keeps of recent apps. */
     private fun updateScreenshotPolicy() {
         val showsIncognito = activeTab?.isIncognito == true || (binding.tabSwitcher.root.isVisible && switcherShowsIncognito)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             setRecentsScreenshotEnabled(!showsIncognito)
-        else if (showsIncognito)
+        if (showsIncognito)
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -1874,7 +1915,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             }
         }
         item(R.drawable.ic_download, if (isImage) "Download image" else "Download link") {
-            onTabDownload(tab, url, "", "")
+            downloadFromTab(tab, url, "", "", byUser = true)
         }
         // The image's pixels, which the page reads when they're asked for: no download, and it works for images that
         // only the page could fetch.
@@ -1919,38 +1960,82 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             .show()
     }
 
-    override fun onTabAlert(tab: Tab, message: String) {
+    override fun onTabAlert(tab: Tab, message: String): Unit = showPageDialog(tab, { tab.view?.impl?.alertClosed() }) {
+        val stop = stopDialogsBox(tab)
         menuDialog()
             .setTitle(dialogTitle(tab))
             .setMessage(message)
+            .apply { stop?.let { setView(pageDialogView(it)) } }
             .setPositiveButton(android.R.string.ok, null)
-            .showForPage({ tab.view?.impl?.alertClosed() }) { onTabAlert(tab, message) }
+            .showForPage({ stopDialogsIfChecked(tab, stop); tab.view?.impl?.alertClosed() }) { onTabAlert(tab, message) }
     }
 
-    override fun onTabConfirm(tab: Tab, message: String) {
+    override fun onTabConfirm(tab: Tab, message: String): Unit = showPageDialog(tab, { tab.view?.impl?.confirmClosed(false) }) {
+        val stop = stopDialogsBox(tab)
         var accepted = false
         menuDialog()
             .setTitle(dialogTitle(tab))
             .setMessage(message)
+            .apply { stop?.let { setView(pageDialogView(it)) } }
             .setPositiveButton(android.R.string.ok) { _, _ -> accepted = true }
             .setNegativeButton(android.R.string.cancel, null)
-            .showForPage({ tab.view?.impl?.confirmClosed(accepted) }) { onTabConfirm(tab, message) }
+            .showForPage({ stopDialogsIfChecked(tab, stop); tab.view?.impl?.confirmClosed(accepted) }) { onTabConfirm(tab, message) }
     }
 
-    override fun onTabPrompt(tab: Tab, message: String, default: String) {
+    override fun onTabPrompt(tab: Tab, message: String, default: String): Unit = showPageDialog(tab, { tab.view?.impl?.promptClosed(null) }) {
+        val stop = stopDialogsBox(tab)
         val input = EditText(this).apply { setText(default) }
-        val frame = FrameLayout(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(input)
-        }
         var response: String? = null
         menuDialog()
             .setTitle(dialogTitle(tab))
             .setMessage(message)
-            .setView(frame)
+            .setView(pageDialogView(input, stop))
             .setPositiveButton(android.R.string.ok) { _, _ -> response = input.text.toString() }
             .setNegativeButton(android.R.string.cancel, null)
-            .showForPage({ tab.view?.impl?.promptClosed(response) }) { onTabPrompt(tab, message, input.text.toString()) }
+            .showForPage({ stopDialogsIfChecked(tab, stop); tab.view?.impl?.promptClosed(response) }) { onTabPrompt(tab, message, input.text.toString()) }
+    }
+
+    /** Dialogs of pages in tabs that aren't on screen, which wait for the user to go to their tab. */
+    private class WaitingPageDialog(val show: () -> Unit, val dismiss: () -> Unit)
+    private val waitingPageDialogs = mutableMapOf<Tab, MutableList<WaitingPageDialog>>()
+
+    /**
+     * Shows a dialog of [tab]'s page, but only over that page: the dialog of a tab that isn't on screen waits until the
+     * user goes to the tab, as over another page it would pass for that page's. A page that the user stopped from showing
+     * more dialogs gets the answer of [dismiss] at once.
+     */
+    private fun showPageDialog(tab: Tab, dismiss: () -> Unit, show: () -> Unit) {
+        if (tab.blocksPageDialogs) {
+            dismiss()
+            return
+        }
+        if (tab !== activeTab || binding.tabSwitcher.root.isVisible) {
+            waitingPageDialogs.getOrPut(tab) { mutableListOf() }.add(WaitingPageDialog({ showPageDialog(tab, dismiss, show) }, dismiss))
+            return
+        }
+        tab.pageDialogCount++
+        show()
+    }
+
+    private fun showWaitingPageDialogs() {
+        val tab = activeTab?.takeIf { !binding.tabSwitcher.root.isVisible } ?: return
+        waitingPageDialogs.remove(tab)?.forEach { it.show() }
+    }
+
+    /** From a page's second dialog on, a box that stops it from showing more, as a page could show them without end. */
+    private fun stopDialogsBox(tab: Tab): CheckBox? =
+        if (tab.pageDialogCount > 1) CheckBox(this).apply { text = "Don't let this page show more dialogs" } else null
+
+    private fun stopDialogsIfChecked(tab: Tab, box: CheckBox?) {
+        if (box?.isChecked == true)
+            tab.blocksPageDialogs = true
+    }
+
+    private fun pageDialogView(vararg views: View?): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(8), dp(20), 0)
+        for (view in views.filterNotNull())
+            addView(view)
     }
 
     /** The dialogs of pages, which wait until they're closed, and what shows them again. */
@@ -1967,6 +2052,18 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         }
         dialog.show()
         return dialog
+    }
+
+    /**
+     * Has the buttons that allow something (positive and neutral) of a dialog that a page brought up ignore taps for a
+     * moment after it shows. A page could otherwise have the user tap twice, quickly, where the button will come.
+     */
+    private fun Dialog.holdAllowingButtons() {
+        val dialog = this as? androidx.appcompat.app.AlertDialog ?: return
+        val buttons = listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEUTRAL).mapNotNull { dialog.getButton(it) }
+        for (button in buttons)
+            button.isEnabled = false
+        binding.root.postDelayed({ buttons.forEach { it.isEnabled = true } }, DIALOG_BUTTON_DELAY_MS)
     }
 
     private fun dialogTitle(tab: Tab) = "${BrowserStore.hostOf(tab.url)} says"
@@ -2308,6 +2405,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                 tab.view?.impl?.answerPermissionRequest(answerId, if (granted) outcome else WebViewImplementation.PROMPT_DISMISSED)
             }
         }) { onTabPermissionRequest(tab, answerId, permission, origin, systemDenied) }
+        dialog.holdAllowingButtons()
         permissionPrompts[tab] = dialog
     }
 
@@ -2411,20 +2509,83 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
     // --- Downloads ---
 
     override fun onTabDownload(tab: Tab, url: String, contentDisposition: String, mimeType: String) {
+        downloadFromTab(tab, url, contentDisposition, mimeType, byUser = false)
+        // A tab opened only to fetch the file (a target=_blank link to it) has nothing to show; close it.
+        if (tab.hasNoPage && tab.openerId != null && tabs.any { it.id == tab.openerId })
+            binding.root.post { closeTab(tab) }
+    }
+
+    /** Downloads a file of a page, [byUser] when the user chose to rather than the page. */
+    private fun downloadFromTab(tab: Tab, url: String, contentDisposition: String, mimeType: String, byUser: Boolean) {
+        val referrer = tab.url
+        askBeforeDownload(tab, Downloads.fileNameFor(url, contentDisposition, mimeType), mimeType, byUser) {
+            startDownload(tab, url, contentDisposition, mimeType, referrer)
+        }
+    }
+
+    /**
+     * Asks before a download goes into the Downloads folder: for each file after the first that the page in [tab]
+     * downloads by itself, which could fill the folder or hide an app among the files, and for a file that can install
+     * an app. Then [keep] or [refuse] it.
+     */
+    private fun askBeforeDownload(tab: Tab?, fileName: String, mimeType: String, byUser: Boolean, refuse: () -> Unit = {}, keep: () -> Unit) {
+        val site = tab?.let { BrowserStore.hostOf(it.url) }
+        if (tab != null && !byUser && !tab.allowsPageDownloads && tab.pageDownloadCount > 0) {
+            if (tab.blocksPageDownloads) {
+                Snackbar.make(binding.content, "Blocked a download of $site", Snackbar.LENGTH_LONG).show()
+                refuse()
+                return
+            }
+            var allowed = false
+            val dialog = menuDialog()
+                .setTitle("Let $site download several files?")
+                .setMessage("It wants to download $fileName too.")
+                .setPositiveButton("Allow") { _, _ -> allowed = true }
+                .setNegativeButton("Block", null)
+                .create()
+            dialog.setOnDismissListener {
+                if (allowed) {
+                    tab.allowsPageDownloads = true
+                    askBeforeDownload(tab, fileName, mimeType, byUser, refuse, keep)
+                } else {
+                    tab.blocksPageDownloads = true
+                    refuse()
+                }
+            }
+            dialog.show()
+            dialog.holdAllowingButtons()
+            return
+        }
+        if (tab != null && !byUser)
+            tab.pageDownloadCount++
+        if (Downloads.installsApp(fileName, mimeType)) {
+            var accepted = false
+            val dialog = menuDialog()
+                .setTitle("Download $fileName?")
+                .setMessage("This file can install an app on your phone. Only install apps from sources you trust.")
+                .setPositiveButton("Download") { _, _ -> accepted = true }
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+            dialog.setOnDismissListener { if (accepted) keep() else refuse() }
+            dialog.show()
+            dialog.holdAllowingButtons()
+            return
+        }
+        keep()
+    }
+
+    private fun startDownload(tab: Tab, url: String, contentDisposition: String, mimeType: String, referrer: String) {
         // FIXME: Have the Hub download links too, so that it sends the page's cookies.
         val cookies: String? = null
         val userAgent = WebViewImplementation.userAgent(!store.desktopSiteByDefault)
         try {
-            val entry = downloads.start(downloadUrl(tab, url), contentDisposition, mimeType, cookies, userAgent, tab.url, tab.isIncognito)
+            val entry = downloads.start(downloadUrl(tab, url), contentDisposition, mimeType, cookies, userAgent, referrer, tab.isIncognito)
             Snackbar.make(binding.content, "Downloading ${entry.fileName}", Snackbar.LENGTH_LONG)
                 .setAction(R.string.downloads) { showDownloads() }
                 .show()
         } catch (e: Exception) {
             Snackbar.make(binding.content, "Couldn't download: ${e.message ?: url}", Snackbar.LENGTH_LONG).show()
         }
-        // A tab opened only to fetch the file (a target=_blank link to it) has nothing to show; close it.
-        if (tab.hasNoPage && tab.openerId != null && tabs.any { it.id == tab.openerId })
-            binding.root.post { closeTab(tab) }
     }
 
     private fun openDownload(entry: Downloads.Entry) {
@@ -2774,11 +2935,13 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         if (activeTab == null || tabs.isEmpty())
             createTab(null, activate = true)
         applyChromeColors()
+        showWaitingPageDialogs()
     }
 
     private fun closeAllTabs(incognito: Boolean) {
         for (tab in tabs.filter { it.isIncognito == incognito }) {
             val index = tabs.indexOf(tab)
+            waitingPageDialogs.remove(tab)
             tab.close()
             // Closing all incognito tabs is meant to leave nothing of them, so it can't be undone.
             if (!incognito)
@@ -3695,6 +3858,9 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                 stopEditingUrl()
             fullscreenTab = tab
             applyFullscreenChrome(true)
+            // Without the toolbar, a page could draw one of its own with any address; say whose page fills the screen. A
+            // toast, which Android draws over everything, as a snackbar doesn't show over the page in full screen.
+            Toast.makeText(this, "${BrowserStore.hostOf(tab.url)} is full screen. Go back to leave.", Toast.LENGTH_LONG).show()
         }
         // The page lays itself out for the screen once the window has its new size.
         binding.root.post { tab.view?.impl?.takeIf { it.isInitialized && tab === fullscreenTab }?.setIsFullscreen(true) }
@@ -3844,7 +4010,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                 val intent = Intent(this, LadybirdActivity::class.java)
                     .setAction(Intent.ACTION_VIEW)
                     .setData(android.net.Uri.parse(installed.startUrl))
-                    .putExtra(EXTRA_FROM_SHORTCUT, true)
+                    .putExtra(EXTRA_SHORTCUT_TOKEN, store.shortcutToken)
                     .putExtra(EXTRA_WEB_APP, installed.id)
                 val info = android.content.pm.ShortcutInfo.Builder(this, "app:${installed.id.hashCode()}")
                     .setShortLabel(installed.shortName)
@@ -3875,7 +4041,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             val intent = Intent(this, LadybirdActivity::class.java)
                 .setAction(Intent.ACTION_VIEW)
                 .setData(android.net.Uri.parse(url))
-                .putExtra(EXTRA_FROM_SHORTCUT, true)
+                .putExtra(EXTRA_SHORTCUT_TOKEN, store.shortcutToken)
             val label = name.trim().ifBlank { BrowserStore.hostOf(url) }
             val info = android.content.pm.ShortcutInfo.Builder(this, "site:${url.hashCode()}:${System.currentTimeMillis()}")
                 .setShortLabel(label)
@@ -4354,22 +4520,30 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
     private fun onDownloadChanged(id: Long, url: String, destination: String, status: Int, downloaded: Long, total: Long, isPrivate: Boolean) {
         if (!hubDownloadsAnnounced.contains(id) && status == 0) {
             hubDownloadsAnnounced.add(id)
+            // The Hub doesn't say which page started the download: take it for the one on screen.
+            activeTab?.let { hubDownloadTabs[id] = it }
             Snackbar.make(binding.content, "Downloading ${File(destination).name}", Snackbar.LENGTH_SHORT).show()
         }
         when (status) {
             2 -> {
                 hubDownloadsAnnounced.remove(id)
-                try {
-                    val entry = downloads.importFile(File(destination), url, isPrivate)
-                    Snackbar.make(binding.content, "Downloaded ${entry.fileName}", Snackbar.LENGTH_LONG)
-                        .setAction("Open") { openDownload(entry) }
-                        .show()
-                } catch (e: Exception) {
-                    Snackbar.make(binding.content, "Couldn't save ${File(destination).name}: ${e.message}", Snackbar.LENGTH_LONG).show()
+                val file = File(destination)
+                val tab = hubDownloadTabs.remove(id) ?: activeTab
+                // The file stays among the app's own until it may go into the Downloads folder.
+                askBeforeDownload(tab, file.name, "", byUser = false, refuse = { file.delete() }) {
+                    try {
+                        val entry = downloads.importFile(file, url, isPrivate)
+                        Snackbar.make(binding.content, "Downloaded ${entry.fileName}", Snackbar.LENGTH_LONG)
+                            .setAction("Open") { openDownload(entry) }
+                            .show()
+                    } catch (e: Exception) {
+                        Snackbar.make(binding.content, "Couldn't save ${file.name}: ${e.message}", Snackbar.LENGTH_LONG).show()
+                    }
                 }
             }
             3, 4 -> {
                 hubDownloadsAnnounced.remove(id)
+                hubDownloadTabs.remove(id)
                 if (status == 4)
                     Snackbar.make(binding.content, "Couldn't download ${File(destination).name}", Snackbar.LENGTH_LONG).show()
             }
@@ -4400,6 +4574,8 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
     }
 
     private val hubDownloadsAnnounced = mutableSetOf<Long>()
+    /** The tab on screen when each download of the Hub started, whose page is taken for the one that started it. */
+    private val hubDownloadTabs = mutableMapOf<Long, Tab>()
 
     /** One of Geolocation's REQUEST_* kinds, with the ID of the request or watch. */
     private fun onGeolocationRequest(kind: Int, id: Long) {
@@ -4676,6 +4852,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             .showForPage({ nativeAnswerView(viewId, answerId, accepted) }) {
                 onConfirmExternalUrl(viewId, answerId, url, initiator, applicationName, isPrivate)
             }
+        dialog.holdAllowingButtons()
     }
 
     private val geolocation: Geolocation
@@ -4771,7 +4948,12 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         private val captureDeniedThisSession = BooleanArray(CAPTURE_DEVICES.count())
         private val reportedCaptureAuthorizations = IntArray(CAPTURE_DEVICES.count()) { -1 }
         /** On an intent of a shortcut that the user put on the home screen. */
+        /** How long the buttons that allow something ignore taps after the dialog shows (holdAllowingButtons()). */
+        private const val DIALOG_BUTTON_DELAY_MS = 500L
+        private const val MAX_ENGINE_LOG_BYTES = 8L * 1024 * 1024
+        /** What shortcuts carried before [EXTRA_SHORTCUT_TOKEN], which any app could send. */
         private const val EXTRA_FROM_SHORTCUT = "org.serenityos.ladybird.FROM_SHORTCUT"
+        private const val EXTRA_SHORTCUT_TOKEN = "org.serenityos.ladybird.SHORTCUT_TOKEN"
         /** A web address in shared text, which ends at the first space. */
         private val SHARED_LINK = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
         /** How much of shared text without a web address is searched for. */

@@ -7,6 +7,19 @@ explains how releases are made.
 
 ## Unreleased
 
+### Changed
+- A page that goes full screen is named on the screen, as it could draw an address bar of its own.
+- The alerts and questions of a page in a tab that isn't on screen wait until you go to the tab, rather than show over
+  another page. From a page's second one on, you can stop it from showing more.
+- The Allow buttons of a site's requests, such as for your location, ignore taps for half a second, so a page can't
+  have you tap one by accident.
+- Ladybird asks before a page downloads a second file, and before it saves a file that can install an app.
+- Incognito tabs are kept out of screenshots and screen recordings on every Android version, not only out of the
+  recent apps.
+- Other apps can no longer pass a link for one of your home screen shortcuts, which opened it outside of incognito
+  when links from other apps open in incognito.
+- The log of the engine's processes is emptied once it grows past 8 MB, as it can name the pages you visit.
+
 ## 0.3.4.1 (2026-12-13)
 
 This is a test prerelease.

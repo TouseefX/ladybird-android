@@ -97,9 +97,10 @@ ErrorOr<NonnullRefPtr<HubConnection>> HubConnection::launch(ByteString const& na
 
     // An app's standard output and error go nowhere, and Rust writes the message of a panic there. Keep what the Hub and
     // its helpers write in a log file in the cache directory instead (adb shell run-as <package> cat cache/ladybird.log).
+    // Both append, so that the app can empty the file when it grows too big (LadybirdActivity.trimEngineLog()).
     if (auto const* cache_directory = getenv("XDG_CACHE_HOME")) {
         auto log_path = ByteString::formatted("{}/ladybird.log", cache_directory);
-        spawn_options.file_actions.append(Core::FileAction::OpenFile { .path = log_path, .mode = Core::File::OpenMode::Write | Core::File::OpenMode::Truncate, .fd = STDOUT_FILENO });
+        spawn_options.file_actions.append(Core::FileAction::OpenFile { .path = log_path, .mode = Core::File::OpenMode::Write | Core::File::OpenMode::Truncate | Core::File::OpenMode::Append, .fd = STDOUT_FILENO });
         spawn_options.file_actions.append(Core::FileAction::OpenFile { .path = log_path, .mode = Core::File::OpenMode::Write | Core::File::OpenMode::Append, .fd = STDERR_FILENO });
     }
 

@@ -107,6 +107,19 @@ class BrowserStore(context: Context) {
         get() = prefs.getBoolean("externalLinksInIncognito", false)
         set(value) = prefs.edit().putBoolean("externalLinksInIncognito", value).apply()
 
+    /**
+     * A secret that the app's own home screen shortcuts carry. The activity is open to every app, and any of them could
+     * say its link comes from a shortcut, which opens outside of incognito, or as an installed site.
+     */
+    val shortcutToken: String
+        get() = prefs.getString("shortcutToken", null)
+            ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("shortcutToken", it).commit() }
+
+    /** Whether the shortcuts made before they carried [shortcutToken] have it now. */
+    var shortcutsHaveToken: Boolean
+        get() = prefs.getBoolean("shortcutsHaveToken", false)
+        set(value) = prefs.edit().putBoolean("shortcutsHaveToken", value).apply()
+
     /** Whether Global Privacy Control, which the engine leaves off, was turned on once. Then it's up to the user. */
     var turnedOnGlobalPrivacyControl: Boolean
         get() = prefs.getBoolean("turnedOnGlobalPrivacyControl", false)

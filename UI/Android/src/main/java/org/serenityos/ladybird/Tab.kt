@@ -94,6 +94,16 @@ class Tab(
      */
     private var navigatingTo: String? = null
 
+    /**
+     * What the page on screen asked for that the user can stop: dialogs (alert(), confirm(), prompt()) and downloads
+     * it started itself. A new document starts again, but not a change of the address within one (pushState).
+     */
+    var pageDialogCount = 0
+    var blocksPageDialogs = false
+    var pageDownloadCount = 0
+    var allowsPageDownloads = false
+    var blocksPageDownloads = false
+
     /** Whether this is the start of a new view on its way to the address it was asked for. */
     private fun isBlankOnTheWay(url: String) = url == ABOUT_BLANK && navigatingTo != null && navigatingTo != ABOUT_BLANK
     /** What the Hub keeps of the tab while it's unloaded, such as its sessionStorage, or -1. */
@@ -274,6 +284,13 @@ class Tab(
         // Keep showing the address that failed rather than about:error, so it can be fixed or reloaded.
         this.isErrorPage = isErrorPage
         if (url != ABOUT_ERROR) {
+            if (url != committedUrl) {
+                pageDialogCount = 0
+                blocksPageDialogs = false
+                pageDownloadCount = 0
+                allowsPageDownloads = false
+                blocksPageDownloads = false
+            }
             this.url = url
             committedUrl = url
         }

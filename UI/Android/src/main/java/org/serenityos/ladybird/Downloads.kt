@@ -203,6 +203,15 @@ class Downloads(private val context: Context) {
     companion object {
         private const val MAX_ENTRIES = 200
 
+        /** The name that [start] gives the file. */
+        fun fileNameFor(url: String, contentDisposition: String, mimeType: String) =
+            suggestedFileName(url, contentDisposition, mimeType.ifEmpty { guessMimeType(url) })
+
+        /** Whether opening the file can install an app: the kinds that Android's installer and app stores open. */
+        fun installsApp(fileName: String, mimeType: String) =
+            mimeType.equals("application/vnd.android.package-archive", ignoreCase = true) ||
+                fileName.substringAfterLast('.', "").lowercase() in setOf("apk", "apks", "apkm", "xapk", "aab")
+
         fun suggestedFileName(url: String, contentDisposition: String, mimeType: String): String {
             // A name the server (or a download attribute) gives is used as-is; guessFileName() would swap its
             // extension for one matching the MIME type (report.txt served as JSON would become report.json).
