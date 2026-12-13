@@ -3050,6 +3050,35 @@ void SeccompPolicy::allow_writable_executable_memory_mappings()
     append(SECCOMP_LOAD_SYSCALL_NR);
 }
 
+// Refuses memory that is writable and executable at once with the error that SELinux gives for it, where a policy would
+// otherwise end the process. A library that can do without it, such as a GPU driver that would only start WebGL with it,
+// then fails the one thing that wanted it.
+void SeccompPolicy::refuse_writable_executable_memory_mappings()
+{
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
+    append(SECCOMP_LOAD_ARGUMENT(2));
+    append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_WRITE | PROT_EXEC));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PROT_WRITE | PROT_EXEC, 0, 1));
+    append(SECCOMP_ERRNO(EACCES));
+    append(SECCOMP_LOAD_SYSCALL_NR);
+
+#ifdef __NR_mmap2
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap2, 0, 5));
+    append(SECCOMP_LOAD_ARGUMENT(2));
+    append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_WRITE | PROT_EXEC));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PROT_WRITE | PROT_EXEC, 0, 1));
+    append(SECCOMP_ERRNO(EACCES));
+    append(SECCOMP_LOAD_SYSCALL_NR);
+#endif
+
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mprotect, 0, 5));
+    append(SECCOMP_LOAD_ARGUMENT(2));
+    append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_WRITE | PROT_EXEC));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PROT_WRITE | PROT_EXEC, 0, 1));
+    append(SECCOMP_ERRNO(EACCES));
+    append(SECCOMP_LOAD_SYSCALL_NR);
+}
+
 // Memory protection keys, for JIT code whose pages are writable and executable
 // but which no thread may write unless it enables writes to the key's pages
 // in its own register. Only pages with a key may be writable and executable.

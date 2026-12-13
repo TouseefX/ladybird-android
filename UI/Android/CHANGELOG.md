@@ -12,6 +12,8 @@ explains how releases are made.
   time, a page ran as the app, which could read the app's data if it broke the engine.
 - Turning the sandbox off asks first, and says what it exposes. The setting shows when a change waits for Ladybird to
   be opened again.
+- The part of the browser that draws pages can no longer make memory both writable and executable, which would make
+  code that got into it easy to run. A graphics driver that asks for such memory fails to start WebGL instead.
 
 ## 0.3.4 (2026-12-13)
 

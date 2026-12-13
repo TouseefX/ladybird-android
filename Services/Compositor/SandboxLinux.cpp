@@ -67,9 +67,16 @@ ErrorOr<void> apply_sandbox(StringView, StringView, [[maybe_unused]] StringView 
     policy.allow_gpu_device_operations();
     policy.allow_common_runtime();
     policy.allow_executable_memory_mappings();
+#if defined(AK_OS_ANDROID)
+    // Memory that is writable and executable at once would make code that got into the Compositor easy to run. Android's
+    // GPU drivers compile shaders into the GPU's own memory and need none, but one that asked for it, maybe only to start
+    // WebGL, gets an error rather than ending the process, which would come back with every page that uses the GPU.
+    policy.refuse_writable_executable_memory_mappings();
+#else
     // Some GPU drivers allocate writable executable code heaps lazily after
     // context creation, including while handling WebGL commands.
     policy.allow_writable_executable_memory_mappings();
+#endif
     TRY(policy.install());
 
     return {};
