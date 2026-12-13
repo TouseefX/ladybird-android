@@ -494,12 +494,15 @@ ErrorOr<Process::ProcessAndIPCTransport> Process::spawn_and_connect_to_process(P
 #    if defined(AK_OS_ANDROID)
     // Of the paths that the helper is looked for at, only one exists. The others fail here as without isolation, as the
     // isolated process could only find out after it has been used up.
-    if (is_isolated_on_android(type) && IsolatedProcesses::are_available() && !Core::System::access(spawn_options.executable, X_OK).is_error()) {
+    // A helper that pages control is never started as the app's user instead, which could open the app's files, such
+    // as the cookies and the saved passwords, once it got past its sandbox. Turning the sandbox off starts it so.
+    if (is_isolated_on_android(type) && !Core::System::access(spawn_options.executable, X_OK).is_error()) {
         auto isolated = IsolatedProcesses::spawn(spawn_options);
-        if (isolated.is_error())
-            warnln("Could not start {} in an isolated process, so it runs as the app's user: {}", process_name_from_type(type), isolated.error());
-        else
-            process = isolated.release_value();
+        if (isolated.is_error()) {
+            warnln("Could not start {} in an isolated process: {}", process_name_from_type(type), isolated.error());
+            return isolated.release_error();
+        }
+        process = isolated.release_value();
     }
     if (!process.has_value())
 #    endif

@@ -6,6 +6,7 @@
 
 #include <AK/HashMap.h>
 #include <AK/ScopeGuard.h>
+#include <AK/Time.h>
 #include <AK/Vector.h>
 #include <LibCore/Notifier.h>
 #include <LibCore/System.h>
@@ -86,7 +87,9 @@ static Optional<ErrorOr<void>> terminate(pid_t pid, Core::Process::TerminationMo
     return ErrorOr<void> {};
 }
 
-static constexpr int launcher_wait_ms = 3'000;
+// A helper that finds no process ready isn't started, so this allows for a phone that is slow to start them, such as
+// while the tabs of the last session open.
+static constexpr int launcher_wait_ms = 10'000;
 
 // The UI's channel for the connections to the launchers, or -1 when it has none or closed it.
 static int channel()
@@ -222,16 +225,47 @@ static void read_from_launcher(pid_t pid, int fd)
     helper_ended(pid, status);
 }
 
+// A launcher says nothing until it is asked to start a helper, so one that can be read from has ended, as its process
+// did. Android ends the isolated processes that wait to be used to free memory, such as while the app is in the
+// background.
+static bool launcher_has_ended(int fd)
+{
+    pollfd poll_fd { fd, POLLIN, 0 };
+    int ready;
+    do {
+        ready = ::poll(&poll_fd, 1, 0);
+    } while (ready < 0 && errno == EINTR);
+    return ready != 0;
+}
+
+// Takes the first launcher whose process still runs. The UI makes another process ready for each that is taken, ended
+// or not.
+static ErrorOr<int> take_live_launcher()
+{
+    auto deadline = MonotonicTime::now() + AK::Duration::from_milliseconds(launcher_wait_ms);
+    while (true) {
+        // This waits for one only while there's none, and gives up early once the UI has closed its channel.
+        receive_launchers(static_cast<int>(max<i64>(0, (deadline - MonotonicTime::now()).to_milliseconds())));
+        if (spare_launchers().is_empty())
+            return Error::from_string_literal("No isolated process became ready in time");
+        while (!spare_launchers().is_empty()) {
+            auto fd = spare_launchers().take_first();
+            if (launcher_taken_handler())
+                launcher_taken_handler()();
+            if (!launcher_has_ended(fd))
+                return fd;
+            ::close(fd);
+        }
+        if (MonotonicTime::now() >= deadline)
+            return Error::from_string_literal("No isolated process became ready in time");
+    }
+}
+
 ErrorOr<Core::Process> spawn(Core::ProcessSpawnOptions const& options)
 {
     if (channel() < 0)
         return Error::from_errno(ENOSYS);
-    receive_launchers(launcher_wait_ms);
-    if (spare_launchers().is_empty())
-        return Error::from_string_literal("No isolated process became ready in time");
-    auto fd = spare_launchers().take_first();
-    if (launcher_taken_handler())
-        launcher_taken_handler()();
+    auto fd = TRY(take_live_launcher());
     ArmedScopeGuard close_launcher { [&] { ::close(fd); } };
 
     // The descriptors the helper gets, and the numbers it gets them as.
