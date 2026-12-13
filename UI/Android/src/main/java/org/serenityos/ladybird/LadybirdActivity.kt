@@ -1106,6 +1106,9 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             exitFullscreen(byUser = true)
         if (previous != null && previous !== tab) {
             hideFindBar()
+            // The keyboard of a field on the page left behind would stay up over the next one, typing into nothing.
+            if (previous.view?.isFocusedEditable == true)
+                hideKeyboard(binding.root)
             previous.captureThumbnail()
             previous.view?.impl?.takeIf { it.isInitialized }?.setVisible(false)
         }

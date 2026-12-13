@@ -13,6 +13,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.PixelFormat
+import android.os.SystemClock
 import android.text.InputType
 import android.util.SparseArray
 import android.view.GestureDetector
@@ -106,6 +107,8 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
         private set
     /** The type attribute of the focused input element, or empty for other editable elements. */
     private var focusedInputType = ""
+    /** When the user last touched the page or pressed a key in it (SystemClock.uptimeMillis()), or 0. */
+    private var lastUserInputAt = 0L
 
     val autofill = PageAutofill(this)
 
@@ -211,7 +214,10 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
         if (editable) {
             requestFocus()
             imm.restartInput(this)
-            imm.showSoftInput(this, 0)
+            // Only a field that the user focused brings up the keyboard, as in Chrome: one that the page focused by itself,
+            // such as with autofocus, waits for a tap, rather than cover the page as it loads.
+            if (SystemClock.uptimeMillis() - lastUserInputAt < USER_FOCUS_WINDOW_MS)
+                imm.showSoftInput(this, 0)
         } else if (hasFocus()) {
             imm.hideSoftInputFromWindow(windowToken, 0)
         }
@@ -593,6 +599,7 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!impl.isInitialized)
             return false
+        lastUserInputAt = SystemClock.uptimeMillis()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 fingerDown = true
@@ -777,6 +784,7 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        lastUserInputAt = SystemClock.uptimeMillis()
         if (keyCode == KeyEvent.KEYCODE_BACK)
             return super.onKeyDown(keyCode, event)
         return dispatchPageKey(event) || super.onKeyDown(keyCode, event)
@@ -821,6 +829,8 @@ class WebView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
     companion object {
         private const val SELECTION_SHARE = 1
         private const val SELECTION_SEARCH = 2
+        /** How long after the user touched the page or pressed a key a field that gets the focus counts as theirs. */
+        private const val USER_FOCUS_WINDOW_MS = 5000L
         /** How far the finger pulls a page down to refresh it. */
         const val PULL_TO_REFRESH_DISTANCE_DP = 96f
         /** How many CSS pixels wide [desktopLayout] lays pages out, as Chrome does for pages that are for computers. */

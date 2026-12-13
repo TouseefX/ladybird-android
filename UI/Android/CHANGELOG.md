@@ -20,6 +20,10 @@ explains how releases are made.
   when links from other apps open in incognito.
 - The log of the engine's processes is emptied once it grows past 8 MB, as it can name the pages you visit.
 
+### Fixed
+- The keyboard of a field on one page no longer stays up over the next tab, such as one that another app opens. A
+  field that a page focuses by itself waits for your tap before it brings up the keyboard.
+
 ## 0.3.4.1 (2026-12-13)
 
 This is a test prerelease.

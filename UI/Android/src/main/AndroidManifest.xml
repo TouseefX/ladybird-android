@@ -101,6 +101,8 @@
         android:theme="@style/Theme.Ladybird"
         android:usesCleartextTraffic="true"
         tools:targetApi="33">
+        <!-- stateHidden: Android doesn't bring up the keyboard by itself for a field that a page focused when another app
+             opens Ladybird. A field brings it up once the user focuses it (WebView.onFocusedEditableChange()). -->
         <activity
             android:name=".LadybirdActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density|colorMode|touchscreen"
@@ -108,7 +110,7 @@
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
