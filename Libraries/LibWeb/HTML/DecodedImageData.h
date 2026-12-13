@@ -51,9 +51,6 @@ public:
     // The intrinsic width, height and aspect ratio of the image.
     CSS::SizeWithAspectRatio natural_size() const;
 
-    // Only bitmap-backed data answers this, so asking never rasterizes an SVG image.
-    Optional<Gfx::Color> color_if_single_pixel_bitmap() const;
-
     bool has_clients() const { return facts().has_clients; }
     // The memory that the image data owns outside the heap.
     size_t external_memory_size() const;
@@ -99,6 +96,11 @@ WEB_API GC::Ptr<DecodedImageData> shown_image_data_of(DOM::Element const&);
 // from what it remembers there. Defined in Bindings/Rust/src/html/decoded_image_data.rs.
 extern "C" void web_rust_image_client_register(DOM::Element const*, size_t* registered, DecodedImageData*);
 extern "C" void web_rust_image_client_unregister(DOM::Element const*, size_t* registered);
+
+// https://w3c.github.io/paint-timing/#process-an-image-that-finished-loading
+// The request's natural size is that of the image data where that is not null, or else the one given. Defined in
+// Bindings/Rust/src/paint_timing/paint_timing.rs.
+extern "C" void web_rust_paint_timing_process_an_image_that_finished_loading(DOM::Element const&, FlatPtr url, DecodedImageData const*, bool has_natural_size, double natural_width, double natural_height);
 
 // Makes the image data of the first of frame_count frames that the decoder gave. With the encoded data the image was
 // decoded from, the decoded frame may be discarded while it is not in use and decoded again when it is needed. The frame

@@ -321,26 +321,17 @@ pub fn on_budget_exhausted(vm: &Vm, pc: u32, is_loop: bool) {
 /// `asm_helper_tier_up_check`: the interpreter calls this when the running frame's executable has used up its tier-up
 /// budget, with the pc shifted left by one and the low bit set for a loop back edge (rather than a function entry). At
 /// a loop back edge, the running frame may continue in JIT code. Returns 0 to continue interpreting, 1 to continue
-/// interpreting the running execution context at its program counter (after JIT code ran, or with other handlers),
+/// interpreting the running execution context at its program counter after JIT code ran,
 /// and -1 to leave the interpreter.
 pub fn tier_up_check(vm: &Vm, encoded_pc: u64) -> i64 {
     let pc = (encoded_pc >> 1) as u32;
     let is_loop = encoded_pc & 1 != 0;
-    let frame = vm.running_execution_context().expect("a frame is running");
-    let tier = vm.current_executable().interpreter_tier();
     on_budget_exhausted(vm, pc, is_loop);
     if !is_loop {
         return 0;
     }
-
+    let frame = vm.running_execution_context().expect("a frame is running");
     let Some(result) = super::entry_exit::enter_jit_code_at_loop(vm, frame, pc) else {
-        // NB: A frame that loops on in the interpreter switches to the handlers of the executable's new tier, so that
-        //     the loop collects feedback and can continue in JIT code later. The back edge instruction runs again from
-        //     the start; it has no effects before counting.
-        if vm.current_executable().interpreter_tier() != tier {
-            vm.running_execution_context_ref().program_counter.set(pc);
-            return 1;
-        }
         return 0;
     };
     super::entry_exit::control_after_entry(vm, result)
@@ -570,11 +561,12 @@ pub fn install_finished_compiles(vm: &Vm) {
     let Some(queue) = vm.jit.started_compile_queue() else {
         return;
     };
-    install_compile_results(
-        vm,
-        vm.jit.compile_results_to_install(queue.take_finished()),
-        &DeferGc::new(vm),
-    );
+    // Most polls find no finished jobs. Let stress-install advance its countdown on
+    // empty polls too, but only defer GC and enter the installer for actual results.
+    let results = vm.jit.compile_results_to_install(queue.take_finished());
+    if !results.is_empty() {
+        install_compile_results(vm, results, &DeferGc::new(vm));
+    }
 }
 
 /// Waits for the compile job of `executable` to finish and installs its code, and that of every other job that

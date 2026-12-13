@@ -59,6 +59,10 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         case "echo":
             sendResponse({ message: message.value, sender });
             return;
+        case "send back":
+            // NB: The message of the background page goes to the extension's other pages, as the page that asked for it.
+            browser.runtime.sendMessage({ kind: "sent back", id: message.id }).then(() => sendResponse(true));
+            return true;
         case "promise":
             return Promise.resolve("answered with a promise");
         case "later":
@@ -162,6 +166,8 @@ browser.webRequest.onBeforeRequest.addListener(
         const path = new URL(details.url).pathname;
         if (path.endsWith("/ready") || path.includes("/blocked")) return { cancel: true };
         if (path.endsWith("/redirected")) return { redirectUrl: details.url.replace(/redirected$/, "target") };
+        if (details.method === "PUT" && path.endsWith("/redirected-put"))
+            return { redirectUrl: details.url.replace(/redirected-put$/, "put-target") };
     },
     { urls: ["<all_urls>"] },
     ["blocking"]
@@ -170,13 +176,58 @@ browser.webRequest.onBeforeRequest.addListener(
     details => {
         if (details.url.endsWith("/image-blocked")) return { cancel: true };
     },
-    { urls: ["<all_urls>"], types: ["image"] },
+    // NB: Patterns of URLs whose requests no extension is told of are valid in the filter, and match nothing.
+    { urls: ["<all_urls>", "data:*", "moz-extension://*/*", "chrome-extension://*/*"], types: ["image"] },
     ["blocking"]
 );
 // A listener that never answers keeps no cancel from deciding.
 browser.webRequest.onBeforeRequest.addListener(
     details => {
         if (details.url.endsWith("/blocked-while-pending")) return new Promise(() => {});
+    },
+    { urls: ["<all_urls>"] },
+    ["blocking"]
+);
+// A listener holds the answer for each URL that ends with /events-held, until a page of the extension tells it to cancel
+// the request, and tells the pages of the extension that it holds the request.
+const heldRequests = new Map();
+browser.webRequest.onBeforeRequest.addListener(
+    details => {
+        if (!details.url.endsWith("/events-held")) return;
+        browser.runtime.sendMessage({ kind: "held", url: details.url });
+        return new Promise(resolve => heldRequests.set(details.url, resolve));
+    },
+    { urls: ["<all_urls>"] },
+    ["blocking"]
+);
+browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.kind !== "cancel held") return;
+    heldRequests.get(message.url)?.({ cancel: true });
+    heldRequests.delete(message.url);
+    // NB: The Hub takes the answer of the listener before it takes a later call of the API, which it answers after.
+    browser.storage.local.get("held").then(() => sendResponse(true));
+    return true;
+});
+// A navigation of a tab that ends with /to-exposed-page goes to a web-accessible page of the extension instead.
+browser.webRequest.onBeforeRequest.addListener(
+    details => {
+        // NB: The query of the page is the ID of the copy of the test that the URL ends with.
+        if (details.url.includes("/to-exposed-page-"))
+            return {
+                redirectUrl: `${browser.runtime.getURL("war/redirect-target.html")}?${details.url.split("/to-exposed-page-")[1]}`,
+            };
+    },
+    { urls: ["<all_urls>"], types: ["main_frame"] },
+    ["blocking"]
+);
+// The first request for each URL that ends with /cancel-when-again goes through, and each later one is canceled, as
+// after the filters of a content blocker changed.
+const seenBeforeCancel = new Set();
+browser.webRequest.onBeforeRequest.addListener(
+    details => {
+        if (!details.url.endsWith("/cancel-when-again")) return;
+        if (seenBeforeCancel.has(details.url)) return { cancel: true };
+        seenBeforeCancel.add(details.url);
     },
     { urls: ["<all_urls>"] },
     ["blocking"]
@@ -192,13 +243,61 @@ for (const type of ["main_frame", "sub_frame"]) {
     );
 }
 
+// Two listeners of the page that see other details of an event both answer it, once both of them got it, and the
+// one that changes the headers answers last.
+const listenersOfTwoGroups = new Map();
+const twoGroupsGotEvent = url => {
+    let calls = listenersOfTwoGroups.get(url);
+    if (!calls) {
+        calls = { count: 0 };
+        calls.both = new Promise(resolve => (calls.resolve = resolve));
+        listenersOfTwoGroups.set(url, calls);
+    }
+    if (++calls.count === 2) calls.resolve();
+    return calls.both;
+};
+browser.webRequest.onBeforeSendHeaders.addListener(
+    details => {
+        if (details.url.endsWith("/send-headers-two-groups")) return twoGroupsGotEvent(details.url).then(() => ({}));
+    },
+    { urls: ["<all_urls>"] },
+    ["blocking"]
+);
+
 // The background page adds a header to requests, changes the headers of responses, and cancels and redirects requests
 // once their response headers arrived.
 browser.webRequest.onBeforeSendHeaders.addListener(
     details => {
         const path = new URL(details.url).pathname;
+        if (path.endsWith("/send-headers-two-groups")) {
+            const headers = [...details.requestHeaders, { name: "X-Extension", value: "answered last" }];
+            return twoGroupsGotEvent(details.url)
+                .then(() => {})
+                .then(() => {})
+                .then(() => ({ requestHeaders: headers }));
+        }
         if (path.endsWith("/send-headers") || path.endsWith("/send-headers-cached"))
             return { requestHeaders: [...details.requestHeaders, { name: "X-Extension", value: "added" }] };
+        if (path.endsWith("/send-cookies")) {
+            const cookies = [
+                { name: "Cookie", value: "a=1" },
+                { name: "Cookie", value: "b=2" },
+            ];
+            return { requestHeaders: [...details.requestHeaders, ...cookies] };
+        }
+        // NB: The validators that the cache added are in the headers, but leave the request once it changes them.
+        if (path.endsWith("/send-headers-validators")) {
+            const validators = details.requestHeaders
+                .filter(header => ["if-none-match", "if-modified-since"].includes(header.name.toLowerCase()))
+                .map(header => header.name.toLowerCase());
+            if (validators.length > 0)
+                return {
+                    requestHeaders: [
+                        ...details.requestHeaders,
+                        { name: "X-Seen-Validators", value: validators.join(",") },
+                    ],
+                };
+        }
         const asksForChange = details.requestHeaders.some(header => header.name.toLowerCase() === "x-change");
         if (path.endsWith("/send-headers-not-modified") && asksForChange) {
             const conditional = [
@@ -217,6 +316,19 @@ browser.webRequest.onHeadersReceived.addListener(
         if (path.endsWith("/headers-blocked")) return { cancel: true };
         if (details.method === "PUT" && path.endsWith("/headers-canceled-put")) return { cancel: true };
         if (path.endsWith("/headers-redirected")) return { redirectUrl: browser.runtime.getURL("war/exposed.txt") };
+        // NB: The headers are more than the Hub reads, and are left out, but not the redirect.
+        if (path.endsWith("/headers-redirected-with-too-much"))
+            return {
+                redirectUrl: browser.runtime.getURL("war/exposed.txt"),
+                responseHeaders: [{ name: "X-Too-Long", value: "x".repeat(5 * 1024 * 1024) }],
+            };
+        // NB: The cookie that the opening handshake of a WebSocket to this host sets is left out.
+        if (details.type === "websocket" && new URL(details.url).hostname === "strip-cookie.webrequest.localhost")
+            return {
+                responseHeaders: details.responseHeaders.filter(header => header.name.toLowerCase() !== "set-cookie"),
+            };
+        // NB: The headers are not valid, so those of the next listener replace them.
+        if (path.endsWith("/headers-first-valid")) return { responseHeaders: [{ name: "X Invalid", value: "1" }] };
         if (path.endsWith("/headers-to-private")) return { redirectUrl: browser.runtime.getURL("private.txt") };
         if (path.includes("/headers-changed")) {
             const headers = details.responseHeaders.filter(header => header.name.toLowerCase() !== "x-remove");
@@ -227,6 +339,16 @@ browser.webRequest.onHeadersReceived.addListener(
             });
             return { responseHeaders: headers };
         }
+    },
+    { urls: ["<all_urls>"] },
+    ["blocking", "responseHeaders"]
+);
+browser.webRequest.onHeadersReceived.addListener(
+    details => {
+        if (!details.url.endsWith("/headers-first-valid")) return;
+        const headers = [...details.responseHeaders, { name: "X-Extension", value: "valid" }];
+        headers.push({ name: "Access-Control-Expose-Headers", value: "X-Extension" });
+        return { responseHeaders: headers };
     },
     { urls: ["<all_urls>"] },
     ["blocking", "responseHeaders"]

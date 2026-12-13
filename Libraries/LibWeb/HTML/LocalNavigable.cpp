@@ -91,8 +91,6 @@
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Page/RenderingStats.h>
 #include <LibWeb/Painting/BoxViews.h>
-#include <LibWeb/Painting/ChromeWidget.h>
-#include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/PaintFacts.h>
 #include <LibWeb/Painting/PaintableTypes.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
@@ -363,7 +361,9 @@ bool LocalNavigable::delays_the_load_event_of_its_container() const
         return true;
 
     // - element's content navigable's active document is not ready for post-load tasks;
-    if (!document->ready_for_post_load_tasks())
+    // AD-HOC: A document whose parser was aborted never becomes ready for post-load tasks, since only parsing to the
+    //         end makes it ready, so it would delay its container's load event forever. It stops delaying it instead.
+    if (!document->ready_for_post_load_tasks() && !document->active_parser_was_aborted())
         return true;
 
     // - element's content navigable's is delaying load events is true; or
@@ -5330,12 +5330,9 @@ static Optional<Color> visible_page_background(DOM::Document const& document, La
         auto const* dom_node = node.dom_node();
         return dom_node && (dom_node == html_element || (body_background_propagates && dom_node == document.body()));
     };
-    auto has_background_image = [](Layout::NodeWithStyle const& box) {
-        return any_of(box.background_images(), [](auto const& image) { return image; });
-    };
     auto paints_an_image_over_the_canvas = [&](DOM::Element const* element) {
         auto const* box = element ? element->layout_node(read) : nullptr;
-        return box && is_in_the_canvas_color(*box) && has_background_image(*box);
+        return box && is_in_the_canvas_color(*box) && box->has_background_image();
     };
     if (paints_an_image_over_the_canvas(html_element) || paints_an_image_over_the_canvas(document.body()))
         background = {};
@@ -5446,10 +5443,10 @@ static Optional<Color> visible_page_background(DOM::Document const& document, La
                 || Layout::RustFFI::layout_row_alters_what_it_paints(box.document_host(), Layout::Node::slot_id(&box)))
                 continue;
             auto color = box.background_color();
-            if (box.is_box() && (color.alpha() == 255 || has_background_image(box)) && box.visibility() == CSS::Visibility::Visible
+            if (box.is_box() && (color.alpha() == 255 || box.has_background_image()) && box.visibility() == CSS::Visibility::Visible
                 && !is_in_the_canvas_color(box) && covers_the_document(box)) {
                 if (paints_after_covering_box(box)) {
-                    background = has_background_image(box) ? Optional<Color> {} : color;
+                    background = box.has_background_image() ? Optional<Color> {} : color;
                     covering_box = &box;
                 }
             }
@@ -5626,12 +5623,11 @@ void LocalNavigable::arm_clock_lane(TickNow tick_now)
 Compositor::SealedPresentation LocalNavigable::seal_presentation(Layout::BegunRead const& read, DOM::Document& document, PaintConfig const& paint_config, bool records_display_list)
 {
     VERIFY(document.has_committed_viewport_box());
-    auto& paint_state = document.paint_state();
-    bool const sends_visual_context_tree = paint_state.take_visual_context_tree_compositor_update(read);
+    bool const sends_visual_context_tree = Layout::RustFFI::render_state_take_visual_context_tree_compositor_update(document.layout_node_arena().host(), &read);
     // A frame that records nothing takes the render state's tree as it is sampled.
     Optional<u64> visual_context_tree_structural_epoch;
     if (records_display_list)
-        visual_context_tree_structural_epoch = paint_state.visual_context_tree_structural_epoch(read);
+        visual_context_tree_structural_epoch = Layout::RustFFI::render_state_visual_context_tree_structural_epoch(document.layout_node_arena().host(), &read);
     // A keyboard scroll reads the layout, which one the host knows is stale leaves to the next frame that lays it out.
     Optional<Compositing::KeyboardScrollState> keyboard_scroll_state;
     if (is_top_level_traversable() && !document.layout_is_known_stale())
@@ -5686,7 +5682,7 @@ void LocalNavigable::finish_recording_in_flight(RecordingInFlight& in_flight, La
     // it back: the next tree comes with a paint state of its own.
     if (landing == Layout::RustFFI::FfiRecordingLanding::NothingRecorded) {
         if (in_flight.sends_visual_context_tree && document->has_paint_state())
-            document->paint_state().did_update_visual_context_values();
+            Layout::RustFFI::document_host_note_visual_context_tree_needs_compositor_update(document->layout_node_arena().host());
         give_back_unsent_scroll_requests(move(in_flight.scroll_requests));
         if (!has_been_destroyed() && active_document().ptr() == document.ptr())
             event_handler().note_frame_landed(Web::EventHandler::FramePlacement::Unchanged);
@@ -5702,7 +5698,7 @@ void LocalNavigable::finish_recording_in_flight(RecordingInFlight& in_flight, La
         // What the recording made stands as the compositor's frame. One that landed after the host wrote the document's
         // rows leaves no hit-test items standing, as the boxes it shows may be gone.
         auto const hit_test_items_stand = landing == Layout::RustFFI::FfiRecordingLanding::LandedBehindRows ? Painting::HitTestItemsStand::No : Painting::HitTestItemsStand::Yes;
-        Painting::take_recording_trace_if_pending(read, *document);
+        Layout::RustFFI::render_state_take_recording_trace(document.ptr(), document->layout_node_arena().host(), read);
         hit_test_items_adoption = document->adopt_published_recording(hit_test_items_stand, *in_flight.recording);
         document->decode_images_at_sizes_drawn();
     }

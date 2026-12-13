@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use liburl_rust::url::{ExtensionFlavor, is_extension_scheme};
+use liburl_rust::url::{ExtensionFlavor, default_port_for_scheme, is_extension_scheme};
 use liburl_rust::{BasicParseOptions, Url, basic_parse};
 use libwebcommon_rust::web_extensions::match_pattern::MatchPatternSet;
 use serde_json::{Map, Value, json};
@@ -21,7 +21,40 @@ use serde_json::{Map, Value, json};
 use super::manifest::Manifest;
 
 /// The events of the API that the Hub fires.
-pub const EVENTS: [&str; 3] = ["onBeforeRequest", "onBeforeSendHeaders", "onHeadersReceived"];
+pub const EVENTS: [&str; 9] = [
+    "onBeforeRequest",
+    "onBeforeSendHeaders",
+    "onSendHeaders",
+    "onHeadersReceived",
+    "onAuthRequired",
+    "onResponseStarted",
+    "onBeforeRedirect",
+    "onCompleted",
+    "onErrorOccurred",
+];
+
+/// The events whose listeners may block the request, and the events whose listeners may see the headers of the
+/// request, or of the response.
+// FIXME: Let a blocking listener of onAuthRequired answer the authentication. That gives credentials from an extension to
+//        the network stack, a privileged path that needs its own design: which requests, which permission, and the
+//        credentials never visible to the process of the page. Until then its listeners only see the event.
+const BLOCKING_EVENTS: [&str; 3] = ["onBeforeRequest", "onBeforeSendHeaders", "onHeadersReceived"];
+const REQUEST_HEADERS_EVENTS: [&str; 2] = ["onBeforeSendHeaders", "onSendHeaders"];
+const RESPONSE_HEADERS_EVENTS: [&str; 5] = [
+    "onHeadersReceived",
+    "onAuthRequired",
+    "onResponseStarted",
+    "onBeforeRedirect",
+    "onCompleted",
+];
+
+/// The bit of a type of `RESOURCE_TYPES` in the set of the types that a listener sees.
+fn resource_type_bit(name: &str) -> Option<u32> {
+    RESOURCE_TYPES
+        .iter()
+        .position(|known| *known == name)
+        .map(|index| 1 << index)
+}
 
 /// The types of request, as Chromium and Firefox name them, that a filter may name.
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webRequest/ResourceType
@@ -83,7 +116,10 @@ pub type DocumentKey = (u64, u64);
 struct Listener {
     event: String,
     urls: MatchPatternSet,
-    types: Option<Vec<String>>,
+    /// The patterns of `urls`, as the extension gave them.
+    url_patterns: Vec<String>,
+    /// The types of `RESOURCE_TYPES` that the listener sees, one bit each, or all if there is no such list.
+    types: Option<u32>,
     blocking: bool,
     /// Whether the listener sees the headers of the request or the response that the event is for.
     with_headers: bool,
@@ -99,11 +135,15 @@ pub struct RequestInfo<'a> {
     pub document_url: Option<&'a str>,
     /// The headers of the request, for onBeforeSendHeaders.
     pub request_headers: &'a [Header],
-    /// The status code and the headers of the response, for onHeadersReceived.
+    /// The status code and the headers of the response, for onHeadersReceived and the events after it.
     pub status_code: Option<u32>,
     pub response_headers: &'a [Header],
     /// The ID of the tab that the request is for, or -1.
     pub tab_id: i64,
+    /// The URL that the response redirects to, for onBeforeRedirect.
+    pub redirect_url: Option<&'a str>,
+    /// The error that the request failed with, for onErrorOccurred.
+    pub error: Option<&'a str>,
 }
 
 /// The listeners of one document that a request goes to: those that block it, or those that only see it.
@@ -129,6 +169,8 @@ pub struct BlockingResponse {
 #[derive(Debug)]
 pub struct WebRequestListeners {
     host_permissions: MatchPatternSet,
+    /// The patterns of `host_permissions`, as the manifest gave them.
+    host_permission_patterns: Vec<String>,
     may_block: bool,
     own_origin: String,
     listeners: BTreeMap<DocumentKey, BTreeMap<u64, Listener>>,
@@ -157,6 +199,7 @@ impl WebRequestListeners {
         let host_permissions = MatchPatternSet::parse(manifest.permissions.hosts.iter().map(String::as_str)).ok()?;
         Some(Self {
             host_permissions,
+            host_permission_patterns: manifest.permissions.hosts.clone(),
             may_block: has_permission("webRequestBlocking"),
             own_origin: format!("{}://{uuid}", flavor.scheme()),
             listeners: BTreeMap::new(),
@@ -207,21 +250,24 @@ impl WebRequestListeners {
             .iter()
             .map(|url| url.as_str().ok_or_else(|| "A URL pattern is not a string".to_owned()))
             .collect::<Result<Vec<_>, _>>()?;
-        let urls = MatchPatternSet::parse(urls).map_err(|error| format!("A URL pattern is not valid: {error}"))?;
+        // NB: The processes of web pages are told of the patterns that may match requests only, as a pattern of another
+        //     scheme is not one that they parse.
+        let url_patterns = urls
+            .iter()
+            .filter(|pattern| MatchPatternSet::may_match_requests(pattern))
+            .map(|pattern| (*pattern).to_owned())
+            .collect();
+        let urls = MatchPatternSet::parse_request_filter(urls)?;
         let types = match filter.get("types") {
             None | Some(Value::Null) => None,
-            Some(Value::Array(types)) => Some(
-                types
-                    .iter()
-                    .map(|resource_type| {
-                        resource_type
-                            .as_str()
-                            .filter(|name| RESOURCE_TYPES.contains(name))
-                            .map(str::to_owned)
-                            .ok_or_else(|| format!("{resource_type} is not a type of request"))
-                    })
-                    .collect::<Result<Vec<_>, _>>()?,
-            ),
+            // NB: A set of the known types, so a long list with repeats costs nothing to keep.
+            Some(Value::Array(types)) => Some(types.iter().try_fold(0u32, |set, resource_type| {
+                resource_type
+                    .as_str()
+                    .and_then(resource_type_bit)
+                    .map(|bit| set | bit)
+                    .ok_or_else(|| format!("{resource_type} is not a type of request"))
+            })?),
             Some(_) => return Err("The types of the filter are not a list".to_owned()),
         };
         let mut blocking = false;
@@ -233,11 +279,11 @@ impl WebRequestListeners {
                     // NB: An option that does not apply to the event is left alone, as extensions pass the same
                     //     options to the listeners of several events.
                     match option.as_str() {
-                        Some("blocking") => blocking = true,
-                        Some("requestHeaders") => with_headers |= event == "onBeforeSendHeaders",
-                        Some("responseHeaders") => with_headers |= event == "onHeadersReceived",
+                        Some("blocking") => blocking |= BLOCKING_EVENTS.contains(&event),
+                        Some("requestHeaders") => with_headers |= REQUEST_HEADERS_EVENTS.contains(&event),
+                        Some("responseHeaders") => with_headers |= RESPONSE_HEADERS_EVENTS.contains(&event),
                         // FIXME: Give the listeners of onBeforeRequest the requestBody of the request.
-                        Some("requestBody" | "extraHeaders") => {}
+                        Some("requestBody" | "extraHeaders" | "asyncBlocking") => {}
                         _ => return Err(format!("{option} is not an option of the listener")),
                     }
                 }
@@ -256,6 +302,7 @@ impl WebRequestListeners {
             Listener {
                 event: event.to_owned(),
                 urls,
+                url_patterns,
                 types,
                 blocking,
                 with_headers,
@@ -275,6 +322,25 @@ impl WebRequestListeners {
         self.listeners
             .values()
             .any(|listeners| listeners.values().any(|listener| listener.event == event))
+    }
+
+    /// The match patterns of the URLs whose requests a listener of a page of the extension may see, or of more URLs.
+    /// NB: A listener sees a request only if both its patterns and the host permissions match the URL, so either list
+    ///     covers them, and the patterns of the listeners name fewer URLs unless one matches every web URL.
+    pub fn observed_url_patterns(&self) -> Vec<String> {
+        let listeners = || self.listeners.values().flat_map(BTreeMap::values);
+        if listeners().next().is_none() {
+            return Vec::new();
+        }
+        if listeners().any(|listener| listener.urls.matches_all_web_urls()) {
+            return self.host_permission_patterns.clone();
+        }
+        let mut patterns: Vec<String> = listeners()
+            .flat_map(|listener| listener.url_patterns.iter().cloned())
+            .collect();
+        patterns.sort();
+        patterns.dedup();
+        patterns
     }
 
     /// The listeners that the event of the request goes to, by document.
@@ -337,22 +403,55 @@ impl WebRequestListeners {
                 details.insert("initiator".to_owned(), json!(initiator));
             }
         }
-        if event == "onHeadersReceived"
+        if RESPONSE_HEADERS_EVENTS.contains(&event)
             && let Some(status_code) = request.status_code
         {
             details.insert("statusCode".to_owned(), json!(status_code));
             // FIXME: Give the HTTP version and the reason phrase of the response.
             details.insert("statusLine".to_owned(), json!(format!("HTTP/1.1 {status_code}")));
         }
-        let details_without_headers = Value::Object(details.clone());
+        if matches!(
+            event,
+            "onResponseStarted" | "onBeforeRedirect" | "onCompleted" | "onErrorOccurred"
+        ) {
+            // FIXME: Say whether the response came from the cache.
+            details.insert("fromCache".to_owned(), json!(false));
+        }
         match event {
-            "onBeforeSendHeaders" => {
-                details.insert("requestHeaders".to_owned(), headers_json(request.request_headers));
+            "onBeforeRedirect" => {
+                details.insert(
+                    "redirectUrl".to_owned(),
+                    json!(request.redirect_url.unwrap_or_default()),
+                );
             }
-            "onHeadersReceived" => {
-                details.insert("responseHeaders".to_owned(), headers_json(request.response_headers));
+            "onErrorOccurred" => {
+                details.insert("error".to_owned(), json!(request.error.unwrap_or_default()));
+            }
+            "onAuthRequired" => {
+                let is_proxy = request.status_code == Some(407);
+                let (scheme, realm) = challenge_of(request.response_headers, is_proxy);
+                details.insert("scheme".to_owned(), json!(scheme));
+                if let Some(realm) = realm {
+                    details.insert("realm".to_owned(), json!(realm));
+                }
+                details.insert("isProxy".to_owned(), json!(is_proxy));
+                // FIXME: Name the proxy that asks, for proxy authentication.
+                let port = url
+                    .port()
+                    .or_else(|| default_port_for_scheme(url.scheme()))
+                    .unwrap_or(0);
+                details.insert(
+                    "challenger".to_owned(),
+                    json!({ "host": url.serialized_host().unwrap_or_default(), "port": port }),
+                );
             }
             _ => {}
+        }
+        let details_without_headers = Value::Object(details.clone());
+        if REQUEST_HEADERS_EVENTS.contains(&event) {
+            details.insert("requestHeaders".to_owned(), headers_json(request.request_headers));
+        } else if RESPONSE_HEADERS_EVENTS.contains(&event) {
+            details.insert("responseHeaders".to_owned(), headers_json(request.response_headers));
         }
         let details_with_headers = Value::Object(details);
 
@@ -366,10 +465,9 @@ impl WebRequestListeners {
                             && listener.blocking == blocking
                             && listener.with_headers == with_headers
                             && listener.urls.matches(&url)
-                            && listener
-                                .types
-                                .as_ref()
-                                .is_none_or(|types| types.iter().any(|name| name == resource_type))
+                            && listener.types.is_none_or(|types| {
+                                resource_type_bit(resource_type).is_some_and(|bit| types & bit != 0)
+                            })
                     })
                     .map(|(id, _)| *id)
                     .collect();
@@ -388,6 +486,67 @@ impl WebRequestListeners {
             }
         }
         recipients
+    }
+}
+
+/// The scheme, in lowercase, and the realm of the first challenge of a response that asks for authentication.
+// https://httpwg.org/specs/rfc9110.html#field.www-authenticate
+fn challenge_of(headers: &[Header], is_proxy: bool) -> (String, Option<String>) {
+    let header_name: &[u8] = if is_proxy {
+        b"proxy-authenticate"
+    } else {
+        b"www-authenticate"
+    };
+    let Some(challenge) = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(header_name))
+        .map(|(_, value)| String::from_utf8_lossy(value))
+    else {
+        return (String::new(), None);
+    };
+    let challenge = challenge.trim_start();
+    let (scheme, parameters) = challenge
+        .split_once(|character: char| character.is_ascii_whitespace())
+        .unwrap_or((challenge, ""));
+    (scheme.to_ascii_lowercase(), realm_of(parameters))
+}
+
+/// The realm among the parameters of a challenge, as `name=token` or `name="quoted string"` each, separated by commas.
+// https://httpwg.org/specs/rfc9110.html#auth.params
+fn realm_of(parameters: &str) -> Option<String> {
+    let mut rest = parameters;
+    loop {
+        rest = rest.trim_start_matches(|character: char| character == ',' || character.is_ascii_whitespace());
+        let (name, after_name) = rest.split_once('=')?;
+        let after_name = after_name.trim_start();
+        let (value, after_value) = if let Some(quoted) = after_name.strip_prefix('"') {
+            let mut value = String::new();
+            let mut characters = quoted.char_indices();
+            let mut end = quoted.len();
+            while let Some((index, character)) = characters.next() {
+                match character {
+                    '"' => {
+                        end = index + 1;
+                        break;
+                    }
+                    '\\' => value.extend(characters.next().map(|(_, escaped)| escaped)),
+                    _ => value.push(character),
+                }
+            }
+            (value, &quoted[end..])
+        } else {
+            let end = after_name.find(',').unwrap_or(after_name.len());
+            (after_name[..end].trim_end().to_owned(), &after_name[end..])
+        };
+        // NB: A challenge after the first starts with its scheme, which ends this one.
+        let name = name.trim();
+        if name.contains(|character: char| character.is_ascii_whitespace()) {
+            return None;
+        }
+        if name.eq_ignore_ascii_case("realm") {
+            return Some(value);
+        }
+        rest = after_value;
     }
 }
 
@@ -446,10 +605,12 @@ fn parse_headers(value: &Value) -> Option<Vec<Header>> {
         .collect()
 }
 
-/// What the JSON of a blocking listener's answer to the event of the request asks for. A cancel overrides the rest.
-/// A redirect, for onBeforeRequest and onHeadersReceived, is to an http or https URL other than that of the request, or
-/// to a URL that `may_redirect_to_extension_url` allows. The headers replace those of the request, for
-/// onBeforeSendHeaders, or of the response, for onHeadersReceived, and are left out if one of them is not valid.
+/// What the JSON of the answer of a document's blocking listeners to the event of the request asks for. A cancel
+/// overrides the rest. Each other part lists what each listener gave for it, in the order of the listeners, and the
+/// first that is valid counts. A redirect, for onBeforeRequest and onHeadersReceived, is to an http or https URL other
+/// than that of the request, or to a URL that `may_redirect_to_extension_url` allows. The headers replace those of the
+/// request, for onBeforeSendHeaders, or of the response, for onHeadersReceived, and a list with one header that is not
+/// valid is not.
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webRequest/BlockingResponse
 pub fn parse_blocking_response(
     json: &str,
@@ -466,13 +627,19 @@ pub fn parse_blocking_response(
             ..BlockingResponse::default()
         };
     }
-    let redirect_url = response
-        .get("redirectUrl")
+    let candidates = |name: &str| {
+        response
+            .get(name)
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+    };
+    let redirect_url = candidates("redirectUrl")
+        .iter()
         .filter(|_| matches!(event, "onBeforeRequest" | "onHeadersReceived"))
-        .and_then(Value::as_str)
+        .filter_map(Value::as_str)
         .filter(|url| url.len() <= MAX_REDIRECT_URL_LENGTH)
-        .and_then(parse_url)
-        .filter(|url| match url.scheme() {
+        .filter_map(parse_url)
+        .find(|url| match url.scheme() {
             "http" | "https" => url.as_str() != request_url,
             // FIXME: A main_frame request redirected to an extension page loads nothing, as navigations do not follow
             //        such a redirect yet.
@@ -481,18 +648,21 @@ pub fn parse_blocking_response(
         })
         .map(|url| url.as_str().to_owned());
     let headers = match event {
-        "onBeforeSendHeaders" => response.get("requestHeaders").and_then(parse_headers).map(|headers| {
-            // NB: RequestServer sets these itself, and a request with others than it set is not what it sends.
-            headers
-                .into_iter()
-                .filter(|(name, _)| {
-                    !MANAGED_REQUEST_HEADERS
-                        .iter()
-                        .any(|managed| name.eq_ignore_ascii_case(managed.as_bytes()))
-                })
-                .collect()
-        }),
-        "onHeadersReceived" => response.get("responseHeaders").and_then(parse_headers),
+        "onBeforeSendHeaders" => candidates("requestHeaders")
+            .iter()
+            .find_map(parse_headers)
+            .map(|headers| {
+                // NB: RequestServer sets these itself, and a request with others than it set is not what it sends.
+                headers
+                    .into_iter()
+                    .filter(|(name, _)| {
+                        !MANAGED_REQUEST_HEADERS
+                            .iter()
+                            .any(|managed| name.eq_ignore_ascii_case(managed.as_bytes()))
+                    })
+                    .collect()
+            }),
+        "onHeadersReceived" => candidates("responseHeaders").iter().find_map(parse_headers),
         _ => None,
     };
     BlockingResponse {
@@ -539,6 +709,8 @@ mod tests {
             status_code: None,
             response_headers: &[],
             tab_id: 3,
+            redirect_url: None,
+            error: None,
         }
     }
 
@@ -566,7 +738,21 @@ mod tests {
         assert!(
             add(
                 &mut listeners,
-                r#"["onBeforeRequest",2,{"urls":["*://*/*.js"],"types":["script"]},null]"#
+                r#"["onBeforeRequest",2,{"urls":["*://*/*.js"],"types":["script","script"]},null]"#
+            )
+            .is_ok()
+        );
+        assert!(
+            add(
+                &mut listeners,
+                r#"["onBeforeRequest",3,{"urls":["*://*/*.js"],"types":["font","media","font"]},null]"#
+            )
+            .is_ok()
+        );
+        assert!(
+            add(
+                &mut listeners,
+                r#"["onBeforeRequest",4,{"urls":["*://*/*.js"],"types":[]},null]"#
             )
             .is_ok()
         );
@@ -614,6 +800,11 @@ mod tests {
 
         let image = request("https://a.example.com/x.js", "image", None);
         assert_eq!(recipient_ids(&listeners, &image), [(true, json!([1]))]);
+        let font = request("https://a.example.com/x.js", "font", None);
+        assert_eq!(
+            recipient_ids(&listeners, &font),
+            [(true, json!([1])), (false, json!([3]))]
+        );
         // No host permission.
         let other_host = request("https://other.org/x.js", "script", None);
         assert!(recipient_ids(&listeners, &other_host).is_empty());
@@ -670,27 +861,31 @@ mod tests {
     #[test]
     fn blocking_responses_cancel_or_redirect_to_web_urls() {
         assert_eq!(
-            parse(r#"{"cancel":true,"redirectUrl":"https://a.org/"}"#, "onBeforeRequest"),
+            parse(r#"{"cancel":true,"redirectUrl":["https://a.org/"]}"#, "onBeforeRequest"),
             BlockingResponse {
                 cancel: true,
                 ..BlockingResponse::default()
             }
         );
         assert_eq!(
-            parse(r#"{"redirectUrl":"https://a.org/x"}"#, "onBeforeRequest").redirect_url,
+            parse(r#"{"redirectUrl":["https://a.org/x"]}"#, "onBeforeRequest").redirect_url,
             Some("https://a.org/x".to_owned())
         );
         let extension_url = "moz-extension://00000000-0000-4000-8000-0000000000aa/war.js";
         assert_eq!(
-            parse(&format!(r#"{{"redirectUrl":"{extension_url}"}}"#), "onHeadersReceived").redirect_url,
+            parse(
+                &format!(r#"{{"redirectUrl":["{extension_url}"]}}"#),
+                "onHeadersReceived"
+            )
+            .redirect_url,
             Some(extension_url.to_owned())
         );
         for response in [
-            r#"{"redirectUrl":"https://example.com/"}"#,
-            r#"{"redirectUrl":"javascript:alert(1)"}"#,
-            r#"{"redirectUrl":"file:///etc/passwd"}"#,
-            r#"{"redirectUrl":"relative"}"#,
-            r#"{"redirectUrl":"moz-extension://00000000-0000-4000-8000-0000000000aa/private.js"}"#,
+            r#"{"redirectUrl":["https://example.com/"]}"#,
+            r#"{"redirectUrl":["javascript:alert(1)"]}"#,
+            r#"{"redirectUrl":["file:///etc/passwd"]}"#,
+            r#"{"redirectUrl":["relative"]}"#,
+            r#"{"redirectUrl":["moz-extension://00000000-0000-4000-8000-0000000000aa/private.js"]}"#,
             r#"{"cancel":1}"#,
             "null",
             "[",
@@ -703,7 +898,7 @@ mod tests {
         }
         // onBeforeSendHeaders does not redirect.
         assert_eq!(
-            parse(r#"{"redirectUrl":"https://a.org/x"}"#, "onBeforeSendHeaders"),
+            parse(r#"{"redirectUrl":["https://a.org/x"]}"#, "onBeforeSendHeaders"),
             BlockingResponse::default()
         );
     }
@@ -712,7 +907,7 @@ mod tests {
     fn blocking_responses_replace_valid_headers() {
         assert_eq!(
             parse(
-                r#"{"requestHeaders":[{"name":"X-A","value":"1"},{"name":"Host","value":"evil"},{"name":"X-B","binaryValue":[255]}]}"#,
+                r#"{"requestHeaders":[[{"name":"X-A","value":"1"},{"name":"Host","value":"evil"},{"name":"X-B","binaryValue":[255]}]]}"#,
                 "onBeforeSendHeaders"
             )
             .headers,
@@ -723,7 +918,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                r#"{"responseHeaders":[{"name":"Content-Security-Policy","value":"script-src 'none'"}]}"#,
+                r#"{"responseHeaders":[[{"name":"Content-Security-Policy","value":"script-src 'none'"}]]}"#,
                 "onHeadersReceived"
             )
             .headers,
@@ -739,11 +934,32 @@ mod tests {
             r#"[{"name":"X-A"}]"#,
             r#"{"name":"X-A","value":"1"}"#,
         ] {
-            let json = format!(r#"{{"responseHeaders":{headers}}}"#);
+            let json = format!(r#"{{"responseHeaders":[{headers}]}}"#);
             assert_eq!(parse(&json, "onHeadersReceived").headers, None, "{headers}");
         }
+        // The first listener whose headers are valid replaces the headers, and the first that redirects to a valid URL
+        // redirects the request.
+        assert_eq!(
+            parse(
+                r#"{"responseHeaders":[[{"name":"X A","value":"1"}],[{"name":"X-B","value":"2"}],[]]}"#,
+                "onHeadersReceived"
+            )
+            .headers,
+            Some(vec![(b"X-B".to_vec(), b"2".to_vec())])
+        );
+        assert_eq!(
+            parse(
+                r#"{"redirectUrl":["relative","https://a.org/y","https://a.org/z"]}"#,
+                "onBeforeRequest"
+            )
+            .redirect_url,
+            Some("https://a.org/y".to_owned())
+        );
         // Each event replaces only its own headers.
-        assert_eq!(parse(r#"{"responseHeaders":[]}"#, "onBeforeSendHeaders").headers, None);
+        assert_eq!(
+            parse(r#"{"responseHeaders":[[]]}"#, "onBeforeSendHeaders").headers,
+            None
+        );
     }
 
     #[test]
@@ -782,6 +998,46 @@ mod tests {
     }
 
     #[test]
+    fn urls_whose_requests_listeners_may_see() {
+        let mut narrow = listeners(&["webRequest", "<all_urls>"]);
+        assert!(narrow.observed_url_patterns().is_empty());
+        assert!(
+            add(
+                &mut narrow,
+                r#"["onBeforeRequest",1,{"urls":["*://b.example.com/*","*://a.example.com/*"]},null]"#
+            )
+            .is_ok()
+        );
+        assert!(
+            add(
+                &mut narrow,
+                r#"["onCompleted",2,{"urls":["*://a.example.com/*"]},null]"#
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            narrow.observed_url_patterns(),
+            ["*://a.example.com/*", "*://b.example.com/*"]
+        );
+        // The patterns of schemes whose requests no listener sees are not among them.
+        assert!(
+            add(
+                &mut narrow,
+                r#"["onCompleted",3,{"urls":["*://c.example.com/*","data:*","moz-extension://*/*"]},null]"#
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            narrow.observed_url_patterns(),
+            ["*://a.example.com/*", "*://b.example.com/*", "*://c.example.com/*"]
+        );
+        // A listener of every URL sees the requests of the URLs of the host permissions.
+        let mut wide = listeners(&["webRequest", "*://*.example.org/*"]);
+        assert!(add(&mut wide, r#"["onBeforeRequest",1,{"urls":["<all_urls>"]},null]"#).is_ok());
+        assert_eq!(wide.observed_url_patterns(), ["*://*.example.org/*"]);
+    }
+
+    #[test]
     fn documents_that_no_extension_may_see_or_that_pages_make_up() {
         // A request of a file: document, which no extension may see yet, even with a host permission for all URLs.
         let mut all_urls = listeners(&["webRequest", "<all_urls>"]);
@@ -808,5 +1064,46 @@ mod tests {
                 assert!(details[1].get("documentUrl").is_none());
             }
         }
+    }
+
+    #[test]
+    fn listeners_of_auth_requests_only_see_them() {
+        // NB: An extension without the webRequestBlocking permission may ask to block, as nothing blocks.
+        let mut listeners = listeners(&["webRequest", "<all_urls>"]);
+        assert!(
+            add(
+                &mut listeners,
+                r#"["onAuthRequired",1,{"urls":["<all_urls>"]},["blocking","asyncBlocking","responseHeaders"]]"#
+            )
+            .is_ok()
+        );
+        let headers = [(
+            b"WWW-Authenticate".to_vec(),
+            br#"Basic charset="UTF-8, or not", realm="Some \"realm\"", Bearer realm="other""#.to_vec(),
+        )];
+        let mut info = request("https://a.org:8443/", "main_frame", None);
+        info.status_code = Some(401);
+        info.response_headers = &headers;
+        let recipients = listeners.recipients("onAuthRequired", &info);
+        assert_eq!(recipients.len(), 1);
+        assert!(!recipients[0].blocking);
+        let arguments: Value = serde_json::from_str(&recipients[0].arguments_json).unwrap();
+        assert_eq!(arguments[1]["scheme"], "basic");
+        assert_eq!(arguments[1]["realm"], r#"Some "realm""#);
+        assert_eq!(arguments[1]["isProxy"], false);
+        assert_eq!(arguments[1]["challenger"], json!({ "host": "a.org", "port": 8443 }));
+        assert_eq!(arguments[1]["statusCode"], 401);
+        assert_eq!(arguments[1]["responseHeaders"][0]["name"], "WWW-Authenticate");
+
+        let mut info = request("https://a.org/", "main_frame", None);
+        info.status_code = Some(407);
+        let arguments: Value =
+            serde_json::from_str(&listeners.recipients("onAuthRequired", &info)[0].arguments_json).unwrap();
+        assert_eq!(arguments[1]["scheme"], "");
+        assert!(arguments[1].get("realm").is_none());
+        assert_eq!(arguments[1]["isProxy"], true);
+        assert_eq!(realm_of("charset=UTF-8, realm=token").as_deref(), Some("token"));
+        assert_eq!(realm_of("charset=UTF-8, Bearer realm=other"), None);
+        assert_eq!(arguments[1]["challenger"]["port"], 443);
     }
 }

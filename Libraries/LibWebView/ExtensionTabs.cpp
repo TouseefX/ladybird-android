@@ -15,6 +15,7 @@
 #include <LibWebView/CanonicalNavigable.h>
 #include <LibWebView/CanonicalTraversable.h>
 #include <LibWebView/Extension.h>
+#include <LibWebView/ExtensionActions.h>
 #include <LibWebView/ExtensionContentScripts.h>
 #include <LibWebView/ExtensionPorts.h>
 #include <LibWebView/ExtensionRegistry.h>
@@ -60,6 +61,8 @@ struct TabState {
     ByteString title;
     ByteString favicon_url;
     bool loading { false };
+    bool pinned { false };
+    bool audible { false };
 };
 
 static HashMap<u64, TabState>& tab_states()
@@ -89,6 +92,8 @@ static TabState state_of(ViewImplementation const& view)
         .title = view.title().to_utf8().to_byte_string(),
         .favicon_url = favicon_url.has_value() ? favicon_url->serialize().to_byte_string() : ByteString {},
         .loading = view.is_loading(),
+        .pinned = view.is_pinned(),
+        .audible = view.is_playing_audio(),
     };
 }
 
@@ -214,6 +219,8 @@ void view_did_change(ViewImplementation const& view)
         .url = state.url != previous->url,
         .title = state.title != previous->title,
         .favicon_url = state.favicon_url != previous->favicon_url,
+        .pinned = state.pinned != previous->pinned,
+        .audible = state.audible != previous->audible,
     };
     if (changes.is_empty())
         return;
@@ -226,9 +233,40 @@ void view_did_change(ViewImplementation const& view)
     });
 }
 
+// The calls of tabs.create() and tabs.update() that wait for their tab to become the current tab of its window, by the
+// ID of the tab.
+static HashMap<u64, Vector<Function<void(ViewImplementation const&)>>>& awaited_activations()
+{
+    static NeverDestroyed<HashMap<u64, Vector<Function<void(ViewImplementation const&)>>>> activations;
+    return *activations;
+}
+
+static void settle_awaited_activations(ViewImplementation const& view)
+{
+    if (auto callbacks = awaited_activations().take(view.view_id()); callbacks.has_value()) {
+        for (auto const& callback : *callbacks)
+            callback(view);
+    }
+}
+
+// NB: The UI makes a tab the current tab of its window after the Hub asks it to, so a call that asks for that answers
+//     once it happened, or once the tab goes away. A view that the UI cannot make current, as in a headless browser, is
+//     as current as it gets already.
+static void when_active(ViewImplementation& view, Function<void(ViewImplementation const&)> callback)
+{
+    if (view.is_current_tab_of_window() || !view.on_activate_tab) {
+        callback(view);
+        return;
+    }
+    awaited_activations().ensure(view.view_id()).append(move(callback));
+}
+
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/onActivated
 void view_did_become_active(ViewImplementation const& view)
 {
+    settle_awaited_activations(view);
+    if (s_an_extension_is_loaded)
+        ExtensionActions::tab_did_become_shown(view.view_id());
     if (!s_an_extension_is_loaded || !tab_states().contains(view.view_id()))
         return;
     auto arguments = MUST(String::formatted("[{{\"tabId\":{},\"windowId\":{}}}]", view.view_id(), window_id));
@@ -240,6 +278,7 @@ void view_did_become_active(ViewImplementation const& view)
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/onRemoved
 void view_will_close(ViewImplementation const& view)
 {
+    settle_awaited_activations(view);
     if (!s_an_extension_is_loaded || !tab_states().remove(view.view_id()))
         return;
     // NB: The view is on its way out, and the browser may be too, so the event goes out once the event loop runs.
@@ -249,6 +288,19 @@ void view_will_close(ViewImplementation const& view)
             return arguments;
         });
     });
+}
+
+Vector<u64> tab_ids()
+{
+    Vector<u64> ids;
+    for (auto const* view : tab_views())
+        ids.append(view->view_id());
+    return ids;
+}
+
+String tab_json(Extension const& extension, ViewImplementation const& tab)
+{
+    return extension.tab_json(tab_of(tab));
 }
 
 Optional<String> tab_json_of_page(Extension const& extension, WebContentPage const& page)
@@ -321,6 +373,77 @@ static ErrorOr<void, String> listen(Web::HTML::CrossProcessId document_id, bool 
     return {};
 }
 
+// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/remove
+// A call of tabs.remove() that waits for the pages of its tabs to say whether they may close.
+class TabRemoval : public RefCounted<TabRemoval> {
+public:
+    TabRemoval(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64 request_id, size_t unanswered)
+        : m_page(page)
+        , m_document_id(document_id)
+        , m_request_id(request_id)
+        , m_unanswered(unanswered)
+    {
+    }
+
+    ~TabRemoval()
+    {
+        if (m_unanswered == 0)
+            return;
+        // NB: The view of a tab went away with the question to its page, so it is closed already. The other tabs close
+        //     once the event loop runs, as the view is on its way out.
+        Core::deferred_invoke([page = m_page, document_id = m_document_id, request_id = m_request_id, declined = m_declined, approved = move(m_approved)] {
+            finish(page, document_id, request_id, declined, approved);
+        });
+    }
+
+    // The tab closes once the call answered, as it is the tab of the page that asked.
+    void close_after_answer(WeakPtr<ViewImplementation> view)
+    {
+        m_approved.append(move(view));
+    }
+
+    void did_answer(WeakPtr<ViewImplementation> view, bool may_close)
+    {
+        if (may_close)
+            m_approved.append(move(view));
+        else
+            m_declined = true;
+        if (--m_unanswered == 0)
+            finish(m_page, m_document_id, m_request_id, m_declined, m_approved);
+    }
+
+    static void finish(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64 request_id, bool declined, Vector<WeakPtr<ViewImplementation>> const& approved)
+    {
+        if (page.is_open()) {
+            Optional<String> error;
+            if (declined)
+                error = "A tab was not closed"_string;
+            page.async_deliver_extension_api_response(document_id, {}, request_id, move(error), {});
+        }
+        for (auto const& view : approved) {
+            if (!view)
+                continue;
+            close(*view);
+        }
+    }
+
+    static void close(ViewImplementation& view)
+    {
+        auto weak_view = view.make_weak_ptr();
+        view.prepare_for_close_without_prompting()();
+        if (weak_view && weak_view->on_close)
+            weak_view->on_close();
+    }
+
+private:
+    NonnullRefPtr<WebContentPage> m_page;
+    Web::HTML::CrossProcessId m_document_id;
+    u64 m_request_id { 0 };
+    size_t m_unanswered { 0 };
+    bool m_declined { false };
+    Vector<WeakPtr<ViewImplementation>> m_approved;
+};
+
 void handle_request(WebContentPage& page, Extension const& extension, CanonicalNavigable const& sender, URL::URL const& sender_url, Web::HTML::CrossProcessId document_id, u64 request_id, StringView function_name, StringView arguments_json)
 {
     auto reject = [&](String error) {
@@ -372,7 +495,14 @@ void handle_request(WebContentPage& page, Extension const& extension, CanonicalN
             return;
         }
         view->load_from_browser_ui(action.url.value_or(Application::settings().new_tab_page_url()));
-        resolve(extension.tab_json(tab_of(*view)));
+        if (action.active != true) {
+            resolve(extension.tab_json(tab_of(*view)));
+            return;
+        }
+        when_active(*view, [page = NonnullRefPtr { page }, extension = NonnullRefPtr { extension }, document_id, request_id](ViewImplementation const& view) {
+            if (page->is_open())
+                page->async_deliver_extension_api_response(document_id, {}, request_id, {}, extension->tab_json(tab_of(view)));
+        });
         return;
     }
     // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/update
@@ -380,21 +510,61 @@ void handle_request(WebContentPage& page, Extension const& extension, CanonicalN
         auto* view = view_of_tab(action.tab_id);
         if (action.url.has_value())
             view->load_from_browser_ui(*action.url);
-        if (action.active == true && view->on_activate_tab)
+        if (action.active != true) {
+            resolve(extension.tab_json(tab_of(*view)));
+            return;
+        }
+        if (!view->is_current_tab_of_window() && view->on_activate_tab)
             view->on_activate_tab();
-        resolve(extension.tab_json(tab_of(*view)));
+        when_active(*view, [page = NonnullRefPtr { page }, extension = NonnullRefPtr { extension }, document_id, request_id](ViewImplementation const& view) {
+            if (page->is_open())
+                page->async_deliver_extension_api_response(document_id, {}, request_id, {}, extension->tab_json(tab_of(view)));
+        });
         return;
     }
     // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/remove
     case ExtensionTabsAction::Kind::Remove: {
-        // NB: Closing a tab may close the page that asked, or another of the tabs, at once, so the call resolves first.
-        Vector<WeakPtr<ViewImplementation>> views;
-        for (auto tab_id : action.tab_ids)
-            views.append(view_of_tab(tab_id)->make_weak_ptr());
-        resolve({});
-        for (auto const& view : views) {
+        // NB: The page of a tab may keep it open with a beforeunload handler, so the Hub first asks each page that has
+        //     one. The call answers once each did, and then the tabs that may close do, as one of them may be the page
+        //     that asked. A tab that goes away before its page answers counts as closed. The tabs whose pages have no
+        //     such handler close without waiting for any page, so that a page that does not answer keeps only its own
+        //     tab open. Each document of a tab is asked, in whichever process hosts it.
+        Vector<ViewImplementation*> asked;
+        Vector<WeakPtr<ViewImplementation>> closing;
+        Optional<WeakPtr<ViewImplementation>> sender_tab;
+        for (auto tab_id : action.tab_ids) {
+            auto* view = view_of_tab(tab_id);
+            if (view->needs_beforeunload_check())
+                asked.append(view);
+            else if (tab_id == sender_tab_id)
+                sender_tab = view->make_weak_ptr();
+            else
+                closing.append(view->make_weak_ptr());
+        }
+        if (asked.is_empty()) {
+            if (sender_tab.has_value())
+                closing.append(sender_tab.release_value());
+            TabRemoval::finish(page, document_id, request_id, false, closing);
+            return;
+        }
+        auto removal = adopt_ref(*new TabRemoval(page, document_id, request_id, asked.size()));
+        if (sender_tab.has_value())
+            removal->close_after_answer(sender_tab.release_value());
+        for (auto* view : asked) {
+            auto& traversable = view->traversable();
+            Vector<Web::HTML::CrossProcessId> navigables;
+            traversable.for_each_in_inclusive_subtree([&](CanonicalNavigable const& navigable) {
+                navigables.append(navigable.id());
+                return IterationDecision::Continue;
+            });
+            (void)traversable.check_if_unloading_is_canceled(move(navigables), {}, {}, {}, Web::HTML::UnloadPromptShown::No,
+                [removal, view = view->make_weak_ptr()](Web::HTML::CheckIfUnloadingIsCanceledResult result, Web::HTML::UnloadPromptShown) mutable {
+                    removal->did_answer(move(view), result == Web::HTML::CheckIfUnloadingIsCanceledResult::Continue);
+                });
+        }
+        for (auto const& view : closing) {
             if (view)
-                view->request_close();
+                TabRemoval::close(*view);
         }
         return;
     }

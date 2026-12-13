@@ -6,6 +6,7 @@
 
 #include <LibWeb/CSS/StyleComputer.h>
 #include <LibWeb/DOM/Document.h>
+#include <LibWeb/DOM/Element.h>
 #include <LibWeb/DOM/Node.h>
 #include <LibWeb/HTML/HTMLEmbedElement.h>
 #include <LibWeb/Layout/Node.h>
@@ -50,6 +51,17 @@ static CSSPixelPoint far_edges_of_positioned_box(NodeWithStyle const& box, Node 
     return { clipped_right, clipped_bottom };
 }
 
+// Whether the box is a fixed box that the viewport contains, or is in one.
+static bool is_in_viewport_fixed_box(NodeWithStyle const& box, Node const& root)
+{
+    for (auto const* ancestor = &box; ancestor && ancestor != &root; ancestor = ancestor->containing_block()) {
+        auto const* containing_block = ancestor->containing_block();
+        if (ancestor->is_fixed_position() && containing_block && containing_block->is_viewport())
+            return true;
+    }
+    return false;
+}
+
 Optional<CSSPixelSize> NodeArena::size_of_content() const
 {
     if (!m_document)
@@ -78,15 +90,10 @@ Optional<CSSPixelSize> NodeArena::size_of_content() const
     root->for_each_in_inclusive_subtree([&](Node const& node) {
         auto const* box = as_if<NodeWithStyle>(node);
         if (box && box->is_absolutely_positioned() && Painting::has_committed_box(*box)) {
-            // NB: A fixed box is placed in the viewport, whose size this is to give, so only its own size counts. Else
-            //     a box at the bottom or the right of the viewport would keep the popup from shrinking.
-            if (box->is_fixed_position()) {
-                auto const& margin = Painting::box_model(*box).margin;
-                auto border_box = Painting::absolute_border_box_rect(*box);
-                width = max(width, margin.left + border_box.width() + margin.right);
-                bottom = max(bottom, margin.top + border_box.height() + margin.bottom);
+            // NB: A fixed box that the viewport contains is placed in the viewport, whose size this is to give, so
+            //     neither it nor what it contains is part of the content, as in the document's scrollable overflow.
+            if (is_in_viewport_fixed_box(*box, *root))
                 return TraversalDecision::Continue;
-            }
             auto edges = far_edges_of_positioned_box(*box, *root);
             width = max(width, edges.x());
             bottom = max(bottom, edges.y());

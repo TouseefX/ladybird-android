@@ -17,10 +17,11 @@ use crate::dom::dispatch::{CHANGE, EVENT_INIT_BUBBLES, EVENT_INIT_COMPOSED, INPU
 use ak::Utf16StringUnits;
 use std::collections::HashMap;
 
+use crate::dom::element_factory;
+use crate::dom::element_factory::CreatedElementName;
 use crate::dom::element_steps::ChildrenChangeKind;
 use crate::dom::event::EventRef;
 use crate::dom::hooks;
-use crate::dom::hooks::CreatedElementName;
 use crate::dom::hooks::IsSubtreeRoot;
 use crate::dom::hooks::SelectPickerItem;
 use crate::dom::hooks::SelectPickerItemKind;
@@ -91,7 +92,7 @@ pub(crate) fn append(main_thread: &mut MainThread<'_>, parent: NodeRef, child: N
 
 /// A new element of the node document of `select`, which creating names `name`.
 fn create_element(main_thread: &mut MainThread<'_>, select: NodeRef, name: CreatedElementName) -> NodeRef {
-    hooks::create_html_element(main_thread, select.document(), name)
+    element_factory::create_html_element(main_thread, select.document(), name)
 }
 
 /// A new div element whose style attribute is `style`, appended to `parent`.
@@ -265,8 +266,7 @@ pub(crate) fn clone_selected_option_into_select_button(main_thread: &mut MainThr
     if text.is_empty() {
         text = ak::Utf16String::from_utf16(&[0x200B]);
     }
-    // SAFETY: The string lives for the call.
-    let text_string = unsafe { BorrowedString::from_raw(text.raw_identity()) };
+    let text_string = BorrowedString::of(&text);
     with_rooted_nodes(main_thread, |main_thread, list| {
         string_replace_all(main_thread, selected_label, text_string, list);
     });
@@ -410,10 +410,7 @@ fn update_option_list_box_label(main_thread: &mut MainThread<'_>, option: NodeRe
     if let Some(root) = option.shadow_root() {
         let label_text = root.first_child().expect("the shadow tree of a row holds its label");
         if label_text.read(main_thread).data().to_utf16_string() != text {
-            // SAFETY: The string lives for the call.
-            replace_all_data(main_thread, label_text, unsafe {
-                BorrowedString::from_raw(text.raw_identity())
-            });
+            replace_all_data(main_thread, label_text, BorrowedString::of(&text));
         }
         return;
     }
@@ -459,13 +456,12 @@ fn update_option_label_sizer_text(main_thread: &mut MainThread<'_>, option: Node
     // NB: Nonempty labels have a block row, with the same inherited white-space as the selected label.
     if let Some(label_sizer_text) = label_sizer_text {
         if label_sizer_text.read(main_thread).data().to_utf16_string() != text {
-            // SAFETY: The string lives for the call.
-            let text_string = unsafe { BorrowedString::from_raw(text.raw_identity()) };
+            let text_string = BorrowedString::of(&text);
             replace_all_data(main_thread, label_sizer_text, text_string);
         }
         return;
     }
-    let row = hooks::create_html_element(main_thread, option.document(), CreatedElementName::Div);
+    let row = element_factory::create_html_element(main_thread, option.document(), CreatedElementName::Div);
     let new_text = create_text(main_thread, option.document(), text);
     label_sizer_text_member.set(Some(new_text.pointer()));
     append(main_thread, row, new_text);

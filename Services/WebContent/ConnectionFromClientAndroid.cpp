@@ -11,7 +11,7 @@
 #include <LibWeb/HTML/Autofill.h>
 #include <LibWeb/HTML/HTMLLinkElement.h>
 #include <LibWeb/HTML/LocalNavigable.h>
-#include <LibWeb/HTML/Parser/HTMLParser.h>
+#include <LibWeb/HTML/XMLSerializer.h>
 #include <LibWebCommon/Infra/CharacterTypes.h>
 #include <WebContent/ConnectionFromClient.h>
 #include <WebContent/PageClient.h>
@@ -59,10 +59,10 @@ void ConnectionFromClient::get_page_content(Web::PageId page_id, u64 request_id)
     // NB: The page as it is now, scripts' changes included, for the browser to show in a simpler form. Pages too large to
     //     send whole are left out.
     static constexpr size_t maximum_html_length = 16 * MiB;
-    auto html = Web::HTML::HTMLParser::serialize_html_fragment(*document, Web::HTML::HTMLParser::SerializableShadowRoots::No, {});
+    auto html = document->serialize_fragment(Web::HTML::RequireWellFormed::No);
     String html_utf8;
-    if (html.length_in_code_units() <= maximum_html_length)
-        html_utf8 = html.to_utf8();
+    if (html.has_value() && html->length_in_code_units() <= maximum_html_length)
+        html_utf8 = html->to_utf8();
 
     async_did_get_page_content(page_id, request_id, document->url(), move(manifest_url), document->title().to_utf8(), move(html_utf8));
 }

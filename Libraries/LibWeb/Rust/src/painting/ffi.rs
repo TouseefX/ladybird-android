@@ -94,18 +94,6 @@ pub struct FfiPhysicalResizeAxes {
     pub vertical: bool,
 }
 
-/// # Safety
-///
-/// `host` must be a live document host, on its document's thread.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn document_host_set_chrome_state_callback(
-    host: &DocumentHost,
-    context: *mut c_void,
-    callback: unsafe extern "C" fn(*mut c_void, NodeSlotId, PaintableRowResetKind),
-) {
-    host.host_tables().chrome_state_callback.set(Some((context, callback)));
-}
-
 /// Copies the row in `slot` to `row`, where it is populated. The host reads it from the rows it holds where they still
 /// read as the arena, and asks otherwise.
 #[unsafe(no_mangle)]
@@ -194,14 +182,23 @@ pub extern "C" fn document_host_note_visual_context_tree_needs_compositor_update
         .set(true);
 }
 
-/// Has `host` forget its document's scroll state and the visual context tree changes left for the compositor, as the
-/// viewport's row or the document's paint state starts over.
-#[unsafe(no_mangle)]
-pub extern "C" fn document_host_viewport_row_was_reset(host: &DocumentHost) {
+/// Has `host` forget its document's scroll state, the visual context tree changes left for the compositor and the boxes
+/// with 'content-visibility: auto', as the viewport's row or the document's paint state starts over.
+pub(crate) fn viewport_row_was_reset(host: &DocumentHost) {
     host.forget_scroll_state();
     host.paint_preparation()
         .visual_context_tree_needs_compositor_update
         .set(false);
+    host.host_tables()
+        .boxes_with_auto_content_visibility
+        .borrow_mut()
+        .clear();
+}
+
+/// Starts the document's paint state over, as a layout tree build replaces the document's tree.
+pub(crate) fn reset_paint_state(host: &DocumentHost) {
+    viewport_row_was_reset(host);
+    host.host_tables().recording_traces.borrow_mut().clear();
 }
 
 #[unsafe(no_mangle)]
@@ -490,24 +487,44 @@ pub unsafe extern "C" fn render_state_collect_boxes_with_auto_content_visibility
     host: &DocumentHost,
     read: &crate::render_state::BegunRead,
     root: NodeSlotId,
+) {
+    let boxes = read_arena(host, read, root, |arena, root| {
+        let mut boxes = Vec::new();
+        crate::painting::content_visibility::for_each_box_with_auto_content_visibility(
+            &arena.paintable_rows(),
+            root,
+            |slot| boxes.push(slot),
+        );
+        boxes
+    });
+    *host.host_tables().boxes_with_auto_content_visibility.borrow_mut() = boxes;
+}
+
+/// Hands `push_box` the boxes with 'content-visibility: auto' that the last layout tree change collected.
+///
+/// # Safety
+///
+/// `push_box` is called synchronously with `context`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn render_state_boxes_with_auto_content_visibility(
+    host: &DocumentHost,
     context: *mut c_void,
     push_box: unsafe extern "C" fn(*mut c_void, NodeSlotId),
 ) {
-    let boxes = {
-        read_arena(host, read, root, |arena, root| {
-            let mut boxes = Vec::new();
-            crate::painting::content_visibility::for_each_box_with_auto_content_visibility(
-                &arena.paintable_rows(),
-                root,
-                |slot| boxes.push(slot),
-            );
-            boxes
-        })
-    };
+    let boxes = host.host_tables().boxes_with_auto_content_visibility.borrow().clone();
     for slot in boxes {
-        // SAFETY: The C++ callback appends the slot id to a caller-owned collection.
+        // SAFETY: Guaranteed by the caller.
         unsafe { push_box(context, slot) };
     }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn document_host_has_boxes_with_auto_content_visibility(host: &DocumentHost) -> bool {
+    !host
+        .host_tables()
+        .boxes_with_auto_content_visibility
+        .borrow()
+        .is_empty()
 }
 
 #[repr(C)]
@@ -1116,37 +1133,6 @@ pub unsafe extern "C" fn render_state_paintable_grid_layout_json(
     }
 }
 
-/// # Safety
-///
-/// `host` must be a live document host, on its document's thread.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn render_state_paintable_flex_layout_json(
-    host: &DocumentHost,
-    paintable: NodeSlotId,
-    container_node_id: i64,
-    context: *mut c_void,
-    consume: unsafe extern "C" fn(*mut c_void, *const u8, usize),
-    document_context: *const c_void,
-    resolve_node_id: unsafe extern "C" fn(*const c_void, u32) -> i64,
-) {
-    let data = {
-        read_arena(host, node_read(), paintable, |arena, paintable| {
-            if !arena.paintable_row_is_populated(paintable) {
-                return None;
-            }
-            crate::painting::paintable_geometry::committed_flex_layout_data(arena, paintable)
-        })
-    };
-    if let Some(data) = data {
-        // SAFETY: The host answers synchronously from the document the paintable belongs to.
-        let json = crate::painting::devtools_layout::serialize_flex_layout(&data, container_node_id, |style_node| {
-            let node_id = unsafe { resolve_node_id(document_context, style_node.raw()) };
-            (node_id >= 0).then_some(node_id)
-        });
-        unsafe { consume(context, json.as_ptr(), json.len()) };
-    }
-}
-
 #[unsafe(no_mangle)]
 pub extern "C" fn render_state_paintable_used_grid_tracks(
     host: &DocumentHost,
@@ -1184,19 +1170,21 @@ pub extern "C" fn render_state_has_visual_context_tree(
     })
 }
 
+/// Sends the compositor the visual context tree of `host`'s document again where it runs visual animations.
 #[unsafe(no_mangle)]
-pub extern "C" fn render_state_visual_context_tree_has_visual_animations(
-    host: &DocumentHost,
-    read: &crate::render_state::BegunRead,
-) -> bool {
-    read_arena(host, read, (), |arena, ()| {
+pub extern "C" fn render_state_republish_visual_animations(host: &DocumentHost, read: &crate::render_state::BegunRead) {
+    let has_visual_animations = read_arena(host, read, (), |arena, ()| {
         let paint_state = arena.paint_state();
         paint_state
             .visual_context
             .tree
             .as_deref()
             .is_some_and(|tree| tree.has_visual_animations())
-    })
+    });
+    if has_visual_animations {
+        document_host_note_visual_context_tree_needs_compositor_update(host);
+        crate::animations::rendering_trace::note_rendering_trace_event("compositor animations updated");
+    }
 }
 
 /// Hands `push_keyframe_color` the keyframe colors of each background color animation the visual context tree runs on

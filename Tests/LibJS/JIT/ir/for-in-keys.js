@@ -17,7 +17,8 @@ jit.compile(keys);
 // CHECK-PASS: graph building
 // CHECK: BranchObject ([[RECEIVER:v[0-9]+]])
 // CHECK: [[OBJECT:v[0-9]+]] = RefineObject ([[RECEIVER]])
-// CHECK-NEXT: BranchPropertyIteratorCacheValid ([[OBJECT]], [[CACHE:v[0-9]+]])
+// CHECK-NEXT: [[CACHE:v[0-9]+]]:pointer = CellAddress ({{v[0-9]+}})
+// CHECK-NEXT: BranchPropertyIteratorCacheValid ([[OBJECT]], [[CACHE]])
 // CHECK: Exit SlowPath
 // CHECK: BranchNonNegativeInt32 ([[CURSOR:v[0-9]+]])
 // CHECK: [[REFINED:v[0-9]+]] = RefineNonNegativeInt32 ([[CURSOR]])
@@ -31,6 +32,11 @@ jit.compile(keys);
 // CHECK: [[KEY:v[0-9]+]] = LoadPropertyIteratorKey
 // CHECK-NOT: Phi ([[KEY]]
 // CHECK: CallSlowPath Add {{@[0-9]+}} ({{v[0-9]+}}, [[KEY]])
+// CHECK-PASS: frame initialization
+// CHECK: [[I:v[0-9]+]]:int32 = Phi (#i32:0,
+// CHECK-NOT: BoxInt32 ([[I]])
+// CHECK: BranchInt32GreaterThanEquals ([[I]], #i32:0)
+// CHECK: BranchInt32LessThan ([[I]],
 
 console.log(keys({ x: 1, y: 2 }));
 

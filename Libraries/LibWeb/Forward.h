@@ -84,8 +84,6 @@ class NavigablePresenter;
 namespace Web::Painting {
 
 class BackingStore;
-class ChromeWidget;
-class ChromeWidgetRegistry;
 enum class PaintCommandCacheMode : u8;
 struct GradientPaintStyle;
 struct PatternPaintStyle;
@@ -233,7 +231,6 @@ namespace Web::CSS {
 
 enum class ElementBoxKind : u8;
 
-class AbstractImageStyleValue;
 class Angle;
 class AnglePercentage;
 class AngleStyleValue;
@@ -289,8 +286,6 @@ class FrequencyStyleValue;
 class FunctionStyleValue;
 class HighlightRegistry;
 class HueRotateFilterStyleValue;
-class ImageSetStyleValue;
-class ImageStyleValue;
 class IntegerStyleValue;
 class KeywordStyleValue;
 class Length;
@@ -884,22 +879,9 @@ struct NotificationData;
 
 }
 
-namespace Web::LargestContentfulPaint {
-
-class LargestContentfulPaint;
-
-}
-
-namespace Web::PaintTiming {
-
-class PerformancePaintTiming;
-
-}
-
 namespace Web::Painting {
 
 class BoxViewRepaintAccess;
-class DocumentPaintState;
 
 }
 

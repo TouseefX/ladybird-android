@@ -87,15 +87,15 @@ private:
     explicit Application(ApplicationHost*);
 
     void send_extension_actions_to_ui();
+    Optional<Gfx::ShareableBitmap> extension_action_icon(WebView::Extension const&, WebView::ExtensionActionState const&, HashMap<u64, Gfx::ShareableBitmap>& icons_in_use);
 
     // ^WebView::Application
     virtual Core::EventLoop& create_platform_event_loop() override;
     virtual void create_platform_arguments(Core::ArgsParser&) override;
     virtual Optional<pid_t> ui_process_id() const override;
     virtual Optional<WebView::ViewImplementation&> active_web_view() const override;
-    virtual Optional<WebView::ViewImplementation&> open_blank_new_tab(Web::HTML::ActivateTab, WebView::ViewImplementation const* related_view = nullptr) const override;
+    virtual Optional<WebView::ViewImplementation&> open_blank_new_tab(Web::HTML::ActivateTab, WebView::ViewImplementation const* related_view = nullptr, MayBePrivate = MayBePrivate::Yes) const override;
     virtual void open_url_in_new_tab(URL::URL const&, Web::HTML::ActivateTab, WebView::ViewImplementation const* source_view = nullptr) const override;
-    virtual void activate_or_open_tab_with_url(URL::URL const&) const override;
     virtual void open_urls_in_new_tabs(ReadonlySpan<URL::URL>) const override;
     virtual void open_url_in_new_window(URL::URL const&, WebView::IsPrivate) override;
     virtual void open_navigation_in_new_tab(Web::HTML::PreparedNavigationDescriptor, Web::HTML::ActivateTab, WebView::ViewImplementation const* source_view = nullptr) const override;
@@ -161,6 +161,8 @@ private:
     bool m_ui_did_start { false };
     // NB: The Hub lives as long as the process does, and so does what its icons call back.
     WebView::ExtensionToolbarIcons m_extension_toolbar_icons { [this] { send_extension_actions_to_ui(); } };
+    // The icons that extensions set their toolbar buttons to show, by their serials.
+    HashMap<u64, Gfx::ShareableBitmap> m_extension_action_icons;
     Vector<String> m_webdriver_windows_awaiting_ui;
     // The system probe reports while the UI may still be opening its windows.
     Optional<PlatformFeatures::OpenSSLFacts> m_openssl_mismatch_awaiting_ui;

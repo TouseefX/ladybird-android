@@ -8,8 +8,10 @@
 //! https://html.spec.whatwg.org/multipage/webappapis.html#the-event-handler-processing-algorithm, which the listener of
 //! every activated event handler runs.
 
+use crate::bindings::world::on_main_thread;
 use core::ffi::c_void;
 use core::ptr::NonNull;
+use libweb_rust::dom::bindings::OnMainThreadByContract;
 
 use libjs_rust::api::{
     Gc, Object, PrimitiveString, PropertyKey, RawNativeFunction, RawNativeFunctionPointer, Realm, ThrowCompletionOr,
@@ -46,7 +48,13 @@ unsafe extern "C" {
 /// Sets the canceled flag of `event`, https://dom.spec.whatwg.org/#canceled-flag
 fn set_canceled_flag(event: NonNull<c_void>) {
     // SAFETY: The event is live, and the bindings run on the main thread.
-    unsafe { dom_bindings::set_event_state(event.cast::<EventCell>().as_ref(), EventState::Canceled) };
+    unsafe {
+        dom_bindings::set_event_state(
+            OnMainThreadByContract::new(),
+            event.cast::<EventCell>().as_ref(),
+            EventState::Canceled,
+        );
+    }
 }
 
 /// The steps of the callback of the listener that activating an event handler adds: the event handler processing
@@ -100,6 +108,7 @@ fn process_event_handler_for_event(
     // SAFETY: The event and the world are live, and the bindings run on the main thread.
     let value = unsafe {
         event_handlers::current_event_handler_for_event(
+            on_main_thread(vm),
             event.cast::<EventCell>().as_ref(),
             other_world.and_then(|world| NonNull::new(world.as_ptr())),
         )

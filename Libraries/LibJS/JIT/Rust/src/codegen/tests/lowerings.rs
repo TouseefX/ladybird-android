@@ -343,6 +343,7 @@ fn compile_program(program: &Program, prepare_snapshot: impl FnOnce(&mut Snapsho
     let mut snapshot = crate::builder::tests::snapshot_for(program, layout());
     set_marker_runtime(&mut snapshot);
     snapshot.executables[0].feedback.arith = snapshot.add(&[GENERAL_FEEDBACK]);
+    snapshot.executables[0].property_caches_address = NO_PROPERTY_CACHES.as_ptr() as u64;
     prepare_snapshot(&mut snapshot);
     let compiled = compile_for::<crate::asm::MacroAssembler>(&snapshot, &|_| true, &mut crate::scratch::Scratch::new())
         .unwrap_or_else(|failure| panic!("compilation failed: {failure:?}"));
@@ -358,9 +359,7 @@ fn run_compiled_program(
     let mut machine = Machine::new(layout(), arguments);
     // Room for the words the fakes here use.
     machine.vm.resize(12, 0);
-    // An executable whose property lookup caches are all empty.
     machine.executable.resize(4, 0);
-    machine.executable[3] = NO_PROPERTY_CACHES.as_ptr() as u64;
     machine.frame[4] = machine.executable.as_ptr() as u64;
     prepare(&mut machine);
     let result = machine.run(snapshot, compiled);
@@ -1357,7 +1356,8 @@ fn fake_object_layout() -> RuntimeLayout {
         empty_string: 0,
         typeof_strings: crate::snapshot::TypeofStrings::default(),
         fly_string_cache: 0,
-        fly_string_cache_mask: 0,
+        fly_string_hash_multiplier: 0,
+        fly_string_hash_shift: 0,
         key_concatenation_cache: 0,
         key_concatenation_cache_mask: 0,
         key_concatenation_cache_entry_size: 0,
@@ -1421,7 +1421,6 @@ fn fake_object_layout() -> RuntimeLayout {
         property_iterator_property_offsets: 56,
         property_iterator_fast_path_none: 0,
         property_iterator_fast_path_packed_indexed: 2,
-        executable_property_lookup_caches: 24,
         property_lookup_cache_data_pointer_mask: !3,
         property_lookup_cache_entry_type: 0,
         property_lookup_cache_entry_property_offset: 4,
@@ -2994,7 +2993,6 @@ struct FakeCachedObject {
     shape: &'static mut [u64],
     entry: Vec<u64>,
     caches: Vec<u64>,
-    executable: Vec<u64>,
     /// Whether the snapshot says cache 1 is megamorphic, which compiles
     /// lookups that start in its hash tables.
     megamorphic_in_snapshot: std::cell::Cell<bool>,
@@ -3016,7 +3014,6 @@ impl FakeCachedObject {
             shape: low_cell(&[0; 12]),
             entry: vec![0; 6],
             caches: vec![0; 2],
-            executable: vec![0; 4],
             megamorphic_in_snapshot: std::cell::Cell::new(false),
             property_key_name: 0,
             keyed_lookup_cache: std::cell::Cell::new(0),
@@ -3027,7 +3024,6 @@ impl FakeCachedObject {
         fake.object[7] = fake.properties[1..].as_ptr() as u64;
         fake.shape[10] = 5 << 32;
         fake.caches[1] = fake.entry.as_ptr() as u64 | 1;
-        fake.executable[3] = fake.caches.as_ptr() as u64;
         fake.set_entry(2, 1, true);
         fake
     }
@@ -3085,11 +3081,12 @@ impl FakeCachedObject {
                     ]);
                 }
                 let executable = &mut snapshot.executables[0];
+                executable.property_caches_address = self.caches.as_ptr() as u64;
                 executable.string_prototype = prototypes.string.map(crate::snapshot::CellId::from_address);
                 executable.number_prototype = prototypes.number.map(crate::snapshot::CellId::from_address);
                 executable.boolean_prototype = prototypes.boolean.map(crate::snapshot::CellId::from_address);
             },
-            |machine| machine.frame[4] = self.executable.as_ptr() as u64,
+            |_| {},
         );
         (result, machine.vm[VM_SLOW_PUTS_WORD])
     }
@@ -3137,6 +3134,38 @@ impl FakeCachedObject {
         assert_eq!(result.status, RETURNED);
         result.value
     }
+}
+
+#[test]
+fn compiled_get_by_id_follows_changes_to_the_cache_word() {
+    let mut fake = FakeCachedObject::new(&[value::int32(10), value::int32(11)]);
+    let program = assemble(|_| {
+        vec![
+            Instruction::Enter,
+            Instruction::GetById {
+                dst: r(5),
+                base: argument(0),
+                property: crate::bytecode::PropertyKeyTableIndex(0),
+                cache: 1,
+            },
+            Instruction::Return { value: r(5) },
+        ]
+    });
+    let (snapshot, compiled) = compile_program(&program, |snapshot| {
+        snapshot.executables[0].property_caches_address = fake.caches.as_ptr() as u64;
+    });
+    let get = |object: &FakeCachedObject| {
+        let (result, _) = run_compiled_program(&snapshot, &compiled, &[object.value()], |_| {});
+        assert_eq!(result.status, RETURNED);
+        result.value
+    };
+    assert_eq!(get(&fake), value::int32(11));
+    fake.caches[1] = 0;
+    assert_eq!(get(&fake), MARKER);
+    let mut replacement = fake.entry.clone();
+    replacement[0] = 2; // Own property at offset 0.
+    fake.caches[1] = replacement.as_ptr() as u64;
+    assert_eq!(get(&fake), value::int32(10));
 }
 
 #[test]
@@ -3273,10 +3302,11 @@ fn get_by_id_reads_direct_getter_wrappers_inline_from(compressed_field: bool) {
             &program,
             &[fake.value()],
             |snapshot| {
+                snapshot.executables[0].property_caches_address = fake.caches.as_ptr() as u64;
                 snapshot.executables[0].property_caches =
                     add_caches(snapshot, &[cache(Vec::new()), cache(vec![entry])]);
             },
-            |machine| machine.frame[4] = fake.executable.as_ptr() as u64,
+            |_| {},
         );
         assert_eq!(result.status, RETURNED);
         result.value
@@ -3374,9 +3404,10 @@ fn put_by_id_calls_native_setters_of_prototypes() {
         &program,
         &[fake.value(), value::int32(42)],
         |snapshot| {
+            snapshot.executables[0].property_caches_address = fake.caches.as_ptr() as u64;
             snapshot.executables[0].property_caches = add_caches(snapshot, &[cache(Vec::new()), cache(vec![entry])]);
         },
-        |machine| machine.frame[4] = fake.executable.as_ptr() as u64,
+        |_| {},
     );
     assert_eq!(result.status, RETURNED);
     assert_eq!(machine.vm[VM_SLOW_PUTS_WORD], 0);
@@ -4081,26 +4112,18 @@ fn strict_equality_of_strings_by_length_and_short_storage() {
     assert_eq!(equals(fake_string_of_length(3, 0), short(b"abc")), MARKER);
 }
 
-/// `u64_hash()` of the runtime: the MurmurHash3 64-bit finalizer.
-fn murmur3_finalizer(mut key: u64) -> u64 {
-    key ^= key >> 33;
-    key = key.wrapping_mul(0xff51_afd7_ed55_8ccd);
-    key ^= key >> 33;
-    key = key.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
-    key ^= key >> 33;
-    key
-}
-
 #[test]
 fn short_string_concatenations_through_the_fly_string_cache() {
+    const MULTIPLIER: u64 = 0x9e37_79b1_85eb_ca87;
+    let index = |word: u64| (word.wrapping_mul(MULTIPLIER) >> 54) as usize;
     let cache: &'static mut [u64; 1024] = Box::leak(Box::new([0; 1024]));
     let cache_address = cache.as_ptr() as u64;
     let ab = short_string_word(b"ab");
     let cached = fake_string_of_length(2, ab);
-    cache[(murmur3_finalizer(ab) & 1023) as usize] = cached & ((1 << 48) - 1);
+    cache[index(ab)] = cached & ((1 << 48) - 1);
     let a7 = short_string_word(b"a7");
     let cached_a7 = fake_string_of_length(2, a7);
-    cache[(murmur3_finalizer(a7) & 1023) as usize] = cached_a7 & ((1 << 48) - 1);
+    cache[index(a7)] = cached_a7 & ((1 << 48) - 1);
     // The VM's strings of the integers below 10: only 7 has one.
     let numbers: &'static mut [u64; 10] = Box::leak(Box::new([0; 10]));
     numbers[7] = fake_string_of_length(1, short_string_word(b"7")) & ((1 << 48) - 1);
@@ -4109,7 +4132,7 @@ fn short_string_concatenations_through_the_fly_string_cache() {
     // integer and its string: only 1000 has one, in the entry of 1004 too.
     let a1000 = short_string_word(b"a1000");
     let cached_a1000 = fake_string_of_length(5, a1000);
-    cache[(murmur3_finalizer(a1000) & 1023) as usize] = cached_a1000 & ((1 << 48) - 1);
+    cache[index(a1000)] = cached_a1000 & ((1 << 48) - 1);
     let large_numbers: &'static mut [[u64; 2]; 4] = Box::leak(Box::new([[0; 2]; 4]));
     large_numbers[0] = [
         1000,
@@ -4145,7 +4168,8 @@ fn short_string_concatenations_through_the_fly_string_cache() {
                     slow_path: 0,
                 };
                 snapshot.runtime.layout.fly_string_cache = cache_address;
-                snapshot.runtime.layout.fly_string_cache_mask = 1023;
+                snapshot.runtime.layout.fly_string_hash_multiplier = MULTIPLIER;
+                snapshot.runtime.layout.fly_string_hash_shift = 54;
                 snapshot.runtime.layout.numeric_string_cache = numbers_address;
                 snapshot.runtime.layout.numeric_string_cache_size = 10;
                 snapshot.runtime.layout.large_numeric_string_cache = large_numbers_address;
@@ -4239,7 +4263,9 @@ fn named_and_keyed_loads_through_the_vm_keyed_lookup_cache() {
     let mut fake = FakeCachedObject::new(&[value::int32(10), value::int32(11)]);
     // The access's own cache has nothing.
     fake.caches[1] = 0;
-    let mut cache = vec![0u64; ENTRY_WORDS << 11];
+    let mut storage = vec![0u64; (ENTRY_WORDS << 11) + 16];
+    let start = storage.as_ptr().align_offset(128);
+    let cache = &mut storage[start..];
     fake.keyed_lookup_cache.set(cache.as_ptr() as u64);
     let shape = fake.shape.as_ptr() as u64;
     let index = keyed_cache_index(shape, NAME);
@@ -4272,6 +4298,15 @@ fn named_and_keyed_loads_through_the_vm_keyed_lookup_cache() {
     fake.megamorphic_in_snapshot.set(true);
     fake.property_key_name = NAME;
     assert_eq!(fake.get(fake.value()), value::int32(11));
+    // A colliding lookup displaced the entry to the other slot.
+    let other = (index ^ 1) * ENTRY_WORDS;
+    let primary = index * ENTRY_WORDS;
+    for word in 0..ENTRY_WORDS {
+        cache.swap(primary + word, other + word);
+    }
+    assert_eq!(fake.get(fake.value()), value::int32(11));
+    assert_eq!(get(&fake, key.value()), value::int32(11));
+    let index = index ^ 1;
     fake.megamorphic_in_snapshot.set(false);
     fake.caches[1] = 0;
     // Other names, keys that are not strings, other generations and other
@@ -4293,7 +4328,9 @@ fn put_by_value_through_the_vm_keyed_store_cache() {
     let mut fake = FakeCachedObject::new(&[value::int32(10), value::int32(11)]);
     // The access's own cache has nothing.
     fake.caches[1] = 0;
-    let mut cache = vec![0u64; ENTRY_WORDS << 11];
+    let mut storage = vec![0u64; (ENTRY_WORDS << 11) + 16];
+    let start = storage.as_ptr().align_offset(128);
+    let cache = &mut storage[start..];
     fake.keyed_store_cache.set(cache.as_ptr() as u64);
     let shape = fake.shape.as_ptr() as u64;
     let index = keyed_cache_index(shape, NAME);
@@ -4318,6 +4355,9 @@ fn put_by_value_through_the_vm_keyed_store_cache() {
     assert_eq!(fake.properties[2], value::int32(11));
     // A writable own data property of the shape, with the shape's
     // dictionary generation.
+    // Put the matching entry in the second slot with the same name on a different shape in the first.
+    cache[index * ENTRY_WORDS + 5] = NAME;
+    let index = index ^ 1;
     let entry = &mut cache[index * ENTRY_WORDS..(index + 1) * ENTRY_WORDS];
     entry[0] = 2 | 1 << 32;
     entry[1] = 5;

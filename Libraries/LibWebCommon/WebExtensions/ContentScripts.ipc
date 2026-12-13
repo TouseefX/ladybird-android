@@ -5,9 +5,16 @@
 #include <LibWebCommon/WebExtensions/ContentScripts.h>
 
 [ExistingCpp]
+enum Web::WebExtensions::ContentScriptWorld : u8 {
+    Isolated,
+    Main,
+}
+
+[ExistingCpp]
 struct Web::WebExtensions::ContentScriptFile {
     String url;
     String source;
+    Web::WebExtensions::ContentScriptWorld world;
 }
 
 [ExistingCpp]
@@ -33,6 +40,13 @@ enum Web::WebExtensions::ContentInjectionTime : u8 {
     DocumentStart,
     DocumentEnd,
     DocumentIdle,
+}
+
+[ExistingCpp]
+enum Web::WebExtensions::ContentInjectionOutcome : u8 {
+    Done,
+    Threw,
+    DocumentWentAway,
 }
 
 [ExistingCpp]

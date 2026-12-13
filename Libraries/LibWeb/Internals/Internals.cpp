@@ -114,7 +114,6 @@
 #include <LibWeb/Page/EventHandler.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Painting/BoxViews.h>
-#include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/HitTestResult.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
 #include <LibWeb/Painting/Scrolling.h>
@@ -339,7 +338,7 @@ void Internals::send_mismatched_visual_context_tree_update_to_compositor()
     auto navigable = document.navigable();
     if (!navigable || !navigable->has_compositor_context())
         return;
-    if (!document.has_committed_viewport_box() || !document.paint_state().has_visual_context_tree(read))
+    if (!document.has_committed_viewport_box() || !Layout::RustFFI::render_state_has_visual_context_tree(document.layout_node_arena().host(), read))
         return;
 
     // Force a fresh, incompatible rebuild — so the tree is minted with a new structural epoch that the Compositor's installed
@@ -710,13 +709,14 @@ void Internals::send_text_through_ui_process(Utf16String const& text)
     }
 }
 
-void Internals::send_key_through_ui_process(Utf16String const& key_name)
+void Internals::send_key_through_ui_process(Utf16String const& key_name, WebIDL::UnsignedShort modifiers)
 {
     let_compositor_take_in_every_rendered_frame(window());
     for (auto type : { Web::KeyEvent::Type::KeyDown, Web::KeyEvent::Type::KeyUp }) {
         Web::KeyEvent event;
         event.type = type;
         event.key = UIEvents::key_code_from_string(key_name.utf16_view());
+        event.modifiers = static_cast<UIEvents::KeyModifier>(modifiers);
         page().client().page_did_request_key_event_for_testing(move(event));
     }
 }
@@ -1681,7 +1681,6 @@ Utf16String Internals::take_layout_trace()
 void Internals::begin_display_list_trace()
 {
     auto& document = window().associated_document();
-    (void)document.paint_state().take_recording_traces();
     Layout::RustFFI::render_state_set_recording_trace_enabled(document.layout_node_arena().host(), true);
 }
 
@@ -1689,10 +1688,11 @@ Utf16String Internals::take_display_list_trace()
 {
     auto& document = window().associated_document();
     Layout::RustFFI::render_state_set_recording_trace_enabled(document.layout_node_arena().host(), false);
-    StringBuilder builder;
-    for (auto const& trace : document.paint_state().take_recording_traces())
-        builder.append(trace);
-    return Utf16String::from_utf8_without_validation(builder.string_view());
+    Utf16String traces;
+    Layout::RustFFI::render_state_take_recording_traces(document.layout_node_arena().host(), &traces, [](void* traces, u8 const* bytes, size_t byte_count) {
+        *static_cast<Utf16String*>(traces) = Utf16String::from_utf8_without_validation(StringView { bytes, byte_count });
+    });
+    return traces;
 }
 
 void Internals::begin_visual_context_trace()
@@ -2919,6 +2919,20 @@ GC::Ref<WebIDL::Promise> Internals::unload_extension(Utf16String const& id)
 {
     return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
         page().client().page_did_request_extension_change_for_testing("unload"_string, id.to_utf8(), on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::click_extension_action(Utf16String const& id)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("click-action"_string, id.to_utf8(), on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::extension_action_state(Utf16String const& id)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("action-state"_string, id.to_utf8(), on_answer);
     });
 }
 

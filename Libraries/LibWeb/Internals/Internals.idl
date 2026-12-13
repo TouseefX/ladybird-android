@@ -117,7 +117,7 @@ interface Internals {
 
     undefined sendText(HTMLElement target, DOMString text, optional unsigned short modifiers = 0);
     undefined sendTextThroughUIProcess(DOMString text);
-    undefined sendKeyThroughUIProcess(DOMString keyName);
+    undefined sendKeyThroughUIProcess(DOMString keyName, optional unsigned short modifiers = 0);
     undefined grantTransientActivation();
     // These send input as the UI process would send the user's, after the compositor has every frame rendered so far,
     // and resolve once the UI process reports that the input has been handled.
@@ -426,6 +426,11 @@ interface Internals {
     // Unloads the extension with the ID, as disabling it would. Resolves with the empty string once it is unloaded, or
     // with why it was not.
     Promise<DOMString> unloadExtension(DOMString id);
+    // Clicks the toolbar button of the extension with the ID, in the tab of this page. Resolves with the empty string
+    // once the click is sent, or with why it was not.
+    Promise<DOMString> clickExtensionAction(DOMString id);
+    // Resolves with what the toolbar button of the extension with the ID shows for the tab of this page, as JSON.
+    Promise<DOMString> extensionActionState(DOMString id);
     // Resolves with the empty string once the background page of the loaded extension with the ID has loaded, or with
     // why it will not.
     Promise<DOMString> extensionBackgroundPageLoaded(DOMString id);

@@ -9,9 +9,12 @@
 
 use serde_json::{Value, json};
 
+use super::action;
 use super::alarms::{self, ExtensionAlarms};
+use super::manifest::Permissions;
+use super::permissions;
 use super::registry::Extension;
-use super::storage::{self, AreaName, ExtensionStorage, Outcome};
+use super::storage::{self, AccessLevel, AreaName, ExtensionStorage, Outcome};
 use super::web_navigation::WebNavigationListeners;
 use super::web_request::{self, DocumentKey, WebRequestListeners};
 
@@ -35,6 +38,13 @@ const MAX_ALARMS_ARGUMENTS_LENGTH: usize = 16 * 1024;
 
 /// The longest JSON of the arguments of runtime.connect() and tabs.connect(), whose port has a name.
 const MAX_CONNECT_ARGUMENTS_LENGTH: usize = 64 * 1024;
+
+/// The longest JSON of the arguments of the functions of the action API that take a text, such as a title.
+const MAX_ACTION_ARGUMENTS_LENGTH: usize = 64 * 1024;
+
+/// The longest JSON of the arguments of setIcon() of the action API, whose images of each size come as their pixels in
+/// hexadecimal: room for 16 images of the largest size that it takes.
+const MAX_SET_ICON_ARGUMENTS_LENGTH: usize = 3 * 1024 * 1024;
 
 /// The longest name of a namespace or of a function that the Hub reads.
 const MAX_NAME_LENGTH: usize = 64;
@@ -77,6 +87,10 @@ pub fn bootstrap(extension: &Extension, base_url: &str, browser: &BrowserInfo) -
         "webRequest": web_request,
         "alarms": has_permission(extension, "alarms"),
         "webNavigation": has_permission(extension, "webNavigation"),
+        "publicSuffix": has_permission(extension, "publicSuffix"),
+        "nativeMessaging": has_permission(extension, "nativeMessaging"),
+        // NB: The name of the API of the extension's toolbar button, if it has one.
+        "action": action::namespace_of(&extension.manifest),
         "permissions": { "api": extension.manifest.permissions.api, "hosts": extension.manifest.permissions.hosts },
     })
     .to_string()
@@ -114,10 +128,16 @@ pub const NO_RECEIVER_ERROR: &str = "Could not establish connection. Receiving e
 pub struct Context<'a> {
     pub extension_id: &'a str,
     pub document: DocumentKey,
+    /// Whether the request comes from a content script, in the process of a web page, rather than from a page of the
+    /// extension in its own process, as the Hub knows from the process that sent it.
+    pub is_content_script: bool,
     pub storage: Option<&'a mut ExtensionStorage>,
     pub web_requests: Option<&'a mut WebRequestListeners>,
     pub alarms: Option<&'a mut ExtensionAlarms>,
     pub web_navigation: Option<&'a mut WebNavigationListeners>,
+    /// The permissions that the extension has, and those that its manifest names as optional.
+    pub permissions: &'a Permissions,
+    pub optional_permissions: &'a Permissions,
 }
 
 /// Runs the function of the namespace that a page of the extension called, with the arguments, a JSON array.
@@ -127,7 +147,8 @@ pub fn handle_request(context: Context, namespace: &str, function: &str, argumen
         Err(error) => return Answer::Error(error),
     };
     if let Some(area) = namespace.strip_prefix("storage.") {
-        return storage_request(context.storage, area, function, &arguments).unwrap_or_else(Answer::Error);
+        return storage_request(context.storage, context.is_content_script, area, function, &arguments)
+            .unwrap_or_else(Answer::Error);
     }
     if namespace == "alarms" {
         let Some(extension_alarms) = context.alarms else {
@@ -144,6 +165,12 @@ pub fn handle_request(context: Context, namespace: &str, function: &str, argumen
         };
         return match web_requests.handle(context.document, function, &arguments) {
             Ok(()) => Answer::Result("null".to_owned()),
+            Err(error) => Answer::Error(error),
+        };
+    }
+    if namespace == "permissions" {
+        return match permissions::handle(context.permissions, context.optional_permissions, function, &arguments) {
+            Ok(result) => Answer::Result(result.to_string()),
             Err(error) => Answer::Error(error),
         };
     }
@@ -174,6 +201,9 @@ pub fn handle_request(context: Context, namespace: &str, function: &str, argumen
             _ => Err("Wrong number of arguments".to_owned()),
         },
         ("runtime", "reload") => expect_no_arguments(&arguments).map(|()| Answer::Reload),
+        ("runtime", "connectNative" | "sendNativeMessage") => {
+            native_application(context.permissions, &arguments).map(|never| match never {})
+        }
         _ => Err(format!("{namespace}.{function}() is not supported")),
     };
     answer.unwrap_or_else(Answer::Error)
@@ -185,11 +215,14 @@ fn arguments_limit(namespace: &str, function: &str) -> Option<usize> {
         ("runtime", "getPlatformInfo") => Some(SMALL_ARGUMENTS_LENGTH),
         ("runtime", "sendMessage" | "postPortMessage") => Some(MAX_ARGUMENTS_LENGTH),
         ("runtime" | "tabs", "connect") => Some(MAX_CONNECT_ARGUMENTS_LENGTH),
-        ("runtime", "disconnectPort" | "reload") => Some(SMALL_ARGUMENTS_LENGTH),
+        ("runtime", "disconnectPort" | "reload" | "connectNative" | "sendNativeMessage") => {
+            Some(SMALL_ARGUMENTS_LENGTH)
+        }
         (
             "storage.local" | "storage.sync" | "storage.session",
             "get" | "getBytesInUse" | "set" | "remove" | "clear",
         ) => Some(MAX_ARGUMENTS_LENGTH),
+        ("storage.local" | "storage.sync" | "storage.session", "setAccessLevel") => Some(SMALL_ARGUMENTS_LENGTH),
         // NB: The filter of a listener may have many URL patterns.
         ("webRequest", "addListener") => Some(MAX_WEB_REQUEST_FILTER_LENGTH),
         ("webRequest", "removeListener") => Some(SMALL_ARGUMENTS_LENGTH),
@@ -202,8 +235,31 @@ fn arguments_limit(namespace: &str, function: &str) -> Option<usize> {
         // NB: The names of alarms have up to 1024 characters.
         ("alarms", "create" | "get" | "clear") => Some(MAX_ALARMS_ARGUMENTS_LENGTH),
         ("alarms", "getAll" | "clearAll") => Some(SMALL_ARGUMENTS_LENGTH),
+        // NB: The origins of a permissions object may be many URL patterns.
+        ("permissions", "contains" | "request" | "remove") => Some(MAX_WEB_REQUEST_FILTER_LENGTH),
+        ("permissions", "getAll") => Some(SMALL_ARGUMENTS_LENGTH),
         ("tabs", "sendMessage" | "executeScript" | "insertCSS" | "removeCSS") => Some(MAX_ARGUMENTS_LENGTH),
         ("tabs", "get" | "getCurrent" | "reload" | "addListener" | "removeListener") => Some(SMALL_ARGUMENTS_LENGTH),
+        ("action" | "browserAction" | "pageAction", "setIcon") => Some(MAX_SET_ICON_ARGUMENTS_LENGTH),
+        (
+            "action" | "browserAction" | "pageAction",
+            "setTitle" | "setBadgeText" | "setBadgeBackgroundColor" | "setBadgeTextColor" | "setPopup",
+        ) => Some(MAX_ACTION_ARGUMENTS_LENGTH),
+        (
+            "action" | "browserAction" | "pageAction",
+            "getTitle"
+            | "getBadgeText"
+            | "getBadgeBackgroundColor"
+            | "getBadgeTextColor"
+            | "getPopup"
+            | "enable"
+            | "disable"
+            | "isEnabled"
+            | "show"
+            | "hide"
+            | "isShown"
+            | "getUserSettings",
+        ) => Some(SMALL_ARGUMENTS_LENGTH),
         _ => None,
     }
 }
@@ -300,6 +356,7 @@ fn port_id_of(value: &Value) -> Result<u64, String> {
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/storage
 fn storage_request(
     storage: Option<&mut ExtensionStorage>,
+    is_content_script: bool,
     area: &str,
     function: &str,
     arguments: &[Value],
@@ -310,10 +367,52 @@ fn storage_request(
     let Some(area) = AreaName::parse(area) else {
         return Err(format!("storage.{area} is not supported"));
     };
+    // https://developer.chrome.com/docs/extensions/reference/api/storage#method-StorageArea-setAccessLevel
+    if function == "setAccessLevel" {
+        if is_content_script {
+            return Err("Context cannot set the storage access level".to_owned());
+        }
+        let level = match arguments {
+            [Value::Object(options)] => options.get("accessLevel").and_then(Value::as_str),
+            _ => None,
+        };
+        let Some(level) = level.and_then(AccessLevel::parse) else {
+            return Err("The access level is not one".to_owned());
+        };
+        storage.set_access_level(area, level)?;
+        return Ok(Answer::Result("null".to_owned()));
+    }
+    // NB: The extension may keep an area from its content scripts, which run in the processes of web pages.
+    if is_content_script && storage.access_level(area) == AccessLevel::TrustedContexts {
+        return Err("Access to storage is not allowed from this context.".to_owned());
+    }
     Ok(match storage.handle(area, function, arguments)? {
         Outcome::Result(json) => Answer::Result(json),
         Outcome::Changed(event_arguments) => Answer::StorageChanged(event_arguments),
     })
+}
+
+// https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+// The native application that runtime.connectNative() and runtime.sendNativeMessage() name, which is never found, as
+// the browser starts no other program for an extension.
+fn native_application(permissions: &Permissions, arguments: &[Value]) -> Result<std::convert::Infallible, String> {
+    if !permissions.api.iter().any(|name| name == "nativeMessaging") {
+        return Err("The extension does not have the nativeMessaging permission".to_owned());
+    }
+    let [Value::String(name)] = arguments else {
+        return Err("The name of the native application is not a string".to_owned());
+    };
+    // INTEROP: A name is made of lowercase ASCII letters, digits, "_" and ".", where each "." is between two others.
+    let is_valid_name = !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'.')
+        && name.split('.').all(|part| !part.is_empty());
+    if !is_valid_name {
+        return Err("Invalid native messaging host name specified.".to_owned());
+    }
+    // FIXME: Look up the manifest of the native messaging host, once the browser can run one for an extension.
+    Err("Specified native messaging host not found.".to_owned())
 }
 
 fn expect_no_arguments(arguments: &[Value]) -> Result<(), String> {
@@ -355,15 +454,22 @@ mod tests {
     use super::*;
 
     const ID: &str = "test@extensions.tests.ladybird.org";
+    static NO_PERMISSIONS: Permissions = Permissions {
+        api: Vec::new(),
+        hosts: Vec::new(),
+    };
 
     fn context(storage: Option<&mut ExtensionStorage>) -> Context<'_> {
         Context {
             extension_id: ID,
             document: (1, 1),
+            is_content_script: false,
             storage,
             web_requests: None,
             alarms: None,
             web_navigation: None,
+            permissions: &NO_PERMISSIONS,
+            optional_permissions: &NO_PERMISSIONS,
         }
     }
 
@@ -465,6 +571,40 @@ mod tests {
     }
 
     #[test]
+    fn no_native_application_is_found() {
+        let request = |permissions: &Permissions, function: &str, arguments: &str| {
+            let mut context = context(None);
+            context.permissions = permissions;
+            handle_request(context, "runtime", function, arguments)
+        };
+        let native_messaging = Permissions {
+            api: vec!["nativeMessaging".to_owned()],
+            hosts: vec![],
+        };
+        let not_found = Answer::Error("Specified native messaging host not found.".to_owned());
+        assert_eq!(
+            request(&native_messaging, "connectNative", r#"["com.example.app_1"]"#),
+            not_found
+        );
+        assert_eq!(
+            request(&native_messaging, "sendNativeMessage", r#"["com.example.app"]"#),
+            not_found
+        );
+        for name in ["", "Com.example", "com..example", ".com", "com.", "com example"] {
+            assert_eq!(
+                request(&native_messaging, "connectNative", &format!("[{name:?}]")),
+                Answer::Error("Invalid native messaging host name specified.".to_owned()),
+                "{name}"
+            );
+        }
+        assert!(is_error(&request(&native_messaging, "connectNative", "[1]")));
+        assert_eq!(
+            request(&NO_PERMISSIONS, "connectNative", r#"["com.example.app"]"#),
+            Answer::Error("The extension does not have the nativeMessaging permission".to_owned())
+        );
+    }
+
+    #[test]
     fn alarms_need_the_permission() {
         assert_eq!(
             handle_request(context(None), "alarms", "getAll", "[]"),
@@ -476,6 +616,58 @@ mod tests {
         assert_eq!(
             handle_request(context, "alarms", "getAll", "[]"),
             Answer::Result("[]".to_owned())
+        );
+    }
+
+    #[test]
+    fn content_scripts_use_only_the_areas_that_the_extension_opens_to_them() {
+        let mut storage = ExtensionStorage::new(None, false);
+        let mut request = |is_content_script: bool, namespace: &str, function: &str, arguments: &str| {
+            let mut context = context(Some(&mut storage));
+            context.is_content_script = is_content_script;
+            handle_request(context, namespace, function, arguments)
+        };
+        let refused = Answer::Error("Access to storage is not allowed from this context.".to_owned());
+        assert_eq!(
+            request(true, "storage.local", "get", "[null]"),
+            Answer::Result("{}".to_owned())
+        );
+        assert_eq!(request(true, "storage.session", "get", "[null]"), refused);
+        assert_eq!(
+            request(
+                true,
+                "storage.local",
+                "setAccessLevel",
+                r#"[{"accessLevel":"TRUSTED_CONTEXTS"}]"#
+            ),
+            Answer::Error("Context cannot set the storage access level".to_owned())
+        );
+        let set = |level: &str| format!(r#"[{{"accessLevel":"{level}"}}]"#);
+        assert_eq!(
+            request(false, "storage.local", "setAccessLevel", &set("TRUSTED_CONTEXTS")),
+            Answer::Result("null".to_owned())
+        );
+        assert_eq!(request(true, "storage.local", "get", "[null]"), refused);
+        assert_eq!(request(true, "storage.local", "set", r#"[{"a":1}]"#), refused);
+        assert_eq!(
+            request(false, "storage.local", "get", "[null]"),
+            Answer::Result("{}".to_owned())
+        );
+        assert!(is_error(&request(
+            false,
+            "storage.local",
+            "setAccessLevel",
+            &set("ALL")
+        )));
+        request(
+            false,
+            "storage.session",
+            "setAccessLevel",
+            &set("TRUSTED_AND_UNTRUSTED_CONTEXTS"),
+        );
+        assert_eq!(
+            request(true, "storage.session", "get", "[null]"),
+            Answer::Result("{}".to_owned())
         );
     }
 

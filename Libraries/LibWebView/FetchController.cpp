@@ -214,7 +214,7 @@ RefPtr<Web::Fetch::Engine::NetworkTransportHandle> NetworkLoader::load_over_the_
         headers_for_testing->set({ HTTP::TEST_CACHE_ENABLED_HEADER, "1"sv });
         headers = headers_for_testing;
     }
-    auto protocol_request = client->client().start_request(request.method(), request.url().value(), request.same_site_context(), *headers, request.body(), request.cache_mode(), request.include_credentials(), transfer_lease, {}, Requests::RequestClient::CacheMissNotification::No, originating_page_id, request.network_isolation_key(), request.web_request_type(), request.web_request_document_url());
+    auto protocol_request = client->client().start_request(request.method(), request.url().value(), request.same_site_context(), *headers, request.body(), request.cache_mode(), request.include_credentials(), transfer_lease, {}, Requests::RequestClient::CacheMissNotification::No, originating_page_id, request.network_isolation_key(), request.web_request_type(), request.web_request_document_url(), {}, {}, request.redirect_chain_id());
     if (!protocol_request) {
         on_complete(false, {}, "Failed to start network request"sv, {});
         return nullptr;
@@ -290,6 +290,10 @@ void NetworkLoader::load_extension_resource(Web::Fetch::Engine::NetworkLoadReque
             break;
         }
     }
+    auto requester = m_extension_access.requester;
+    // NB: A navigation that a redirect led here gets only the web-accessible files of extensions, whoever started it.
+    if (access.has_value() && request.url_that_redirected().has_value() && !extension->narrow_access_after_redirect(url.serialize_path(), *request.url_that_redirected(), *access, requester))
+        access = {};
     if (!access.has_value()) {
         Core::deferred_invoke([on_complete = move(on_complete)] {
             on_complete(false, {}, "The extension has no such file"sv, {});
@@ -297,7 +301,7 @@ void NetworkLoader::load_extension_resource(Web::Fetch::Engine::NetworkLoadReque
         return;
     }
 
-    extension->read_resource_in_background(url.serialize_path(), *access, m_extension_access.requester, [on_headers_received = move(on_headers_received), on_data_received = move(on_data_received), on_complete = move(on_complete)](Optional<ExtensionResource> resource) {
+    extension->read_resource_in_background(url.serialize_path(), *access, requester, [on_headers_received = move(on_headers_received), on_data_received = move(on_data_received), on_complete = move(on_complete)](Optional<ExtensionResource> resource) {
         if (!resource.has_value()) {
             on_complete(false, {}, "The extension has no such file"sv, {});
             return;

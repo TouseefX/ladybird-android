@@ -8,13 +8,13 @@
 #include <AK/StringBuilder.h>
 #include <LibCore/ElapsedTimer.h>
 #include <LibCore/Environment.h>
+#include <LibGfx/CompositingAndBlendingOperator.h>
 #include <LibGfx/CornerRadii.h>
 #include <LibGfx/DecodedImageFrame.h>
 #include <LibGfx/GradientInterpolation.h>
 #include <LibGfx/Matrix4x4.h>
 #include <LibWeb/Animations/RecordHandles.h>
 #include <LibWeb/CSS/Enums.h>
-#include <LibWeb/CSS/StyleValues/AbstractImageStyleValue.h>
 #include <LibWeb/CSS/VisualViewport.h>
 #include <LibWeb/Compositor/CompositorHost.h>
 #include <LibWeb/Compositor/NavigablePresenter.h>
@@ -38,15 +38,12 @@
 #include <LibWeb/Page/EventHandler.h>
 #include <LibWeb/Page/MiddleButtonScrollHandler.h>
 #include <LibWeb/Page/Page.h>
-#include <LibWeb/Painting/Blending.h>
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/Painting/ChromeMetrics.h>
-#include <LibWeb/Painting/ChromeWidget.h>
 #include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/ImagePaint.h>
 #include <LibWeb/Painting/PaintFacts.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
-#include <LibWeb/Painting/ResizeHandle.h>
 #include <LibWeb/Painting/ScrollSnap.h>
 #include <LibWeb/Painting/Scrolling.h>
 #include <LibWeb/Platform/FontPlugin.h>
@@ -161,22 +158,6 @@ static bool rust_painting_timing_enabled()
         return value.has_value() && !value->is_empty() && *value != "0"sv;
     }();
     return enabled;
-}
-
-static GC::Ptr<HTML::DecodedImageData> layer_image_data(Layout::NodeWithStyle const& layout_node, Layout::RustFFI::FfiLayerImageList list, u32 computed_index)
-{
-    using StyleImageList = Layout::NodeWithStyle::StyleImageList;
-    switch (list) {
-    case Layout::RustFFI::FfiLayerImageList::Background:
-        return layout_node.style_image_data(StyleImageList::Background, computed_index);
-    case Layout::RustFFI::FfiLayerImageList::Mask:
-        return layout_node.style_image_data(StyleImageList::Mask, computed_index);
-    case Layout::RustFFI::FfiLayerImageList::BorderImageSource:
-        return layout_node.style_image_data(StyleImageList::BorderImageSource);
-    case Layout::RustFFI::FfiLayerImageList::MaskBorderSource:
-        return layout_node.style_image_data(StyleImageList::MaskBorderSource);
-    }
-    VERIFY_NOT_REACHED();
 }
 
 }
@@ -379,20 +360,18 @@ static Layout::RustFFI::FfiRecordingPublishCallbacks recording_publish_callbacks
         .context = &context,
         .render_vector_image = [](void* context_pointer, Layout::RustFFI::FfiVectorImageRenderRequest const* request) -> Layout::RustFFI::DocumentHost const* {
             auto& context = *static_cast<RecordingPublishContext*>(context_pointer);
-            auto const* layout_node = static_cast<Layout::NodeWithStyle const*>(Layout::RustFFI::render_state_node_shell_if_live(context.host, &context.read, request->owner));
-            if (!layout_node)
-                return nullptr;
-            GC::Ptr<HTML::DecodedImageData> decoded_image_data;
+            GC::Ptr<HTML::DecodedImageData> decoded_image_data = static_cast<HTML::DecodedImageData*>(request->layer_image_data);
             // A recording that lands after its boxes' elements were removed may draw a box whose element is gone.
             if (request->is_replaced_content) {
+                auto const* layout_node = static_cast<Layout::Node const*>(Layout::RustFFI::render_state_node_shell_if_live(context.host, &context.read, request->owner));
+                if (!layout_node)
+                    return nullptr;
                 if (layout_node->kind() == Layout::RustFFI::NodeKind::ImageBox) {
                     if (auto image = HTML::shown_image_of_box(*layout_node); image.has_value())
                         decoded_image_data = image->data;
                 } else if (auto const* image = as_if<SVG::SVGImageElement>(layout_node->dom_node())) {
                     decoded_image_data = HTML::shown_image_of(*image)->data;
                 }
-            } else {
-                decoded_image_data = layer_image_data(*layout_node, request->list, request->computed_index);
             }
             if (!decoded_image_data || !decoded_image_data->is_vector())
                 return nullptr;
@@ -421,18 +400,6 @@ static OverlayLabelFonts overlay_label_fonts(float css_size, double device_pixel
     return fonts;
 }
 
-}
-
-void take_recording_trace_if_pending(Layout::BegunRead const& read, DOM::Document& document)
-{
-    struct TraceContext {
-        StringBuilder trace;
-    } context;
-    bool has_pending_trace = Layout::RustFFI::render_state_take_recording_trace(
-        &document, document_host(document), &read, &context,
-        [](void* context_pointer, u8 const* bytes, size_t byte_count) { static_cast<TraceContext*>(context_pointer)->trace.append(StringView { bytes, byte_count }); });
-    if (has_pending_trace)
-        document.paint_state().append_recording_trace(MUST(context.trace.to_string()));
 }
 
 // The time of the document's timeline its rendering update sampled the animations at: the frames sampled after the
@@ -466,7 +433,7 @@ static void fill_recording_inputs(RecordingInputsStorage& storage, Layout::Begun
     auto device_pixels_per_css_pixel = document.page().client().device_pixels_per_css_pixel();
     auto navigable_of_document = document.navigable();
     auto device_viewport_rect = navigable_of_document ? navigable_of_document->present_viewport_rect() : Gfx::IntRect {};
-    auto wheel_event_region_state = document.paint_state().collect_root_blocking_wheel_event_regions(document);
+    auto has_root_blocking_wheel_event_listener = Painting::has_root_blocking_wheel_event_listener(document);
     auto& inputs = storage.inputs;
     inputs.find_in_page_dim_opacity = document.page().find_in_page_dim_opacity(document);
     // The page counts as dimmed until the fade timer has ended the fade, because that is when the matches of an ended
@@ -545,7 +512,7 @@ static void fill_recording_inputs(RecordingInputsStorage& storage, Layout::Begun
     inputs.records_in_finest_runs = config.records_in_finest_runs;
     inputs.records_whole_document = config.records_whole_document;
     inputs.notes_record_origins = config.notes_record_origins;
-    inputs.has_blocking_wheel_event_region_covering_viewport = wheel_event_region_state.has_blocking_wheel_event_region_covering_viewport;
+    inputs.has_blocking_wheel_event_region_covering_viewport = has_root_blocking_wheel_event_listener;
     inputs.wheel_event_listener_state_generation = document.page().wheel_event_listener_state_generation();
     inputs.chrome_metrics = document.page().chrome_metrics();
     inputs.paint_viewport_scrollbars = should_paint_viewport_scrollbars();
@@ -580,7 +547,7 @@ static void fill_recording_inputs(RecordingInputsStorage& storage, Layout::Begun
         inputs.accessibility_focus_target = Layout::Node::slot_id(accessibility_focus_target ? accessibility_focus_target->layout_node(read) : nullptr);
     }
     inputs.caret = resolve_document_caret_paint(read, document);
-    inputs.focused_area_outline = resolve_focused_area_outline(read, document);
+    inputs.focused_area_outline = Layout::RustFFI::render_state_focused_area_outline(&document, document_host(document), &read);
     {
         auto color_scheme = document.canvas_color_scheme(read);
         bool opaque_canvas = false;
@@ -620,8 +587,8 @@ static void fill_recording_inputs(RecordingInputsStorage& storage, Layout::Begun
             .document_id = document.unique_id().value(),
             .viewport_rect = device_viewport_rect,
             .wheel_event_listener_state_generation = navigable->page().wheel_event_listener_state_generation(),
-            .has_blocking_wheel_event_listeners = wheel_event_region_state.has_blocking_wheel_event_listeners,
-            .has_blocking_wheel_event_region_covering_viewport = wheel_event_region_state.has_blocking_wheel_event_region_covering_viewport,
+            .has_blocking_wheel_event_listeners = has_root_blocking_wheel_event_listener,
+            .has_blocking_wheel_event_region_covering_viewport = has_root_blocking_wheel_event_listener,
             .viewport_keeps_horizontal_scrolls = viewport_keeps_horizontal_scrolls,
             .viewport_keeps_vertical_scrolls = viewport_keeps_vertical_scrolls,
             .device_pixels_per_css_pixel = device_pixels_per_css_pixel,
@@ -702,7 +669,7 @@ void publish_rust_display_list_recording(Layout::BegunRead const& read, DOM::Doc
     RecordingPublishContext publish_context { document_host(document), read };
     auto rust_timer = Core::ElapsedTimer::start_new(Core::TimerType::Precise);
     Layout::RustFFI::render_state_publish_recording(publish_context.host, recording_publish_callbacks(publish_context));
-    take_recording_trace_if_pending(read, document);
+    Layout::RustFFI::render_state_take_recording_trace(&document, document_host(document), &read);
     if (rust_painting_timing_enabled())
         dbgln("PAINT_RECORD rust={} µs", rust_timer.elapsed_time().to_microseconds());
 }

@@ -101,6 +101,8 @@ pub struct ExecutableSnapshot {
     /// The interpreter's property lookup caches, indexed like
     /// `Executable::property_lookup_caches`.
     pub property_caches: List<PropertyCacheSnapshot>,
+    /// Address of the first cache word in the executable's fixed table on the main thread.
+    pub property_caches_address: u64,
     /// The `Executable` cell itself.
     pub cell: CellId,
     /// The function object of an inlining candidate; `None` for index 0.
@@ -2308,10 +2310,11 @@ pub struct RuntimeLayout {
     pub typeof_strings: TypeofStrings,
     /// The address of the VM's cache of strings with fly string storage
     /// (cell pointers, or null), or 0 for code without one. The string with
-    /// the storage word `w` is at index `u64_hash(w) & fly_string_cache_mask`
-    /// if it is there, where `u64_hash` is the MurmurHash3 64-bit finalizer.
+    /// the storage word `w` is at index
+    /// `w.wrapping_mul(fly_string_hash_multiplier) >> fly_string_hash_shift` if present.
     pub fly_string_cache: u64,
-    pub fly_string_cache_mask: u32,
+    pub fly_string_hash_multiplier: u64,
+    pub fly_string_hash_shift: u8,
     /// The address of the VM's cache of the concatenations that became
     /// property keys, or 0 for code without one. Its entries are
     /// `key_concatenation_cache_entry_size` bytes, and have the two strings
@@ -2449,8 +2452,6 @@ pub struct RuntimeLayout {
     pub property_iterator_fast_path_none: u8,
     /// `ObjectPropertyIteratorFastPath::PackedIndexed`.
     pub property_iterator_fast_path_packed_indexed: u8,
-    /// The pointer to the first `PropertyLookupCache` of an `Executable`.
-    pub executable_property_lookup_caches: u32,
     /// Masks the tag bits off `PropertyLookupCache::data`, leaving the pointer to its most recently used entry.
     pub property_lookup_cache_data_pointer_mask: u64,
     /// `PropertyLookupCache::Entry::type` (u32).
@@ -2498,10 +2499,11 @@ pub struct RuntimeLayout {
     pub object_methods_is_cacheable_for_property_absence: u32,
     /// The entries of the VM's keyed property lookup cache, which remembers
     /// lookups of names on shapes for keyed accesses whose own caches do not
-    /// have them, or 0 if JIT code does not look in it. The entry for a name
-    /// whose identity (the storage word of its fly string) is `name` on a
-    /// shape is the one at the top `keyed_lookup_cache_index_bits` bits of
-    /// `(shape as u32 ^ name as u32) * property_lookup_cache_megamorphic_hash_multiplier`.
+    /// have them, or 0 if JIT code does not look in it. The primary slot
+    /// uses the top `keyed_lookup_cache_index_bits` bits of the product of
+    /// the hash multiplier and the shape address XORed with both halves of
+    /// the fly string identity. Each pair is aligned to twice the entry size,
+    /// so XORing the slot address with the entry size selects the other slot.
     pub keyed_lookup_cache_entries: u64,
     /// The entries of the VM's keyed property store cache, laid out and
     /// found like those of its keyed property lookup cache, whose

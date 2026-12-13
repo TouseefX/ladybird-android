@@ -92,6 +92,26 @@ pub(crate) unsafe fn from_hostless_ffi_entry(_: &impl FfiEntry) -> MainThread<'s
     }
 }
 
+/// A type whose values exist only on the main thread of the agent whose DOM they reach, such as a reference to the
+/// context of a call of the WebIDL bindings, which borrows the agent's VM. Holding one proves the call runs on that
+/// thread, so the entry points for the bindings take one in place of minting a main thread token on the caller's word.
+///
+/// # Safety
+///
+/// A value of the type must never exist on any other thread.
+pub unsafe trait OnMainThread: Copy {}
+
+impl MainThread<'static> {
+    /// The main thread token of a call made with `_on_main_thread`, which reaches no document host.
+    #[inline(always)]
+    pub(crate) fn of(_on_main_thread: impl OnMainThread) -> Self {
+        Self {
+            host: None,
+            not_send_or_sync: PhantomData,
+        }
+    }
+}
+
 /// Defines `MainThreadFfiEntry`, the marker of a module whose FFI entry points mint main thread tokens, which only that
 /// module can make, and `main_thread()`, which mints the token with it. The module's marker is listed below.
 /// With `without_host`, `main_thread()` takes no host and mints a token without one.
@@ -160,15 +180,15 @@ ffi_entry!(crate::layout::ArenaMainThreadFfiEntry);
 ffi_entry!(crate::svg::filter::MainThreadFfiEntry);
 ffi_entry!(crate::svg::geometry::MainThreadFfiEntry);
 ffi_entry!(crate::dom::svg_graphics_element::MainThreadFfiEntry);
-ffi_entry!(crate::svg::paint_servers::MainThreadFfiEntry);
-ffi_entry!(crate::svg::resources::MainThreadFfiEntry);
 ffi_entry!(crate::svg::style_references::MainThreadFfiEntry);
 ffi_entry!(crate::dom::user_select::MainThreadFfiEntry);
 ffi_entry!(crate::dom::highlight_states::MainThreadFfiEntry);
 ffi_entry!(crate::dom::box_description::MainThreadFfiEntry);
+ffi_entry!(crate::animations::compositor_update::MainThreadFfiEntry);
 ffi_entry!(crate::svg::view_box::MainThreadFfiEntry);
 ffi_entry!(crate::layout::UpdateMainThreadFfiEntry);
 ffi_entry!(crate::layout::generated_image::MainThreadFfiEntry);
+ffi_entry!(crate::layout::style_images::MainThreadFfiEntry);
 ffi_entry!(crate::painting::ffi::MainThreadFfiEntry);
 ffi_entry!(crate::painting::display_list::dump::MainThreadFfiEntry);
 ffi_entry!(crate::painting::layout_tree_dump::MainThreadFfiEntry);
@@ -205,10 +225,10 @@ ffi_entry!(crate::dom::slots::MainThreadFfiEntry);
 ffi_entry!(crate::dom::id_map::MainThreadFfiEntry);
 ffi_entry!(crate::dom::top_layer::MainThreadFfiEntry);
 ffi_entry!(crate::dom::fullscreen::MainThreadFfiEntry);
-ffi_entry!(crate::dom::xml_serialization::MainThreadFfiEntry);
-ffi_entry!(crate::dom::html_serialization::MainThreadFfiEntry);
 ffi_entry!(crate::dom::xpath::MainThreadFfiEntry);
 ffi_entry!(crate::mathml::MainThreadFfiEntry);
+ffi_entry!(crate::html::custom_element_reactions::MainThreadFfiEntry);
+ffi_entry!(crate::html::custom_element_registry::MainThreadFfiEntry);
 ffi_entry!(crate::html::button::MainThreadFfiEntry);
 ffi_entry!(crate::html::close_watcher::MainThreadFfiEntry);
 ffi_entry!(crate::html::constraint_validation::MainThreadFfiEntry);
@@ -280,10 +300,11 @@ ffi_entry!(crate::dom::element_steps::MainThreadFfiEntry);
 ffi_entry!(crate::dom::element_kind_facts::MainThreadFfiEntry);
 ffi_entry!(crate::dom::qualified_name::MainThreadFfiEntry);
 ffi_entry!(crate::dom::element_core::MainThreadFfiEntry);
+ffi_entry!(crate::dom::document::MainThreadFfiEntry);
+ffi_entry!(crate::dom::element_factory::MainThreadFfiEntry);
 ffi_entry!(crate::dom::attr::MainThreadFfiEntry);
 ffi_entry!(crate::dom::node_objects::MainThreadFfiEntry);
 ffi_entry!(crate::dom::element_objects::MainThreadFfiEntry);
-ffi_entry!(crate::dom::bindings::MainThreadFfiEntry);
 
 #[cfg(test)]
 mod tests {

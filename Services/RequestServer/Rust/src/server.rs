@@ -52,6 +52,7 @@ use crate::request::{
 use crate::resource_substitution::ResourceSubstitutionMap;
 use crate::stats_log::{self, StatsLog};
 use crate::websocket::{CookieContext, WebSocket};
+use crate::websocket_web_request::{WebSocketWebRequest, WebSocketWebRequestStep};
 use crate::wire_log::EventLoopWatch;
 use libwebsocket_rust::{CloseStatusCode, Error as WebSocketError, Message as WebSocketMessage, ReadyState};
 
@@ -168,6 +169,12 @@ pub enum Transfer {
     WebSocket(Weak<WebSocket>),
 }
 
+/// What waits for a decision of the webRequest listeners of extensions.
+enum WebRequestAwaitingDecision {
+    Request { client_id: i32, request_id: u64 },
+    WebSocket { client_id: i32, websocket_id: u64 },
+}
+
 pub struct Server {
     control: Arc<Transport>,
     is_control_open: Cell<bool>,
@@ -193,9 +200,9 @@ pub struct Server {
     next_cookie_request_id: Cell<u64>,
     web_request_interception: Cell<WebRequestInterception>,
     next_web_request_id: Cell<u64>,
-    /// The requests that wait for what the webRequest listeners of extensions decide, by the ID that the UI process
-    /// answers with, as client and request IDs.
-    web_requests_awaiting_decision: RefCell<HashMap<u64, (i32, u64)>>,
+    /// The requests and WebSockets that wait for what the webRequest listeners of extensions decide, by the ID that the
+    /// UI process answers with.
+    web_requests_awaiting_decision: RefCell<HashMap<u64, WebRequestAwaitingDecision>>,
     next_response_storage_request_id: Cell<u64>,
 
     pub proxy_configuration: RefCell<ProxyConfiguration>,
@@ -381,9 +388,20 @@ impl Server {
     }
 
     pub fn wait_for_web_request_decision(&self, web_request_id: u64, client_id: i32, request_id: u64) {
-        self.web_requests_awaiting_decision
-            .borrow_mut()
-            .insert(web_request_id, (client_id, request_id));
+        self.web_requests_awaiting_decision.borrow_mut().insert(
+            web_request_id,
+            WebRequestAwaitingDecision::Request { client_id, request_id },
+        );
+    }
+
+    pub fn wait_for_websocket_web_request_decision(&self, web_request_id: u64, client_id: i32, websocket_id: u64) {
+        self.web_requests_awaiting_decision.borrow_mut().insert(
+            web_request_id,
+            WebRequestAwaitingDecision::WebSocket {
+                client_id,
+                websocket_id,
+            },
+        );
     }
 
     pub fn allocate_cookie_request_id(&self) -> u64 {
@@ -727,10 +745,11 @@ impl Server {
                     before_request: message.before_request,
                     before_send_headers: message.before_send_headers,
                     headers_received: message.headers_received,
+                    finished: message.finished,
                 });
             }
             Message::DecidedWebRequest(decided) => {
-                let Some((client_id, request_id)) = self
+                let Some(awaiting) = self
                     .web_requests_awaiting_decision
                     .borrow_mut()
                     .remove(&decided.web_request_id)
@@ -738,20 +757,34 @@ impl Server {
                     self.control_did_misbehave("Unexpected webRequest decision");
                     return;
                 };
-                // NB: The request may have stopped while it waited.
-                let request = self
-                    .clients
-                    .borrow()
-                    .get(&client_id)
-                    .and_then(|client| client.requests.borrow().get(&request_id).cloned());
-                if let Some(request) = request {
-                    request.borrow_mut().notify_web_request_decided(WebRequestDecision {
-                        web_request_id: decided.web_request_id,
-                        cancel: decided.cancel,
-                        redirect_url: decided.redirect_url,
-                        headers: decided.replaces_headers.then_some(decided.headers),
-                        extension_request_id: decided.extension_request_id,
-                    });
+                let decision = WebRequestDecision {
+                    web_request_id: decided.web_request_id,
+                    cancel: decided.cancel,
+                    redirect_url: decided.redirect_url,
+                    headers: decided.replaces_headers.then_some(decided.headers),
+                    extension_request_id: decided.extension_request_id,
+                };
+                // NB: The request or WebSocket may have stopped while it waited.
+                match awaiting {
+                    WebRequestAwaitingDecision::Request { client_id, request_id } => {
+                        let request = self
+                            .clients
+                            .borrow()
+                            .get(&client_id)
+                            .and_then(|client| client.requests.borrow().get(&request_id).cloned());
+                        if let Some(request) = request {
+                            request.borrow_mut().notify_web_request_decided(decision);
+                        }
+                    }
+                    WebRequestAwaitingDecision::WebSocket {
+                        client_id,
+                        websocket_id,
+                    } => {
+                        let client = self.clients.borrow().get(&client_id).cloned();
+                        if let Some(client) = client {
+                            client.websocket_web_request_decided(self, websocket_id, decision);
+                        }
+                    }
                 }
             }
             Message::SetDiskCacheSettings(message) => {
@@ -856,6 +889,10 @@ impl Server {
             }
             Message::StopRequest(request) => {
                 let request = client.requests.borrow_mut().remove(&request.request_id);
+                // NB: A request that another client adopted goes on.
+                if let Some(request) = request.as_ref().filter(|request| Rc::strong_count(request) == 1) {
+                    request.borrow_mut().report_web_request_stopped();
+                }
                 if let Some(transfer_lease) = request.as_ref().and_then(|request| request.borrow().transfer_lease()) {
                     self.transfer_leases.borrow_mut().remove(&transfer_lease);
                 }
@@ -997,10 +1034,7 @@ impl Server {
                 websocket.send(&WebSocketMessage::new(data, send.is_text));
             }
             Message::WebsocketClose(close) => {
-                client
-                    .websocket_cookie_requests
-                    .borrow_mut()
-                    .remove(&close.websocket_id);
+                client.forget_websocket_before_connecting(self, close.websocket_id);
                 if client.pending_websockets.borrow_mut().remove(&close.websocket_id) {
                     client.fail_websocket(close.websocket_id, WebSocketError::CouldNotEstablishConnection);
                     return;
@@ -1040,6 +1074,11 @@ impl Server {
         }
 
         let fail = || client.fail_websocket(websocket_id, WebSocketError::CouldNotEstablishConnection);
+
+        if !connect.web_request_type.0.is_empty() && connect.web_request_type.0 != b"websocket" {
+            client.did_misbehave("invalid webRequest type of a WebSocket");
+            return;
+        }
 
         // https://websockets.spec.whatwg.org/#concept-websocket-establish
         // 1. Let requestURL be a copy of url, with its scheme set to "http", if url’s scheme is "ws"; otherwise to
@@ -1108,9 +1147,26 @@ impl Server {
             (connect.include_credentials == HTTP_Cookie_IncludeCredentials::Yes).then(|| CookieContext {
                 url: connect.url.clone(),
                 path: url.serialize_path().to_owned(),
-                partition_context: partition_context.clone(),
+                partition_context,
                 same_site_context,
             });
+
+        // NB: The webRequest listeners of extensions see the opening handshake as a request of the document that
+        //     opens the WebSocket, unless the browser itself opens it.
+        let web_request = (!connect.web_request_type.0.is_empty()).then(|| {
+            WebSocketWebRequest::new(
+                WebRequestHints {
+                    resource_type: connect.web_request_type.0,
+                    document_url: connect.web_request_document_url,
+                    document_id: connect
+                        .web_request_document_namespace_id
+                        .zip(connect.web_request_document_local_id),
+                    chain_id: 0,
+                },
+                connect.url,
+                connect.originating_page_id,
+            )
+        });
 
         let pending = PendingWebSocket {
             url,
@@ -1121,36 +1177,11 @@ impl Server {
             originating_page_id: connect.originating_page_id,
             local_network_guard,
             cookie_context,
+            web_request,
         };
 
         client.pending_websockets.borrow_mut().insert(websocket_id);
-
-        // NB: A WebSocket of the browser itself can be to a service that must not learn who the user is.
-        if connect.include_credentials == HTTP_Cookie_IncludeCredentials::No {
-            client.connect_websocket(self, websocket_id, pending);
-            return;
-        }
-
-        let cookie_request_id = self.allocate_cookie_request_id();
-        client
-            .websocket_cookie_requests
-            .borrow_mut()
-            .insert(websocket_id, (cookie_request_id, pending));
-
-        let is_sent = self.post_to_control(request_server_control_client::messages::RetrieveHttpCookie {
-            client_id: client.id,
-            request_id: websocket_id,
-            request_type: RequestServer_RequestType::WebSocket,
-            cookie_request_id,
-            url: connect.url,
-            partition_context,
-            same_site_context,
-        });
-        if !is_sent {
-            client.websocket_cookie_requests.borrow_mut().remove(&websocket_id);
-            client.pending_websockets.borrow_mut().remove(&websocket_id);
-            fail();
-        }
+        client.open_pending_websocket(self, websocket_id, pending, WebSocketWebRequestStep::BeforeRequest);
     }
 
     /// Stores a request that a client started, unless it has completed already.
@@ -1272,6 +1303,10 @@ impl Server {
                 web_request: (!request.web_request_type.0.is_empty()).then_some(WebRequestHints {
                     resource_type: request.web_request_type.0,
                     document_url: request.web_request_document_url,
+                    document_id: request
+                        .web_request_document_namespace_id
+                        .zip(request.web_request_document_local_id),
+                    chain_id: request.web_request_chain_id,
                 }),
             },
         );
@@ -1387,12 +1422,31 @@ impl Server {
 
         // NB: Requests that other clients adopted still run in this client's multi handle, and keep the client alive.
         let requests = std::mem::take(&mut *client.requests.borrow_mut());
+        for request in requests.values() {
+            // NB: A request that another client adopted goes on.
+            if Rc::strong_count(request) == 1 {
+                request.borrow_mut().report_web_request_stopped();
+            }
+        }
         drop(requests);
         let revalidation_requests = std::mem::take(&mut *client.revalidation_requests.borrow_mut());
         drop(revalidation_requests);
+        // NB: The extensions that saw the request of a WebSocket that did not connect yet learn that it stopped.
         client.pending_websockets.borrow_mut().clear();
-        client.websocket_cookie_requests.borrow_mut().clear();
+        let waiting_websockets: Vec<u64> = client
+            .websocket_cookie_requests
+            .borrow()
+            .keys()
+            .chain(client.websocket_web_requests.borrow().keys())
+            .copied()
+            .collect();
+        for websocket_id in waiting_websockets {
+            client.forget_websocket_before_connecting(self, websocket_id);
+        }
         let websockets = std::mem::take(&mut *client.websockets.borrow_mut());
+        for websocket in websockets.values() {
+            websocket.stop_web_request();
+        }
         drop(websockets);
         client.cancel_aia_fetches(self);
         client.pending_known_hsts_host_lookups.borrow_mut().clear();

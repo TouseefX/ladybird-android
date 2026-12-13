@@ -629,7 +629,6 @@ impl Extension {
         }
 
         let web_accessible_resources = WebAccessibleResources::new(&manifest.web_accessible_resources);
-        let is_new_to_profile = !uuids.is_bound(&id);
         match uuids.bind(&id, &root, &uuid) {
             Ok(()) => {}
             // NB: Another process of the profile loaded the extension from this directory meanwhile, and the UUID it
@@ -646,6 +645,7 @@ impl Extension {
             }
             Err(error) => return Err(uuid_error(error)),
         }
+        let is_new_to_profile = uuids.is_install_event_pending(&id);
         let mut display_name = ui_text::sanitize_ui_text(&manifest.name, ui_text::MAX_NAME_LENGTH);
         // NB: A name that shows nothing would leave the user nothing to tell the extension by.
         if display_name.is_empty() {
@@ -810,6 +810,8 @@ pub struct ExtensionRegistry {
     /// What each installed extension was granted, by ID, with the package that it was read from, so that its package
     /// is not read again each time that it is shown. An entry goes as this registry installs or removes its ID.
     installed_grants: RefCell<HashMap<String, InstalledGrants>>,
+    /// How many times this registry installed or removed each ID, so that a prompt made before goes stale.
+    install_generations: HashMap<String, u64>,
 }
 
 #[derive(Debug)]
@@ -839,6 +841,9 @@ struct InstallState {
     installed_version: Option<String>,
     /// When the installed package was installed, as another package of the same version can replace it.
     installed_update_time: Option<u64>,
+    /// How many times this registry installed or removed the ID, as the update time of a package that another one
+    /// replaces can repeat.
+    install_generation: u64,
     binding: Option<(String, Option<Vec<u8>>)>,
     runs_folder_copy: bool,
 }
@@ -949,6 +954,7 @@ impl ExtensionRegistry {
                     .as_deref(),
             ),
             installed_grants: RefCell::new(HashMap::new()),
+            install_generations: HashMap::new(),
         }
     }
 
@@ -1144,20 +1150,25 @@ impl ExtensionRegistry {
         // NB: The package in the profile was installed with this ID, so another one means it was changed since.
         let mut loaded = self.load_with(&path, UndeclaredId::Installed(id))?;
         self.loaded_installed.insert(id.to_owned(), update_time);
-        // NB: Only the list tells an installed extension that it is new or updated, not a UUID that is bound as it
-        //     loads, so that one that loads again, as runtime.reload() asks, is not told again.
-        loaded.is_new_to_profile = false;
-        // NB: The UUID of an installed extension is bound as the user accepts the install, before it first loads, so
-        //     the list tells whether it is new to the profile. Only the browser that owns the profile installs, so only
-        //     that one tells the extension, and only once the list says it did, so that it is not told again at the
-        //     next start. If the list cannot say so now, the extension is told at a later load instead. So is one that
-        //     was updated.
-        if (first_load_pending || previous_version.is_some()) && self.ownership == ProfileOwnership::Owner {
-            let is_told = self.installed.did_first_load(id).is_ok();
-            loaded.is_new_to_profile = is_told && first_load_pending;
-            loaded.previous_version = previous_version.filter(|_| is_told && !first_load_pending);
-        }
+        // NB: The UUID of an installed extension is bound as the user accepts the install, before it first loads, so the
+        //     list tells whether it is new to the profile, or updated. Only the browser that owns the profile installs,
+        //     so only that one tells the extension. The list keeps that until did_deliver_install_event() says that
+        //     the extension was told, so that one that loads again before, as after the browser closed, is told then.
+        let is_owner = self.ownership == ProfileOwnership::Owner;
+        loaded.is_new_to_profile = is_owner && first_load_pending;
+        loaded.previous_version = previous_version.filter(|_| is_owner && !first_load_pending);
         Ok(loaded)
+    }
+
+    /// Notes that the extension with the ID was told that it was installed or updated, so that it is not told again.
+    pub fn did_deliver_install_event(&mut self, id: &str) -> Result<(), String> {
+        if self.loaded_installed.contains_key(id) && self.ownership == ProfileOwnership::Owner {
+            self.installed.did_first_load(id)?;
+        }
+        self.uuids
+            .as_mut()
+            .map_err(|error| error.clone())?
+            .did_deliver_install_event(id)
     }
 
     /// Copies the package at the path, which the user picked, into the profile, and checks it as it would load. Returns
@@ -1272,9 +1283,16 @@ impl ExtensionRegistry {
         InstallState {
             installed_version: installed.map(|installed| installed.version.clone()),
             installed_update_time: installed.map(|installed| installed.update_time),
+            install_generation: self.install_generations.get(id).copied().unwrap_or(0),
             binding: self.uuids.as_ref().ok().and_then(|uuids| uuids.binding(id)),
             runs_folder_copy: self.loaded_ids.contains(id) && !self.loaded_installed.contains_key(id),
         }
+    }
+
+    // The installed package of the ID changes, as this registry installs or removes it.
+    fn installed_package_will_change(&mut self, id: &str) {
+        self.installed_grants.borrow_mut().remove(id);
+        *self.install_generations.entry(id.to_owned()).or_default() += 1;
     }
 
     // What the installed extension was granted, as its package in the profile tells, read as it loads but with its
@@ -1360,6 +1378,15 @@ impl ExtensionRegistry {
                 pending.prompt.name
             )));
         }
+        // NB: An extension that is new to the profile starts in the toolbar, as its removal may not have been able to
+        //     reset that. That is changed before a copy loaded from a folder is stopped, so that a failure loses
+        //     nothing.
+        if pending.state.installed_version.is_none()
+            && let Err(error) = self.toolbar_pins.set_pinned(&pending.prompt.id, true)
+        {
+            std::fs::remove_file(&pending.staged_package).ok();
+            return Err(InstallError::Profile(error));
+        }
         if pending.prompt.replaces_folder_copy {
             let id = pending.prompt.id.clone();
             // NB: The extension that is replaced stops first, so that what it keeps can be deleted, and the request is
@@ -1396,15 +1423,7 @@ impl ExtensionRegistry {
             }
             self.load_sources.remove(&id);
         }
-        // NB: An extension that is new to the profile starts in the toolbar, as its removal may not have been able to
-        //     reset that.
-        if pending.state.installed_version.is_none()
-            && let Err(error) = self.toolbar_pins.set_pinned(&pending.prompt.id, true)
-        {
-            std::fs::remove_file(&pending.staged_package).ok();
-            return Err(InstallError::Profile(error));
-        }
-        self.installed_grants.borrow_mut().remove(&pending.prompt.id);
+        self.installed_package_will_change(&pending.prompt.id);
         let path = match self.installed.install(&pending.staged_package, &pending.prompt, now) {
             Ok((_, path)) => path,
             Err(error) => {
@@ -1452,6 +1471,7 @@ impl ExtensionRegistry {
             return Ok(InstalledChange::UnloadNow);
         }
         if self.ownership != ProfileOwnership::Owner {
+            self.installed_package_will_change(id);
             self.installed.mark_removed(id)?;
             return Ok(InstalledChange::AtNextStart);
         }
@@ -1463,6 +1483,7 @@ impl ExtensionRegistry {
     //     same ID, belong to that extension, so they are kept. So are those of an ID that is bound to another path than
     //     the installed package, as when an extension that is developed took the ID after --forget-extension.
     fn remove_installed_now(&mut self, id: &str, marked_uuid: Option<&str>) -> Result<(), String> {
+        self.installed_package_will_change(id);
         let package = self
             .installed
             .find(id)
@@ -1472,7 +1493,6 @@ impl ExtensionRegistry {
         let storage_root = self.storage_root.as_ref();
         let toolbar_pins = &mut self.toolbar_pins;
         let is_loaded = self.loaded_ids.contains(id);
-        self.installed_grants.borrow_mut().remove(id);
         // NB: A path that cannot be told fails the removal, which is tried again at the next start, rather than keep
         //     the UUID and the storage for the next install of the ID. A toolbar file that cannot be written does not,
         //     as the next install of the ID resets its entry again.
@@ -1628,9 +1648,10 @@ mod tests {
         assert!(message.contains("--forget-extension=bound@example.com"), "{message}");
 
         // The extension still loads from its own directory.
+        assert!(first.is_new_to_profile);
+        registry.did_deliver_install_event(&first.id).unwrap();
         let again = registry.load(&installed.path).unwrap();
         assert_eq!(again.uuid, first.uuid);
-        assert!(first.is_new_to_profile);
         assert!(!again.is_new_to_profile);
 
         // Only once the user had the ID forgotten does the other directory get it, as a new extension.
@@ -2283,6 +2304,7 @@ mod tests {
             .unwrap();
         let (id, _) = registry.answer_install(request, true, 1).unwrap().unwrap();
         assert!(registry.load_installed(&id).unwrap().is_new_to_profile);
+        registry.did_deliver_install_event(&id).unwrap();
         registry.did_unload(&id);
         let again = registry.load_again(&id).unwrap();
         assert!(!again.is_new_to_profile);
@@ -2664,6 +2686,7 @@ mod tests {
             .unwrap();
         let (id, _) = registry.answer_install(request, true, 1).unwrap().unwrap();
         assert!(registry.load_installed(&id).unwrap().is_new_to_profile);
+        registry.did_deliver_install_event(&id).unwrap();
         let mut restarted = profile_registry(&profile);
         restarted.prepare_installed_for_start(ProfileOwnership::Owner);
         assert!(!restarted.load_installed(&id).unwrap().is_new_to_profile);
@@ -2702,6 +2725,7 @@ mod tests {
         install(&mut registry, "v2.xpi", INSTALLED_V2, 2);
         let first = registry.load_installed(&id).unwrap();
         assert!(first.is_new_to_profile && first.previous_version.is_none());
+        registry.did_deliver_install_event(&id).unwrap();
 
         // An update of a running extension tells the version that ran, once.
         assert_eq!(
@@ -2712,6 +2736,7 @@ mod tests {
         let updated = registry.load_installed(&id).unwrap();
         assert!(!updated.is_new_to_profile);
         assert_eq!(updated.previous_version.as_deref(), Some("2"));
+        registry.did_deliver_install_event(&id).unwrap();
         registry.did_unload(&id);
         assert!(registry.load_installed(&id).unwrap().previous_version.is_none());
 
@@ -2724,6 +2749,7 @@ mod tests {
         restarted.prepare_installed_for_start(ProfileOwnership::Owner);
         let updated = restarted.load_installed(&id).unwrap();
         assert_eq!(updated.previous_version.as_deref(), Some("1"));
+        restarted.did_deliver_install_event(&id).unwrap();
 
         // The version is told as the manifest has it, not as the browser shows it.
         let spaced = r#"{ "manifest_version": 2, "name": "Installed", "version": "1.0  beta",
@@ -2735,6 +2761,7 @@ mod tests {
         install(&mut restarted, "spaced.xpi", spaced, 6);
         restarted.did_unload(&id);
         assert_eq!(restarted.load_installed(&id).unwrap().manifest.version, "1.0  beta");
+        restarted.did_deliver_install_event(&id).unwrap();
         restarted.did_unload(&id);
         install(&mut restarted, "v2.xpi", INSTALLED_V2, 7);
         let mut restarted = profile_registry(&profile);
@@ -2774,7 +2801,7 @@ mod tests {
     }
 
     #[test]
-    fn an_installed_extension_is_told_it_is_new_only_once_the_list_says_so() {
+    fn an_installed_extension_is_told_it_is_new_until_the_list_says_it_was() {
         let profile = TemporaryDirectory::new("profile");
         let downloads = TemporaryDirectory::new("downloads");
         let mut registry = profile_registry(&profile);
@@ -2782,14 +2809,21 @@ mod tests {
             .begin_install(&write_package(&downloads, "v1.xpi", INSTALLED_V1))
             .unwrap();
         let (id, _) = registry.answer_install(request, true, 1).unwrap().unwrap();
-        registry.installed.fail_list_writes = true;
-        assert!(!registry.load_installed(&id).unwrap().is_new_to_profile);
-        registry.installed.fail_list_writes = false;
+        // NB: The browser may close before the extension is told, or the list may not say it was.
+        assert!(registry.load_installed(&id).unwrap().is_new_to_profile);
         registry.did_unload(&id);
+        let mut restarted = profile_registry(&profile);
+        restarted.prepare_installed_for_start(ProfileOwnership::Owner);
+        assert!(restarted.load_installed(&id).unwrap().is_new_to_profile);
+        restarted.installed.fail_list_writes = true;
+        assert!(restarted.did_deliver_install_event(&id).is_err());
+        restarted.installed.fail_list_writes = false;
+        restarted.did_unload(&id);
 
         let mut restarted = profile_registry(&profile);
         restarted.prepare_installed_for_start(ProfileOwnership::Owner);
         assert!(restarted.load_installed(&id).unwrap().is_new_to_profile);
+        restarted.did_deliver_install_event(&id).unwrap();
         let mut restarted = profile_registry(&profile);
         restarted.prepare_installed_for_start(ProfileOwnership::Owner);
         assert!(!restarted.load_installed(&id).unwrap().is_new_to_profile);
@@ -3104,6 +3138,61 @@ mod tests {
             registry.installed_permissions(&id).unwrap()[0].lines,
             ["See your open tabs"]
         );
+    }
+
+    #[test]
+    fn a_prompt_goes_stale_once_another_package_is_installed_at_the_same_time() {
+        let profile = TemporaryDirectory::new("profile");
+        let downloads = TemporaryDirectory::new("downloads");
+        let mut registry = profile_registry(&profile);
+        let with_tabs = INSTALLED_V2.replace(r#"["storage"]"#, r#"["storage", "tabs"]"#);
+        let (request, _) = registry
+            .begin_install(&write_package(&downloads, "tabs.xpi", &with_tabs))
+            .unwrap();
+        registry.answer_install(request, true, 20).unwrap().unwrap();
+
+        // NB: The replacement gets the update time that the installed package has.
+        let (first, _) = registry
+            .begin_install(&write_package(&downloads, "storage.xpi", INSTALLED_V2))
+            .unwrap();
+        let (second, _) = registry
+            .begin_install(&write_package(&downloads, "tabs.xpi", &with_tabs))
+            .unwrap();
+        registry.answer_install(first, true, 20).unwrap().unwrap();
+        assert!(matches!(
+            registry.answer_install(second, true, 20),
+            Err(InstallError::Changed(_))
+        ));
+    }
+
+    #[test]
+    fn a_folder_copy_is_kept_when_its_toolbar_entry_cannot_be_reset() {
+        let profile = TemporaryDirectory::new("profile");
+        let downloads = TemporaryDirectory::new("downloads");
+        let mut registry = profile_registry(&profile);
+        let id = "installed@example.com";
+        let development = extension_directory(INSTALLED_V1);
+        let loaded = registry.load(&development.path).unwrap();
+        let storage = registry.storage_directory(&loaded.uuid).unwrap();
+        std::fs::create_dir_all(&storage).unwrap();
+        registry.set_pinned_to_toolbar(id, false).unwrap();
+        registry.did_unload(id);
+        let (request, prompt) = registry
+            .begin_install(&write_package(&downloads, "v1.xpi", INSTALLED_V1))
+            .unwrap();
+        assert!(prompt.replaces_folder_copy);
+
+        // NB: A directory where the lock of the toolbar file goes keeps the file from being changed.
+        let lock = profile.path.join("Extensions/toolbar.json.lock");
+        std::fs::remove_file(&lock).ok();
+        std::fs::create_dir_all(&lock).unwrap();
+        assert!(matches!(
+            registry.answer_install(request, true, 1),
+            Err(InstallError::Profile(_))
+        ));
+        assert!(storage.is_dir());
+        assert!(registry.installed().is_empty());
+        assert_eq!(registry.uuids.as_ref().unwrap().binding(id).unwrap().0, loaded.uuid);
     }
 
     #[test]

@@ -21,7 +21,6 @@ use super::clone::CloneError;
 use super::clone::Cloning;
 use super::clone::clone_a_node;
 use super::hooks;
-use super::hooks::FallbackRegistry;
 use super::hooks::HookException;
 use super::node::Node;
 use super::node::NodeCell;
@@ -47,6 +46,7 @@ use super::replace::replace_all_collecting;
 use super::rooted_nodes::RootedNodes;
 use super::rooted_nodes::with_rooted_node_list;
 use super::strings::BorrowedString;
+use crate::html::custom_element_registry::RawCustomElementRegistry;
 use crate::stage::MainThread;
 
 crate::stage::main_thread_ffi_entries!(without_host);
@@ -229,7 +229,7 @@ impl Contents<'_, '_> {
         // NB: Cloning a node without a document clones it into node's node document, with a null fallbackRegistry.
         let mut cloning = Cloning {
             exception: &mut *self.exception,
-            fallback_registry: FallbackRegistry::null(),
+            fallback_registry: RawCustomElementRegistry::null(),
             document: node.document(),
         };
         Ok(clone_a_node(
@@ -266,10 +266,7 @@ impl Contents<'_, '_> {
 
         // 2. Set clone’s data to the result of substringing data of node with offset and count.
         let data = substring_data(main_thread, node, data_offset, count)?;
-        // SAFETY: The string lives until the data is replaced.
-        replace_all_data(main_thread, clone, unsafe {
-            BorrowedString::from_raw(data.raw_identity())
-        });
+        replace_all_data(main_thread, clone, BorrowedString::of(&data));
 
         // 3. If clone is a ProcessingInstruction node, then update attributes from data given clone.
         // FIXME: Update the attributes of a ProcessingInstruction node from its data.
@@ -1069,22 +1066,20 @@ fn change_contents(
 ///
 /// # Safety
 ///
-/// The range must be live, `node` a live node for insertNode() and surroundContents(), `exception` must hold no
-/// exception, and the call must be made on the main thread.
+/// `exception` must hold no exception.
 #[inline(always)]
 pub unsafe fn range_change_contents<'a>(
+    cx: impl crate::stage::OnMainThread,
     this: &'a RangeCell,
     method: RangeContentsMethod,
     node: Option<&NodeCell>,
     exception: &mut HookException,
 ) -> Result<Option<&'a NodeCell>, RangeOutcome> {
-    // SAFETY: Guaranteed by the caller.
-    let mut main_thread = unsafe { main_thread() };
+    let mut main_thread = MainThread::of(cx);
     let range = RangeRef {
         cell: NonNull::from(this),
     };
-    // SAFETY: The node is live.
-    let node = node.map(|node| unsafe { NodeRef::from_cell(node, &main_thread) });
+    let node = node.map(|node| crate::dom::bindings::node(cx, node));
     // SAFETY: Guaranteed by the caller. The list holds the nodes the steps collect.
     let changed = unsafe {
         with_rooted_node_list(|list| change_contents(&mut main_thread, range, method, node, exception, list))

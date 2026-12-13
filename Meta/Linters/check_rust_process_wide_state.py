@@ -17,8 +17,8 @@ renders. A thread other than the document's either shares a `static` with it or 
 fresh `thread_local!` of its own, and either can be wrong, so every one there has to be listed
 below with the reason it is fine on another thread.
 
-The check is a line-based heuristic, not a parser: it misses a static whose type starts on the next
-line or hides its interior mutability behind a type alias.
+The check is a line-based heuristic, not a parser: it misses a static whose type hides its interior
+mutability, behind an alias or in a struct, unless its initializer names it.
 """
 
 import pathlib
@@ -168,6 +168,7 @@ RENDER_STATE_ALLOWED = {
     f"{RENDER_STATE_CRATE}/src/css/parser/value_parser.rs:INITIAL_VALUES": "per-thread cache of the initial values of longhands, parsed outside any document; every thread parses the same values",
     f"{RENDER_STATE_CRATE}/src/dom/dispatch.rs:HOOKS": "the table of the C++ callbacks of event dispatch, which C++ registers before any event exists and never changes after; only the main thread, which dispatches every event, calls through it",
     f"{RENDER_STATE_CRATE}/src/html/close_watcher.rs:SCRIPT_OPS": "the table of the operations that the Rust bindings hand over with every internal close watcher they establish, before any close watcher acts as one, and which never changes; only the main thread, which runs every close watcher, calls through it",
+    f"{RENDER_STATE_CRATE}/src/html/custom_element_reactions.rs:CUSTOM_ELEMENT_REACTIONS_STACK": "the custom element reactions stack, which only the main thread, which owns the DOM, reads and writes, as its token proves",
     f"{RENDER_STATE_CRATE}/src/html/form_submission.rs:OPS": "the table of the entry list operations of the Rust bindings, which they register before any form exists and never change after; only the main thread, which constructs every entry list, calls through it",
     f"{RENDER_STATE_CRATE}/src/dom/hooks.rs:HOOKS": "the table of the DOM's C++ callbacks, which C++ registers before any node exists and never changes after; only the main thread, which owns the DOM, calls through it",
     f"{RENDER_STATE_CRATE}/src/dom/node_objects.rs:TEXT_TYPE_INFO": "the immutable type info LibGC allocates and dispatches every Text node with",
@@ -220,6 +221,9 @@ RENDER_STATE_ALLOWED = {
             "dom/fullscreen.rs:FULLSCREEN_EVENT_TYPES",
             "html/input_interaction.rs:INSERT_TEXT",
             "html/the_end.rs:DOM_CONTENT_LOADED",
+            "namespace.rs:HTML",
+            "namespace.rs:MATHML",
+            "namespace.rs:SVG",
             "style_layout_pool.rs:THREAD_COUNT",
             "web_audio/rendering/render_nodes.rs:COEFFICIENTS",
         ],
@@ -275,6 +279,11 @@ STATE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?static\s+(mut\s+)?([A-Z_][A-Z0
 # constant data, not state. A `thread_local!` value is only writable through one of these too.
 INTERIOR_MUTABILITY = re.compile(r"Cell|Atomic|Mutex|RwLock|Once|Lazy|Condvar")
 
+# A comment, or a string, byte string or character literal.
+COMMENT_OR_LITERAL = re.compile(
+    r"""//[^\n]*|/\*.*?\*/|\bb?r(#*)".*?"\1|"(?:\\.|[^"\\])*"|'(?:\\.[^'\n]*|[^'\\\n])'""", re.S
+)
+
 
 def tracked_files(root, pattern):
     output = subprocess.run(["git", "ls-files", "--", pattern], cwd=root, capture_output=True, text=True, check=True)
@@ -308,13 +317,28 @@ def crates_compiled_into_more_than_one_library(manifests):
     return set(dependents) - set(IN_ONE_LIBRARY)
 
 
+def rest_of_declaration(source):
+    """The code that `source` starts with, up to the semicolon that ends the declaration it is in."""
+    code = COMMENT_OR_LITERAL.sub(" ", source)
+    depth = 0
+    for index, character in enumerate(code):
+        if character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+        if depth < 0 or (depth == 0 and character == ";"):
+            return code[:index]
+    return code
+
+
 def state_in(root, source_directory, every_thread_local=False):
     """Yields `(relative path, line number, name)` for every writable static in the crate's sources, and
     every `thread_local!` where `every_thread_local`, whatever its type."""
     for source in sorted(source_directory.glob("**/*.rs")):
         relative = source.relative_to(root).as_posix()
         in_thread_local = False
-        for number, line in enumerate(source.read_text().splitlines(), start=1):
+        lines = source.read_text().splitlines()
+        for number, line in enumerate(lines, start=1):
             if re.match(r"^\s*thread_local!\s*\{", line):
                 in_thread_local = True
                 continue
@@ -326,7 +350,9 @@ def state_in(root, source_directory, every_thread_local=False):
             # A shared reference to constant data is not state: nothing can write it.
             if match.group(3).lstrip().startswith("&"):
                 continue
-            if match.group(1) or INTERIOR_MUTABILITY.search(match.group(3)) or (every_thread_local and in_thread_local):
+            # The initializer can name the interior mutability that the type hides.
+            declaration = rest_of_declaration("\n".join([match.group(3), *lines[number:]]))
+            if match.group(1) or INTERIOR_MUTABILITY.search(declaration) or (every_thread_local and in_thread_local):
                 yield relative, number, match.group(2)
 
 

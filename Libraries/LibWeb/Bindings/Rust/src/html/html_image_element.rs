@@ -9,10 +9,12 @@
 
 use core::ffi::c_void;
 use core::ptr::NonNull;
+use libweb_rust::dom::bindings::OnMainThreadByContract;
 
 use ak::Utf16String;
 use libjs_rust::api::{EmbedderCell, EmbedderClass, EmbedderValue, Gc, Realm, Trace, Value, Vm};
 use libweb_rust::dom::bindings as dom_bindings;
+use libweb_rust::dom::cssom_view::LayoutMetric;
 use libweb_rust::dom::hooks::{IMAGE_CONTINUATION_DELAYS_LOAD_EVENT, ImageContinuation, ImageContinuationState};
 use libweb_rust::dom::node::NodeCell;
 use libweb_rust::html::image::{ImageCore, continue_image};
@@ -29,7 +31,9 @@ use crate::bindings::promise::{
 };
 use crate::bindings::world::BrandedCallContext;
 use crate::bindings::world::StoredPromise;
+use crate::bindings::world::on_main_thread;
 use crate::bindings::{Exception, WebIdlResult};
+use crate::dom::element::long_layout_metric;
 use crate::dom::node::node_of;
 use crate::html::custom_element_algorithms::document_relevant_realm;
 use crate::html::shared_resource_request::{RequestRef, add_callbacks, request_from_cell};
@@ -118,12 +122,12 @@ pub(crate) fn image(cx: &BrandedCallContext<'_>, width: Option<u32>, height: Opt
 
     // 3. If width is given, then set an attribute value for img using "width" and width.
     if let Some(width) = width {
-        set_an_attribute_value(img, "width", Utf16String::from_utf8(&width.to_string()));
+        set_an_attribute_value(img, cx, "width", Utf16String::from_utf8(&width.to_string()));
     }
 
     // 4. If height is given, then set an attribute value for img using "height" and height.
     if let Some(height) = height {
-        set_an_attribute_value(img, "height", Utf16String::from_utf8(&height.to_string()));
+        set_an_attribute_value(img, cx, "height", Utf16String::from_utf8(&height.to_string()));
     }
 
     // 5. Return img.
@@ -253,8 +257,8 @@ pub(crate) fn decode(this: &DomNode, _: &BrandedCallContext<'_>, promise: Stored
         // 1. Let global be this's relevant global object.
         // NB: The relevant settings object of the node document only names the global object that tasks are queued
         //     for, and the promise settles in its own realm.
-        // SAFETY: The node is live, and the bindings run on the main thread.
-        let document = node_of(unsafe { dom_bindings::node_document(image.cell()) });
+        // SAFETY: The node is wrapped before anything calls into C++.
+        let document = node_of(unsafe { dom_bindings::node_document(on_main_thread(vm), image.cell()) });
         let global_realm = document_relevant_realm(document.as_ptr());
 
         // 2. If any of the following are true:
@@ -324,8 +328,8 @@ fn wait_for_fetch(vm: &Vm, waiter: DecodeWaiter) {
     //         CompletelyAvailable, leaving the image dimensions at zero when callers inspect them.
     let on_finish = OnceSteps::new(vm, waiter.clone(), |vm, waiter| {
         let image = waiter.image();
-        // SAFETY: The node is live, and the bindings run on the main thread.
-        let document = node_of(unsafe { dom_bindings::node_document(image.cell()) }).as_ptr();
+        // SAFETY: The node is wrapped before anything calls into C++.
+        let document = node_of(unsafe { dom_bindings::node_document(on_main_thread(vm), image.cell()) }).as_ptr();
         let cell = pending_steps(vm, waiter, |vm, waiter| {
             let facts = decode_facts(waiter.image());
             if let Some(error) = waiter.error_once_fetched(&facts) {
@@ -466,11 +470,19 @@ impl ImageContinuationCaptures {
             .expect("a continuation that fetches has its shared resource request")
     }
 
-    /// Continues the algorithm, and answers what continue_image() answers.
+    /// Continues the algorithm, and answers what continue_image(cx) answers.
     fn run(&self) -> bool {
         // SAFETY: The captures keep the img element alive, which embeds the core, and the cells and the strings of the
         //         state, and the bindings run on the main thread.
-        unsafe { continue_image(self.image.cell(), self.core.as_ref(), self.continuation, &self.state()) }
+        unsafe {
+            continue_image(
+                OnMainThreadByContract::new(),
+                self.image.cell(),
+                self.core.as_ref(),
+                self.continuation,
+                &self.state(),
+            )
+        }
     }
 
     /// A cell of steps that continue the algorithm once.
@@ -504,8 +516,9 @@ fn queue_image_microtask(vm: &Vm, captures: ImageContinuationCaptures) {
 //     run even if the document goes away first, as they end what delays a load event and may belong to another document
 //     by then.
 fn queue_image_task(vm: &Vm, captures: ImageContinuationCaptures) {
-    // SAFETY: The img element is live, and the bindings run on the main thread.
-    let document = node_of(unsafe { dom_bindings::node_document(captures.image.cell()) });
+    let cx = on_main_thread(vm);
+    // SAFETY: The node is wrapped before anything calls into C++.
+    let document = node_of(unsafe { dom_bindings::node_document(cx, captures.image.cell()) });
     let cell = pending_steps(vm, captures, |_, captures| {
         captures.run();
     });
@@ -673,4 +686,14 @@ fn await_the_fetch(vm: &Vm, captures: &ImageContinuationCaptures) -> u64 {
         Some(captures.at(ImageContinuation::FetchStopped).once(vm)),
         captures.flags & IMAGE_CONTINUATION_DELAYS_LOAD_EVENT != 0,
     )
+}
+
+/// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-x
+pub(crate) fn x(this: &DomNode, cx: &BrandedCallContext<'_>) -> WebIdlResult<i32> {
+    long_layout_metric(this, cx, LayoutMetric::HTMLImageElementX)
+}
+
+/// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-y
+pub(crate) fn y(this: &DomNode, cx: &BrandedCallContext<'_>) -> WebIdlResult<i32> {
+    long_layout_metric(this, cx, LayoutMetric::HTMLImageElementY)
 }

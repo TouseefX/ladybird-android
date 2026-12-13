@@ -33,7 +33,7 @@ use crate::gc::class::{BLOCK_CLASS_OFFSET, BLOCK_CLASS_TAIL_TAG, BLOCK_SIZE, Cla
 use crate::gc::defer_gc::DeferGc;
 use crate::interpreter::runtime_functions::runtime_function_addresses;
 use crate::interpreter::vm::{
-    FLY_STRING_CACHE_SIZE, KEY_CONCATENATION_CACHE_SIZE, KeyConcatenationCacheEntry, LARGE_NUMERIC_STRING_CACHE_SIZE,
+    KEY_CONCATENATION_CACHE_SIZE, KeyConcatenationCacheEntry, LARGE_NUMERIC_STRING_CACHE_SIZE,
     NUMERIC_STRING_CACHE_SIZE, NumericStringCacheEntry, Vm,
 };
 use crate::layout::accessor::Accessor;
@@ -257,7 +257,8 @@ fn runtime_layout() -> RuntimeLayout {
         empty_string: 0,
         typeof_strings: TypeofStrings::default(),
         fly_string_cache: 0,
-        fly_string_cache_mask: (FLY_STRING_CACHE_SIZE - 1) as u32,
+        fly_string_hash_multiplier: crate::runtime::primitive_string::FLY_STRING_HASH_MULTIPLIER,
+        fly_string_hash_shift: crate::runtime::primitive_string::FLY_STRING_HASH_SHIFT,
         key_concatenation_cache: 0,
         key_concatenation_cache_mask: (KEY_CONCATENATION_CACHE_SIZE - 1) as u32,
         key_concatenation_cache_entry_size: size_of::<KeyConcatenationCacheEntry>() as u32,
@@ -345,7 +346,6 @@ fn runtime_layout() -> RuntimeLayout {
         property_iterator_property_offsets: offset(offset_of!(ObjectPropertyIteratorCacheData, property_offsets)),
         property_iterator_fast_path_none: ObjectPropertyIteratorFastPath::None as u8,
         property_iterator_fast_path_packed_indexed: ObjectPropertyIteratorFastPath::PackedIndexed as u8,
-        executable_property_lookup_caches: offset(offset_of!(ExecutableHead, property_lookup_caches.data)),
         property_lookup_cache_data_pointer_mask: {
             const { assert!(PROPERTY_LOOKUP_CACHE_KEYED_GENERIC_DATA & !PROPERTY_LOOKUP_CACHE_DATA_TAG_MASK == 0) };
             !(PROPERTY_LOOKUP_CACHE_DATA_TAG_MASK as u64)

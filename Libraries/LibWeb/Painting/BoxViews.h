@@ -23,9 +23,6 @@ namespace Web::Painting {
 WEB_API void set_paint_viewport_scrollbars(bool enabled);
 bool should_paint_viewport_scrollbars();
 
-// One url() reference of a filter list, resolved against the SVG <filter> element it names.
-WEB_API GC::Ptr<SVG::SVGFilterElement> resolve_svg_filter_reference(CSS::ComputedValuesFFI::ComputedStyleValueHandle const& url_value, Layout::NodeWithStyle const&);
-
 Compositing::RustFFI::NodeSlotId committed_row_slot(Layout::Node const&);
 Compositing::RustFFI::NodeSlotId viewport_row_slot(Layout::BegunRead const&, DOM::Document const&);
 
@@ -78,7 +75,6 @@ WEB_API Layout::RustFFI::FfiCaret caret_at_position(Layout::BegunRead const&, DO
 
 // Per-document paint facts the recording inputs carry, resolved once per recording.
 WEB_API Layout::RustFFI::FfiCaretPaint resolve_document_caret_paint(Layout::BegunRead const&, DOM::Document&);
-WEB_API Layout::RustFFI::FfiFocusedAreaOutline resolve_focused_area_outline(Layout::BegunRead const&, DOM::Document const&);
 WEB_API void push_highlight_pseudo_styles(DOM::Element const&);
 
 // The node a layout row stands for, as the arena names it.
@@ -100,7 +96,5 @@ WEB_API void request_document_repaint(DOM::Document const&, InvalidateDisplayLis
 WEB_API void repaint_after_style_change(Layout::Node const&, CSS::RequiredInvalidationAfterStyleChange const&);
 
 WEB_API CSSPixelRect bounding_client_rect(Layout::Node const&, Layout::RustFFI::FfiViewportMapping const&);
-
-WEB_API CSSPixelPoint offset_to_viewport_ignoring_transforms(Layout::Node const&);
 
 }

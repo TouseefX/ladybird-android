@@ -80,7 +80,7 @@ void IncrementalDocumentParser::start()
     // We only honor the byte threshold.
     m_body->wait_for_sniff_bytes(GC::create_function(GC::Heap::the(), GC::captures(GC::Ref { *this }), [](auto& parser, Fetch::Infrastructure::Body::SniffBytes sniff_bytes) {
         // A failed response initializes the parser too.
-        if (!parser->m_parser)
+        if (!parser->m_parser && !parser->m_document->navigation_parser_was_aborted())
             Parser::rust_html_incremental_document_parser_process_sniff_bytes(parser->m_rust_parser, sniff_bytes.bytes);
     }));
 }
@@ -94,7 +94,6 @@ void IncrementalDocumentParser::set_allow_declarative_shadow_roots(HTMLParser::A
 
 Parser::HtmlParser const* IncrementalDocumentParser::create_html_parser()
 {
-    m_document->set_url(m_url);
     m_parser = HTMLParser::create_with_open_input_stream(m_document, EncodingConfidence::Tentative);
     m_parser->set_allow_declarative_shadow_roots(m_allow_declarative_shadow_roots);
     return m_parser->rust_parser();

@@ -59,8 +59,54 @@
     report(`windows.getAll(): ${(await browser.windows.getAll()).length}`);
     report(`windows.create(): ${await settle(browser.windows.create({}))}`);
     report(
-        `windows events: ${["onCreated", "onRemoved", "onFocusChanged"].every(name => isEvent(browser.windows[name]))}`
+        `windows events: ${["onCreated", "onRemoved", "onFocusChanged", "onBoundsChanged"].every(name => isEvent(browser.windows[name]))}`
     );
+    // NB: The extension has the permissions of its manifest, and asks for none other.
+    const permissions = [
+        ["contains", { permissions: ["storage"] }],
+        ["contains", { permissions: ["storage", "cookies"] }],
+        ["contains", { origins: ["*://a.webrequest.localhost/*"] }],
+        ["contains", { origins: ["https://example.com/*"] }],
+        ["contains", { origins: ["not a pattern"] }],
+        ["request", { permissions: ["storage"] }],
+        ["request", { permissions: ["cookies"] }],
+        ["remove", { permissions: ["storage"] }],
+    ];
+    for (const [name, argument] of permissions)
+        report(
+            `permissions.${name}(${JSON.stringify(argument)}): ${await settle(browser.permissions[name](argument))}`
+        );
+    report(
+        `chrome.permissions.contains() with a callback: ${await new Promise(resolve => chrome.permissions.contains({ permissions: ["alarms"] }, resolve))}`
+    );
+    const all = await browser.permissions.getAll();
+    report(`permissions.getAll(): ${all.permissions.includes("storage")}, ${all.origins.length}`);
+    report(`permissions events: ${isEvent(browser.permissions.onAdded) && isEvent(browser.permissions.onRemoved)}`);
+    // NB: The arguments of a listener with a filter are serialized once, which runs code of the extension once.
+    let toJSONCalls = 0;
+    Array.prototype.toJSON = function () {
+        ++toJSONCalls;
+        return Array.from(this);
+    };
+    const filteredListener = () => {};
+    browser.webRequest.onBeforeRequest.addListener(filteredListener, { urls: ["*://nothing.invalid/*"] });
+    delete Array.prototype.toJSON;
+    report(`toJSON calls of webRequest.onBeforeRequest.addListener(): ${toJSONCalls}`);
+    browser.webRequest.onBeforeRequest.removeListener(filteredListener);
+    // NB: Events that never fire take listeners.
+    const listener = () => {};
+    chrome.tabs.onReplaced.addListener(listener);
+    report(`tabs.onReplaced has the listener: ${chrome.tabs.onReplaced.hasListener(listener)}`);
+    const inert = {
+        tabs: ["onReplaced", "onMoved", "onAttached", "onDetached", "onHighlighted", "onZoomChange", "onActiveChanged"],
+        runtime: ["onStartup", "onSuspend", "onRestartRequired", "onMessageExternal", "onConnectExternal"],
+        extension: ["onRequest", "onRequestExternal"],
+        notifications: ["onPermissionLevelChanged", "onShowSettings"],
+    };
+    for (const [namespace, names] of Object.entries(inert))
+        report(
+            `${namespace} events: ${names.every(name => isEvent(chrome[namespace][name]) && isEvent(browser[namespace][name]))}`
+        );
 
     report(`idle.queryState(): ${await settle(browser.idle.queryState(60))}`);
     report(`idle.setDetectionInterval(): ${browser.idle.setDetectionInterval(60)}`);
@@ -78,20 +124,27 @@
     const setting = browser.privacy.services.passwordSavingEnabled;
     report(`privacy.services.passwordSavingEnabled.get(): ${await settle(setting.get({}))}`);
     report(`privacy.services.passwordSavingEnabled.set(): ${await settle(setting.set({ value: true }))}`);
+    for (const [group, names] of Object.entries(browser.privacy)) {
+        for (const name of Object.keys(names).sort())
+            report(`privacy.${group}.${name}: ${await settle(browser.privacy[group][name].get({}))}`);
+    }
+    report(
+        `privacy.websites.hyperlinkAuditingEnabled.clear(): ${await settle(browser.privacy.websites.hyperlinkAuditingEnabled.clear({}))}`
+    );
 
-    report(`browserAction.setIcon(): ${await settle(browser.browserAction.setIcon({ path: "icon.png" }))}`);
-    report(`browserAction.setBadgeText(): ${await settle(browser.browserAction.setBadgeText({ text: "1" }))}`);
     report(`browserAction.getTitle(): ${await settle(browser.browserAction.getTitle({}))}`);
     report(`browserAction.getPopup(): ${await settle(browser.browserAction.getPopup({}))}`);
     report(`browserAction.openPopup(): ${await settle(browser.browserAction.openPopup())}`);
     report(`browserAction.onClicked: ${isEvent(browser.browserAction.onClicked)}`);
+    report(`pageAction.show(): ${await settle(browser.pageAction.show(1))}`);
+    report(`pageAction.isShown(): ${await settle(browser.pageAction.isShown({ tabId: 1 }))}`);
+    report(`pageAction.getTitle(): ${await settle(browser.pageAction.getTitle({ tabId: 1 }))}`);
+    report(`pageAction.onClicked: ${isEvent(browser.pageAction.onClicked)}`);
 
     report(`storage.managed.get(): ${await settle(browser.storage.managed.get())}`);
     report(`storage.managed.onChanged: ${isEvent(browser.storage.managed.onChanged)}`);
-    report(
-        `storage.local.setAccessLevel(): ${await settle(browser.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }))}`
-    );
-
+    for (const url of ["https://example.com/goodbye", "", "ftp://example.com/"])
+        report(`runtime.setUninstallURL("${url}"): ${await settle(browser.runtime.setUninstallURL(url))}`);
     await new Promise(resolve =>
         chrome.windows.getCurrent(window => {
             report(

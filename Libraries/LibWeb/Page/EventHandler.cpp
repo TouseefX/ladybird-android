@@ -70,8 +70,6 @@
 #include <LibWeb/Page/MiddleButtonScrollHandler.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Painting/BoxViews.h>
-#include <LibWeb/Painting/ChromeWidget.h>
-#include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/ScrollSnap.h>
 #include <LibWeb/PointerLock/PointerLock.h>
 #include <LibWeb/Selection/Selection.h>
@@ -291,8 +289,7 @@ void EventHandler::visit_edges(GC::Cell::Visitor& visitor) const
     for (auto const& entry : m_additional_pointers)
         visitor.visit(entry.value->state.touch);
     visitor.visit(m_drag_and_drop_operation);
-    if (m_captured_chrome_widget)
-        m_captured_chrome_widget->visit_edges(visitor);
+    visitor.visit(m_resize_capture_document);
     if (m_auto_scroll_handler)
         m_auto_scroll_handler->visit_edges(visitor);
     if (m_middle_button_scroll_handler)
@@ -518,18 +515,18 @@ EventResult EventHandler::handle_mousedown(CSSPixelPoint visual_viewport_positio
     }
 
     Optional<Target> target;
-    RefPtr<Painting::ChromeWidget> chrome_widget;
+    Optional<Compositing::RustFFI::NodeSlotId> resize_handle;
     GC::Ptr<DOM::Node> node;
     if (auto result = target_for_mouse_position(visual_viewport_position); result.has_value()) {
         target = move(*result);
-        chrome_widget = target->chrome_widget;
+        resize_handle = target->resize_handle;
         node = target->dom_node();
     } else {
         // NB: Another button pressed during a press here while the pointer is outside of this document fires its
         //     events at the document element, as the release of that press does.
         if (auto* document_element = document->document_element(); document_element && (buttons & ~button) != 0 && m_mousedown_target) {
             auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *document->layout_node(read));
-            dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerDown, document_element, nullptr, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
+            dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerDown, document_element, {}, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
             return EventResult::Handled;
         }
         return EventResult::Dropped;
@@ -560,7 +557,7 @@ EventResult EventHandler::handle_mousedown(CSSPixelPoint visual_viewport_positio
             target_layout_node = scroller_layout_node;
         }
     }
-    auto pressed_on_chrome = chrome_widget || target->is_scrollbar || scrollbar_is_in_this_document;
+    auto pressed_on_chrome = resize_handle.has_value() || target->is_scrollbar || scrollbar_is_in_this_document;
 
     auto press_goes_to_nested_navigable = !next_pointer_event_is_captured() && local_nested_navigable_at(*target_layout_node, node);
     if (!pressed_on_chrome && !scrollbar_dragged_by_compositor.has_value() && !press_goes_to_nested_navigable)
@@ -619,7 +616,7 @@ EventResult EventHandler::handle_mousedown(CSSPixelPoint visual_viewport_positio
     m_last_mousedown_target = node;
 
     auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *layout_node);
-    auto dispatched_pointer_down = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerDown, *node, chrome_widget, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
+    auto dispatched_pointer_down = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerDown, *node, resize_handle, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
     auto dispatch_result = dispatched_pointer_down.result;
 
     // NB: A press of a locked pointer opens no context menu, as there is no cursor to open it at. Nor does it move the
@@ -870,7 +867,7 @@ EventResult EventHandler::handle_mousemove(CSSPixelPoint visual_viewport_positio
     }
 
     Optional<Target> target;
-    RefPtr<Painting::ChromeWidget> chrome_widget;
+    Optional<Compositing::RustFFI::NodeSlotId> resize_handle;
     GC::Ptr<DOM::Node> node;
     Optional<int> start_index;
     bool hit_text_fragment = false;
@@ -878,14 +875,14 @@ EventResult EventHandler::handle_mousemove(CSSPixelPoint visual_viewport_positio
 
     if (auto result = target_for_mouse_position(visual_viewport_position); result.has_value()) {
         target = move(*result);
-        chrome_widget = target->chrome_widget;
+        resize_handle = target->resize_handle;
         node = target->dom_node();
         start_index = target->index_in_node;
         hit_text_fragment = target->is_text_fragment;
     }
 
     ArmedScopeGuard clear_cursor = [&] {
-        update_cursor(read, nullptr, nullptr, nullptr, nullptr);
+        update_cursor(read, nullptr, nullptr, nullptr, {});
     };
 
     if (target.has_value()) {
@@ -899,7 +896,7 @@ EventResult EventHandler::handle_mousemove(CSSPixelPoint visual_viewport_positio
             if (auto* lane_hover_target_layout_node = lane_hover_target->unsafe_layout_node(read)) {
                 node = lane_hover_target;
                 target_layout_node = lane_hover_target_layout_node;
-                chrome_widget = nullptr;
+                resize_handle = {};
                 hit_text_fragment = false;
                 goes_to_lane_hover_target = true;
             }
@@ -934,14 +931,14 @@ EventResult EventHandler::handle_mousemove(CSSPixelPoint visual_viewport_positio
         bool found_parent_element = parent_element_for_event_dispatch(*target_layout_node, node, layout_node);
 
         if (found_parent_element) {
-            update_cursor(read, target_layout_node, *node, layout_node, chrome_widget, hit_text_fragment);
+            update_cursor(read, target_layout_node, *node, layout_node, resize_handle, hit_text_fragment);
             clear_cursor.disarm();
 
             auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *layout_node);
             auto movement = compute_mouse_event_movement(screen_position);
             m_mousemove_previous_screen_position = screen_position;
 
-            page_cancelled_move = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerMove, *node, chrome_widget, coordinates, screen_position, movement, UIEvents::MouseButton::Primary, buttons, modifiers).result != PointerEventDispatchResult::RunDefaultActions;
+            page_cancelled_move = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerMove, *node, resize_handle, coordinates, screen_position, movement, UIEvents::MouseButton::Primary, buttons, modifiers).result != PointerEventDispatchResult::RunDefaultActions;
         }
     } else if (auto* document_element = document->document_element(); document_element && m_mousedown_target) {
         // NOTE: In some implementation environments, such as a browser, mousemove events can continue to fire if the
@@ -951,7 +948,7 @@ EventResult EventHandler::handle_mousemove(CSSPixelPoint visual_viewport_positio
         auto movement = compute_mouse_event_movement(screen_position);
         m_mousemove_previous_screen_position = screen_position;
 
-        page_cancelled_move = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerMove, document_element, nullptr, coordinates, screen_position, movement, UIEvents::MouseButton::Primary, buttons, modifiers).result != PointerEventDispatchResult::RunDefaultActions;
+        page_cancelled_move = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerMove, document_element, {}, coordinates, screen_position, movement, UIEvents::MouseButton::Primary, buttons, modifiers).result != PointerEventDispatchResult::RunDefaultActions;
     }
 
     auto result_of_move = [&](EventResult result) { return page_cancelled_move ? EventResult::Cancelled : result; };
@@ -1029,11 +1026,11 @@ EventResult EventHandler::handle_mouseup(CSSPixelPoint visual_viewport_position,
         return *result;
 
     Optional<Target> target;
-    RefPtr<Painting::ChromeWidget> chrome_widget;
+    Optional<Compositing::RustFFI::NodeSlotId> resize_handle;
     GC::Ptr<DOM::Node> node;
     if (auto result = target_for_mouse_position(visual_viewport_position); result.has_value()) {
         target = move(*result);
-        chrome_widget = target->chrome_widget;
+        resize_handle = target->resize_handle;
         node = target->dom_node();
     }
 
@@ -1055,13 +1052,13 @@ EventResult EventHandler::handle_mouseup(CSSPixelPoint visual_viewport_position,
         return EventResult::Dropped;
 
     if (!target.has_value()) {
-        VERIFY(!chrome_widget);
+        VERIFY(!resize_handle.has_value());
 
         // NB: Always fire a mouseup event if we've fired a mousedown event. Otherwise, web pages will not have a
         //     chance to end a drag that went outside the window.
         if (auto* document_element = document->document_element(); document_element && m_mousedown_target) {
             auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *document->layout_node(read));
-            dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerUp, document_element, nullptr, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
+            dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerUp, document_element, {}, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
             return EventResult::Handled;
         }
 
@@ -1090,7 +1087,7 @@ EventResult EventHandler::handle_mouseup(CSSPixelPoint visual_viewport_position,
     //     of one.
     auto const release_is_locked = pointer_lock_target() != nullptr || m_mousedown_was_locked;
     auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *layout_node);
-    auto dispatched_pointer_up = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerUp, *node, chrome_widget, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
+    auto dispatched_pointer_up = dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerUp, *node, resize_handle, coordinates, screen_position, {}, button, buttons, modifiers, click_count);
 
 #if defined(AK_OS_MACOS)
     // INTEROP: Blink, WebKit, and Gecko defer changing a selection clicked for a possible drag until an uncancelled
@@ -1114,7 +1111,7 @@ EventResult EventHandler::handle_mouseup(CSSPixelPoint visual_viewport_position,
         // https://www.w3.org/TR/pointerevents3/#event-dispatch
         // Dispatch event to target following the [UIEVENTS] spec.
         if (fire_click_events(*click_target, coordinates, screen_position, button, buttons, modifiers, click_count)
-            && !chrome_widget && !target->is_scrollbar) {
+            && !resize_handle.has_value() && !target->is_scrollbar) {
             // NB: Event dispatches above may have run JS that invalidated layout.
             document->update_layout(DOM::UpdateLayoutReason::EventHandlerRunActivationBehavior);
 
@@ -1262,7 +1259,7 @@ EventResult EventHandler::handle_mousewheel(CSSPixelPoint visual_viewport_positi
         if (!compositor_structural_epoch.has_value() || !root_document || !root_document->has_paint_state())
             return false;
         Layout::ForcedReadScope root_read { *root_document };
-        return *compositor_structural_epoch != root_document->paint_state().visual_context_tree_structural_epoch(root_read);
+        return *compositor_structural_epoch != Layout::RustFFI::render_state_visual_context_tree_structural_epoch(root_document->layout_node_arena().host(), root_read);
     };
 
     // An event that no compositor has seen, such as one a test makes, goes there first, as the UI's events do. The
@@ -1579,7 +1576,7 @@ EventResult EventHandler::handle_mouseleave()
     if (!has_committed_root_box())
         return EventResult::Dropped;
 
-    update_cursor(read, nullptr, nullptr, nullptr, nullptr);
+    update_cursor(read, nullptr, nullptr, nullptr, {});
     m_last_known_mouse_visual_viewport_position.clear();
     update_nested_navigable_under_pointer(nullptr);
 
@@ -1630,7 +1627,7 @@ EventResult EventHandler::handle_mousecancel()
     // The values of the following properties of the pointercancel event MUST match the values of the last dispatched
     // pointer event with the same pointerId: [...] and the coordinates inherited from Mouse Events.
     auto const& last_position = *m_mouse_pointer.last_position;
-    dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerCancel, target, nullptr, last_position.coordinates, last_position.screen_position, {}, UIEvents::MouseButton::Primary, m_mouse_pointer.buttons, m_last_known_mouse_modifiers);
+    dispatch_a_pointer_event_for_a_device_that_supports_hover(read, PointerEventType::PointerCancel, target, {}, last_position.coordinates, last_position.screen_position, {}, UIEvents::MouseButton::Primary, m_mouse_pointer.buttons, m_last_known_mouse_modifiers);
 
     // NB: Dispatching an event may have disturbed the world.
     if (m_navigable->active_document() != document)
@@ -1789,7 +1786,7 @@ bool EventHandler::update_hover_where_the_pointer_rests(HTML::HoverUpdatePoint h
         bool const events_go_to_an_element = parent_element_for_event_dispatch(*target_layout_node, node, layout_node);
         if (hit_node_is_hovered) {
             if (events_go_to_an_element)
-                update_cursor(read, target_layout_node, *node, layout_node, target->chrome_widget, target->is_text_fragment);
+                update_cursor(read, target_layout_node, *node, layout_node, target->resize_handle, target->is_text_fragment);
             return false;
         }
         bool const full_update_would_hit_test_and_find_what_the_mouse_hovers_again = events_go_to_an_element
@@ -1800,7 +1797,7 @@ bool EventHandler::update_hover_where_the_pointer_rests(HTML::HoverUpdatePoint h
             && !m_nested_navigable_under_pointer;
         if (full_update_would_hit_test_and_find_what_the_mouse_hovers_again) {
             if (!m_navigable->leave_hover_update_to_end_of_user_scroll()) {
-                update_cursor(read, target_layout_node, *node, layout_node, target->chrome_widget, target->is_text_fragment);
+                update_cursor(read, target_layout_node, *node, layout_node, target->resize_handle, target->is_text_fragment);
                 report_hovered_link_to_client(node);
             }
             return false;
@@ -1867,18 +1864,18 @@ void EventHandler::update_hover_after_scroll(HoverUpdateCause cause, CSSPixelPoi
     }
 
     Optional<Target> target;
-    RefPtr<Painting::ChromeWidget> chrome_widget;
+    Optional<Compositing::RustFFI::NodeSlotId> resize_handle;
     GC::Ptr<DOM::Node> node;
     bool hit_text_fragment = false;
     if (auto result = target_for_mouse_position(visual_viewport_position, visual_animation_sample_time_nanoseconds); result.has_value()) {
         target = move(*result);
-        chrome_widget = target->chrome_widget;
+        resize_handle = target->resize_handle;
         node = target->dom_node();
         hit_text_fragment = target->is_text_fragment;
     }
 
     ArmedScopeGuard clear_hover = [&] {
-        update_cursor(read, nullptr, nullptr, nullptr, nullptr);
+        update_cursor(read, nullptr, nullptr, nullptr, {});
         track_the_effective_position_of_the_legacy_mouse_pointer(nullptr);
     };
 
@@ -1893,7 +1890,7 @@ void EventHandler::update_hover_after_scroll(HoverUpdateCause cause, CSSPixelPoi
         if (auto* hover_target_layout_node = hover_target->unsafe_layout_node(read)) {
             node = hover_target;
             target_layout_node = hover_target_layout_node;
-            chrome_widget = nullptr;
+            resize_handle = {};
             hit_text_fragment = false;
         }
     }
@@ -1919,7 +1916,7 @@ void EventHandler::update_hover_after_scroll(HoverUpdateCause cause, CSSPixelPoi
     if (!parent_element_for_event_dispatch(*target_layout_node, node, layout_node))
         return;
 
-    update_cursor(read, target_layout_node, *node, layout_node, chrome_widget, hit_text_fragment);
+    update_cursor(read, target_layout_node, *node, layout_node, resize_handle, hit_text_fragment);
 
     auto coordinates = compute_mouse_event_coordinates(visual_viewport_position, viewport_position, *layout_node);
     track_the_effective_position_of_the_legacy_mouse_pointer(node, DOM::HoverEventData {
@@ -1951,10 +1948,14 @@ GC::Ptr<DOM::Node> EventHandler::scroll_target_for_key_input() const
 // FIXME: Implement scroll by line and by page instead of approximating the behavior of other browsers.
 static constexpr int arrow_key_scroll_distance = 100;
 
-int EventHandler::page_scroll_distance_for_key_input() const
+// The step of a page key: most of the scrollport's height, keeping a little of what was in view.
+CSSPixels EventHandler::page_scroll_distance_for_key_input(Layout::Node const* scrolling_box) const
 {
-    auto window = m_navigable->active_document()->window();
-    return window->inner_height() - (window->outer_height() - window->inner_height());
+    auto height = !scrolling_box || scrolling_box->is_viewport()
+        ? m_navigable->viewport_size().height()
+        : Painting::absolute_padding_box_rect(*scrolling_box).height();
+    // A scrollport with no height still moves by a pixel, so a page key never leaves it stuck.
+    return max(max(height.scaled(0.875), height - 40), CSSPixels(1));
 }
 
 static bool focused_area_activates_on_space(DOM::Node const* focused_area)
@@ -2024,7 +2025,7 @@ EventHandler::KeyboardScrollSnapshot EventHandler::keyboard_scroll_snapshot() co
     }
     snapshot.state = {
         .target = Painting::async_scroll_node_stable_id(*scrolling_box),
-        .page_scroll_distance = static_cast<float>(page_scroll_distance_for_key_input() * document->page().client().device_pixels_per_css_pixel()),
+        .page_scroll_distance = static_cast<float>(page_scroll_distance_for_key_input(scrolling_box).to_double() * document->page().client().device_pixels_per_css_pixel()),
         .arrow_scroll_distance = static_cast<float>(arrow_key_scroll_distance * document->page().client().device_pixels_per_css_pixel()),
     };
     return snapshot;
@@ -2112,8 +2113,6 @@ void EventHandler::scroll_for_key(EventHandler* handler, DOM::Node* document_nod
 
 void EventHandler::scroll_for_key(DOM::Document& document, UIEvents::KeyCode key, DOM::RustFFI::KeyScroll scroll)
 {
-    auto page_scroll_distance = page_scroll_distance_for_key_input();
-
     // The held key keeps the gesture of each box it scrolls in progress until it is released.
     auto hold_scroll_gesture_until_key_release = [&](Compositing::SnapSelectionStrategy::Type intent) {
         m_held_scroll_key = key;
@@ -2182,6 +2181,22 @@ void EventHandler::scroll_for_key(DOM::Document& document, UIEvents::KeyCode key
             return;
         m_navigable->scroll_viewport_by_delta({ delta_x, delta_y }, Bindings::ScrollBehavior::Smooth, Painting::ScrollKind::Relative);
     };
+    auto scroll_by_page_for_key_input = [&](bool backward) {
+        auto key_holds_boxes_it_scrolls = hold_scroll_gesture_until_key_release(Compositing::SnapSelectionStrategy::Type::EndPositionAndDirection);
+        CSSPixels direction = backward ? -1 : 1;
+        {
+            Layout::ForcedReadScope read { document };
+            if (auto* scrolling_box = scrolling_box_for_key_input(read, { 0, direction })) {
+                CSSPixelPoint delta { 0, direction * page_scroll_distance_for_key_input(scrolling_box) };
+                if (m_navigable->perform_a_scroll_step_for_key_input(*scrolling_box, delta, Compositing::SnapSelectionStrategy::Type::EndPositionAndDirection))
+                    return;
+            }
+        }
+        CSSPixelPoint delta { 0, direction * page_scroll_distance_for_key_input(nullptr) };
+        if (!viewport_is_in_scroll_chain_for_key_input(delta))
+            return;
+        m_navigable->scroll_viewport_by_delta(delta, Bindings::ScrollBehavior::Smooth, Painting::ScrollKind::Relative);
+    };
     auto scroll_to_the_beginning_for_key_input = [&] {
         auto key_holds_boxes_it_scrolls = hold_scroll_gesture_until_key_release(Compositing::SnapSelectionStrategy::Type::EndPosition);
         // https://drafts.csswg.org/css-scroll-snap-1/#scroll-types
@@ -2214,7 +2229,7 @@ void EventHandler::scroll_for_key(DOM::Document& document, UIEvents::KeyCode key
         return scroll_by_for_key_input(scroll == KeyScroll::Left ? -arrow_key_scroll_distance : arrow_key_scroll_distance, 0, Compositing::SnapSelectionStrategy::Type::Direction);
     case KeyScroll::PageUp:
     case KeyScroll::PageDown:
-        return scroll_by_for_key_input(0, scroll == KeyScroll::PageUp ? -page_scroll_distance : page_scroll_distance, Compositing::SnapSelectionStrategy::Type::EndPositionAndDirection);
+        return scroll_by_page_for_key_input(scroll == KeyScroll::PageUp);
     case KeyScroll::ToTheBeginning:
         return scroll_to_the_beginning_for_key_input();
     case KeyScroll::ToTheEnd:
@@ -3038,7 +3053,7 @@ Optional<EventHandler::Target> EventHandler::target_for_mouse_position(CSSPixelP
         return Target {
             .hit_node = result->hit_node,
             .arena = result->arena,
-            .chrome_widget = result->chrome_widget,
+            .resize_handle = result->resize_handle,
             .is_scrollbar = result->is_scrollbar,
             .node = result->node,
             .index_in_node = result->index_in_node,
@@ -5226,7 +5241,7 @@ static void set_node_and_ancestors_being_activated(GC::Ptr<DOM::Node> node, bool
 }
 
 // https://w3c.github.io/pointerevents/#mapping-for-devices-that-support-hover
-EventHandler::DispatchedPointerEvent EventHandler::dispatch_a_pointer_event_for_a_device_that_supports_hover(Layout::BegunRead const& read, PointerEventType type, GC::Ptr<DOM::Node> hit_test_target, RefPtr<Painting::ChromeWidget> chrome_widget, MouseEventCoordinates coordinates, CSSPixelPoint screen_position, CSSPixelPoint movement, unsigned button, unsigned buttons, unsigned modifiers, int click_count)
+EventHandler::DispatchedPointerEvent EventHandler::dispatch_a_pointer_event_for_a_device_that_supports_hover(Layout::BegunRead const& read, PointerEventType type, GC::Ptr<DOM::Node> hit_test_target, Optional<Compositing::RustFFI::NodeSlotId> resize_handle, MouseEventCoordinates coordinates, CSSPixelPoint screen_position, CSSPixelPoint movement, unsigned button, unsigned buttons, unsigned modifiers, int click_count)
 {
     auto& document = *m_navigable->active_document();
     auto& relevant_settings_object = HTML::relevant_settings_object(document);
@@ -5295,7 +5310,7 @@ EventHandler::DispatchedPointerEvent EventHandler::dispatch_a_pointer_event_for_
     if (pointer_capture_target) {
         node = pointer_capture_target;
         // NB: A chrome widget under the pointer, such as a resize handle, is a hit test result as well.
-        chrome_widget = nullptr;
+        resize_handle = {};
         if (auto* pointer_capture_target_layout_node = node->layout_node(read))
             coordinates = compute_mouse_event_coordinates(coordinates.visual_viewport_position, coordinates.viewport_position, *pointer_capture_target_layout_node);
     }
@@ -5357,10 +5372,10 @@ EventHandler::DispatchedPointerEvent EventHandler::dispatch_a_pointer_event_for_
     }
 
     // The events above may have changed layout, and chrome widgets are very likely to touch committed boxes.
-    if (chrome_widget || m_captured_chrome_widget)
+    if (resize_handle.has_value() || m_resize_capture_document)
         document.update_layout(DOM::UpdateLayoutReason::EventHandlerDispatchChromeWidgetEvent);
     // NB: Chrome widgets such as resize handles follow the primary button's own presses and releases, chorded or not.
-    dispatch_chrome_widget_pointer_event(chrome_widget, pointer_event_name_for(type), button, coordinates.visual_viewport_position);
+    dispatch_chrome_widget_pointer_event(resize_handle, type, button, coordinates.visual_viewport_position);
 
     // FIXME: This will be moved to the click event and need to track the targets of the pointerdown and pointerup events.
     //        https://github.com/w3c/pointerevents/pull/460
@@ -5658,16 +5673,19 @@ void EventHandler::record_last_known_mouse_position(CSSPixelPoint visual_viewpor
     m_last_known_mouse_screen_position = screen_position;
 }
 
-void EventHandler::dispatch_chrome_widget_pointer_event(RefPtr<Painting::ChromeWidget> target, Utf16FlyString const& type, unsigned button, CSSPixelPoint visual_viewport_position)
+void EventHandler::dispatch_chrome_widget_pointer_event(Optional<Compositing::RustFFI::NodeSlotId> resize_handle, PointerEventType type, unsigned button, CSSPixelPoint visual_viewport_position)
 {
-    if (m_captured_chrome_widget) {
-        if (m_captured_chrome_widget->handle_pointer_event(type, button, visual_viewport_position) == Painting::MouseAction::CaptureInput)
+    auto event = static_cast<DOM::RustFFI::FfiResizerPointerEvent>(to_underlying(type));
+    bool is_primary_button = button == UIEvents::MouseButton::Primary;
+    if (m_resize_capture_document) {
+        if (DOM::RustFFI::rust_dom_resizer_pointer_event(m_resize_capture_document.ptr(), Compositing::RustFFI::NodeSlotId_INVALID, event, is_primary_button, visual_viewport_position))
             return;
-        m_captured_chrome_widget = nullptr;
+        m_resize_capture_document = nullptr;
     }
 
-    if (target && target->handle_pointer_event(type, button, visual_viewport_position) == Painting::MouseAction::CaptureInput)
-        m_captured_chrome_widget = target;
+    auto document = m_navigable->active_document();
+    if (resize_handle.has_value() && document && DOM::RustFFI::rust_dom_resizer_pointer_event(document.ptr(), *resize_handle, event, is_primary_button, visual_viewport_position))
+        m_resize_capture_document = document;
 }
 
 static Gfx::Cursor resolve_cursor(Layout::NodeWithStyle const& layout_node, Layout::NodeWithStyle const* cursor_values_owner, ReadonlySpan<CSS::ComputedValuesFFI::ComputedCursor> cursor_data, Gfx::StandardCursor auto_cursor)
@@ -5687,8 +5705,10 @@ static Gfx::Cursor resolve_cursor(Layout::NodeWithStyle const& layout_node, Layo
         if (!cursor_style_value)
             cursor_style_value = CSS::ComputedValues::InheritedUIValues::cursor_style_value(cursor);
         VERIFY(cursor_style_value);
-        auto decoded_image_data = cursor_values_owner ? cursor_values_owner->style_image_data(Layout::NodeWithStyle::StyleImageList::Cursor, index) : nullptr;
-        if (auto image_cursor = cursor_style_value->make_image_cursor(layout_node, decoded_image_data); image_cursor.has_value())
+        auto const& host_node = cursor_values_owner ? *cursor_values_owner : layout_node;
+        auto slot = cursor_values_owner ? Layout::Node::slot_id(cursor_values_owner) : Compositing::RustFFI::NodeSlotId_INVALID;
+        auto image = Layout::RustFFI::layout_style_cursor_image(host_node.document_host(), slot, index, cursor_style_value->rust_style_value_data());
+        if (auto image_cursor = cursor_style_value->make_image_cursor(layout_node, image); image_cursor.has_value())
             return image_cursor.release_value();
     }
 
@@ -5712,13 +5732,13 @@ static bool is_over_text_control(DOM::Node const& node)
 }
 
 void EventHandler::update_cursor(Layout::BegunRead const& read, Layout::Node const* layout_node, GC::Ptr<DOM::Node> host_element,
-    Layout::Node const* dispatch_layout_node, RefPtr<Painting::ChromeWidget> chrome_widget, bool hit_text_fragment)
+    Layout::Node const* dispatch_layout_node, Optional<Compositing::RustFFI::NodeSlotId> resize_handle, bool hit_text_fragment)
 {
     // AD-HOC: Update the cursor image based on the CSS rules before the steps terminate if the target hasn't changed.
     auto cursor = [&] -> Gfx::Cursor {
-        if (chrome_widget) {
-            if (auto cursor_override = chrome_widget->cursor(); cursor_override.has_value())
-                return static_cast<Gfx::StandardCursor>(Layout::RustFFI::render_state_standard_cursor_for_css_cursor(to_underlying(cursor_override.value())));
+        if (resize_handle.has_value() && layout_node) {
+            if (auto cursor = Layout::RustFFI::render_state_resizer_cursor(layout_node->document_host(), *resize_handle); cursor != Layout::RustFFI::StandardCursor::None)
+                return static_cast<Gfx::StandardCursor>(cursor);
         }
 
         if (layout_node) {
@@ -5811,7 +5831,7 @@ void EventHandler::clear_per_test_input_state()
     m_additional_pointers.clear();
     m_last_mousedown_target = nullptr;
     m_nested_navigable_under_pointer = nullptr;
-    m_captured_chrome_widget = nullptr;
+    m_resize_capture_document = nullptr;
     m_effective_legacy_mouse_pointer_position = nullptr;
     m_effective_legacy_mouse_pointer_type = PointerType::Mouse;
     m_native_mouse_hover_target = nullptr;

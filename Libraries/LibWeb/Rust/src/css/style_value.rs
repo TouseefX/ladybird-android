@@ -981,14 +981,6 @@ pub struct RetainedRequestUrlModifier {
     string_value: CssString,
 }
 
-/// Host input records carry leaked AK string references, never Rust string handles.
-#[repr(C)]
-pub struct FfiRequestUrlModifier {
-    modifier_type: u8,
-    enum_value: u8,
-    string_value: usize,
-}
-
 impl RetainedRequestUrlModifier {
     pub(crate) fn from_enum(modifier_type: u8, enum_value: u8) -> Self {
         Self {
@@ -1024,23 +1016,6 @@ impl RetainedRequestUrlModifier {
 pub struct RetainedRequestUrlModifierList {
     pointer: *mut RetainedRequestUrlModifier,
     length: usize,
-}
-
-impl RetainedRequestUrlModifierList {
-    /// Copies and releases each modifier's leaked host string reference.
-    unsafe fn from_raw(elements: *const FfiRequestUrlModifier, length: usize) -> Self {
-        let modifiers: Vec<RetainedRequestUrlModifier> = (0..length)
-            .map(|i| {
-                let element = unsafe { &*elements.add(i) };
-                RetainedRequestUrlModifier {
-                    modifier_type: element.modifier_type,
-                    enum_value: element.enum_value,
-                    string_value: unsafe { CssString::from_leaked_raw(element.string_value) },
-                }
-            })
-            .collect();
-        Self::from_vec(modifiers)
-    }
 }
 
 retained_list!(RetainedRequestUrlModifierList, RetainedRequestUrlModifier);
@@ -4267,32 +4242,6 @@ pub unsafe extern "C" fn rust_style_value_create_color_function(
     ))))
 }
 
-/// Copies the borrowed native URL text and takes ownership of each modifier string.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rust_style_value_create_image(
-    url: crate::css::ffi_support::FfiUtf16View,
-    url_type: u8,
-    url_modifiers: *const FfiRequestUrlModifier,
-    url_modifier_count: usize,
-    resource_base_url: crate::css::ffi_support::FfiUtf16View,
-    has_resource_base_url: bool,
-) -> *const StyleValueData {
-    StyleValueArc::into_raw(StyleValueArc::new(StyleValueData::Image(StyleValueBox::new(
-        ImagePayload {
-            url: RetainedString::from_units(url.units().expect("invalid URL text")),
-            url_type,
-            url_modifiers: unsafe { RetainedRequestUrlModifierList::from_raw(url_modifiers, url_modifier_count) },
-            resource_context: ImageResourceContext {
-                base_url: RetainedString::from_units(resource_base_url.units().expect("invalid base URL text")),
-                has_base_url: has_resource_base_url,
-                has_parent_style_sheet_origin_clean: false,
-                parent_style_sheet_origin_clean: false,
-                should_absolutize_url_for_computed_value: false,
-            },
-        },
-    ))))
-}
-
 pub(crate) unsafe fn release_style_value(value: *const StyleValueData) {
     if value.is_null() {
         return;
@@ -4383,14 +4332,6 @@ pub(crate) unsafe fn retain_style_value(value: *const StyleValueData) -> *const 
     value
 }
 
-/// The option of an image-set() that a device shows, and its resolution in dots per CSS pixel.
-#[repr(C)]
-pub struct FfiImageSetSelection {
-    pub has_option: bool,
-    pub option_index: u32,
-    pub resolution: f64,
-}
-
 impl RetainedImageSetOption {
     /// Whether the option has no type() or one of a supported image MIME type.
     fn has_supported_type(&self) -> bool {
@@ -4398,23 +4339,6 @@ impl RetainedImageSetOption {
             crate::html::source_set::is_supported_image_type(ak::Utf16StringUnits::Utf16(type_string.units()))
         })
     }
-}
-
-/// Whether the option at `option_index` of the image-set() `image_set` has no type() or one of a supported image MIME
-/// type.
-#[unsafe(no_mangle)]
-pub extern "C" fn rust_css_image_set_option_has_supported_type(
-    image_set: &StyleValueData,
-    option_index: usize,
-) -> bool {
-    let StyleValueData::ImageSet(payload) = image_set else {
-        return false;
-    };
-    payload
-        .options
-        .as_slice()
-        .get(option_index)
-        .is_some_and(RetainedImageSetOption::has_supported_type)
 }
 
 /// The resolution of an image-set() option, in dots per CSS pixel.
@@ -4433,23 +4357,14 @@ fn image_set_option_resolution(resolution: &StyleValueData) -> Option<f64> {
 
 /// The option of the image-set() `image_set` that a device with `device_pixels_per_css_pixel` device pixels per CSS
 /// pixel shows: of the options of a supported type, the one of the lowest resolution at least the device's, or else the
-/// one of the highest resolution.
-#[unsafe(no_mangle)]
-pub extern "C" fn rust_css_image_set_select_option(
-    image_set: &StyleValueData,
+/// one of the highest resolution. Answers the index of the option and its resolution in dots per CSS pixel.
+pub(crate) fn image_set_select_option(
+    image_set: &ImageSetPayload,
     device_pixels_per_css_pixel: f64,
-) -> FfiImageSetSelection {
-    let mut selection = FfiImageSetSelection {
-        has_option: false,
-        option_index: 0,
-        resolution: 1.0,
-    };
-    let StyleValueData::ImageSet(payload) = image_set else {
-        return selection;
-    };
+) -> Option<(u32, f64)> {
     let mut best_below: Option<(u32, f64)> = None;
     let mut best_above: Option<(u32, f64)> = None;
-    for (option_index, option) in payload.options.as_slice().iter().enumerate() {
+    for (option_index, option) in image_set.options.as_slice().iter().enumerate() {
         if !option.has_supported_type() {
             continue;
         }
@@ -4470,14 +4385,7 @@ pub extern "C" fn rust_css_image_set_select_option(
             best_below = Some((option_index, resolution));
         }
     }
-    if let Some((option_index, resolution)) = best_above.or(best_below) {
-        selection = FfiImageSetSelection {
-            has_option: true,
-            option_index,
-            resolution,
-        };
-    }
-    selection
+    best_above.or(best_below)
 }
 
 #[unsafe(no_mangle)]

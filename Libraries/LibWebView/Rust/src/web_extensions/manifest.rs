@@ -85,11 +85,15 @@ impl Background {
     }
 }
 
-/// The toolbar button of an extension: browser_action in Manifest V2, and action in Manifest V3.
+/// The toolbar button of an extension: browser_action in Manifest V2, and action in Manifest V3. A page_action of
+/// Manifest V2 without a browser_action is the toolbar button too, which shows for the tabs that the extension shows it
+/// for.
 /// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_action
 /// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/action
+/// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/page_action
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct BrowserAction {
+    pub is_page_action: bool,
     pub default_icon: Option<Icon>,
     pub default_title: Option<String>,
     pub default_popup: Option<String>,
@@ -116,6 +120,17 @@ pub enum RunAt {
     DocumentIdle,
 }
 
+/// The world that the scripts of an entry of content_scripts run in: one of the extension's own, with the API of content
+/// scripts, or the page's own, with what the page has, and that the page can see and change.
+/// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/content_scripts#world
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ContentScriptWorld {
+    #[default]
+    Isolated,
+    Main,
+}
+
 /// An entry of content_scripts, with the paths of its files as the manifest names them.
 /// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/content_scripts
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -127,6 +142,7 @@ pub struct ContentScriptEntry {
     pub js: Vec<String>,
     pub css: Vec<String>,
     pub run_at: RunAt,
+    pub world: ContentScriptWorld,
     pub all_frames: bool,
     pub match_about_blank: bool,
 }
@@ -389,6 +405,7 @@ const MODELED_KEYS: &[&str] = &[
     "icons",
     "background",
     "browser_action",
+    "page_action",
     "action",
     "commands",
     "content_scripts",
@@ -637,7 +654,7 @@ impl Manifest {
         // INTEROP: A key of the other manifest version is not used, with a warning, rather than make the manifest
         //          invalid.
         let keys_of_other_version: &[&str] = if manifest_version >= 3 {
-            &["browser_action", "applications"]
+            &["browser_action", "page_action", "applications"]
         } else {
             &["action", "host_permissions", "optional_host_permissions"]
         };
@@ -913,10 +930,17 @@ fn read_browser_action(reader: &Reader<'_>, manifest_version: u64) -> Result<Opt
     } else {
         "browser_action"
     };
-    let Some(action) = reader.object(key)? else {
+    let mut is_page_action = false;
+    let mut action = reader.object(key)?;
+    if action.is_none() && manifest_version < 3 {
+        action = reader.object("page_action")?;
+        is_page_action = action.is_some();
+    }
+    let Some(action) = action else {
         return Ok(None);
     };
     Ok(Some(BrowserAction {
+        is_page_action,
         default_icon: read_icon(&action, "default_icon")?,
         default_title: action.string("default_title")?,
         default_popup: action.string("default_popup")?,
@@ -975,22 +999,16 @@ fn read_content_scripts(reader: &Reader<'_>, warnings: &mut Vec<String>) -> Resu
                     ));
                 }
             };
-            match entry.string("world")?.as_deref() {
-                None | Some("ISOLATED") => {}
-                // FIXME: Run the scripts of an entry that asks for the page's own world there, rather than leave it out.
-                Some("MAIN") => {
-                    warnings.push(format!(
-                        "{path}: Runs in the world of the page, which is not supported, so it is not used"
-                    ));
-                    continue;
-                }
+            let world = match entry.string("world")?.as_deref() {
+                None | Some("ISOLATED") => ContentScriptWorld::Isolated,
+                Some("MAIN") => ContentScriptWorld::Main,
                 Some(_) => {
                     return Err(ManifestError::new(
                         entry.key_path("world"),
                         "Expected \"ISOLATED\" or \"MAIN\"",
                     ));
                 }
-            }
+            };
             let content_script = ContentScriptEntry {
                 matches,
                 exclude_matches: entry.string_list("exclude_matches")?.unwrap_or_default(),
@@ -999,6 +1017,7 @@ fn read_content_scripts(reader: &Reader<'_>, warnings: &mut Vec<String>) -> Resu
                 js: entry.string_list("js")?.unwrap_or_default(),
                 css: entry.string_list("css")?.unwrap_or_default(),
                 run_at,
+                world,
                 all_frames: entry.boolean("all_frames")?.unwrap_or(false),
                 match_about_blank: entry.boolean("match_about_blank")?.unwrap_or(false),
             };
@@ -1595,6 +1614,27 @@ mod tests {
     }
 
     #[test]
+    fn a_page_action_is_the_toolbar_button_without_a_browser_action() {
+        let page_action = |keys: &str| {
+            parse(&format!(
+                r#"{{ "manifest_version": 2, "name": "T", "version": "1", {keys} }}"#
+            ))
+            .unwrap()
+            .browser_action
+            .unwrap()
+        };
+        let action = page_action(r#""page_action": { "default_popup": "page.html" }"#);
+        assert!(action.is_page_action);
+        assert_eq!(action.default_popup.as_deref(), Some("page.html"));
+        let action = page_action(r#""page_action": {}, "browser_action": { "default_popup": "browser.html" }"#);
+        assert!(!action.is_page_action);
+        assert_eq!(action.default_popup.as_deref(), Some("browser.html"));
+        let manifest = manifest_v3(r#""page_action": {}"#).unwrap();
+        assert_eq!(manifest.browser_action, None);
+        assert_eq!(manifest.warnings, ["page_action: Is not used in Manifest V3"]);
+    }
+
+    #[test]
     fn manifest_v3_backgrounds_are_pages() {
         let manifest =
             manifest_v3(r#""background": { "scripts": ["a.js"], "type": "module", "persistent": true }"#).unwrap();
@@ -1729,7 +1769,7 @@ mod tests {
     }
 
     #[test]
-    fn content_scripts_for_the_world_of_the_page_are_left_out() {
+    fn content_scripts_name_their_world() {
         let manifest = manifest_v3(
             r#""content_scripts": [
                 { "matches": ["<all_urls>"], "js": ["isolated.js"], "world": "ISOLATED" },
@@ -1737,9 +1777,10 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        assert_eq!(manifest.content_scripts.len(), 1);
-        assert_eq!(manifest.content_scripts[0].js, ["isolated.js"]);
-        assert_eq!(manifest.warnings.len(), 1);
+        assert_eq!(manifest.content_scripts.len(), 2);
+        assert_eq!(manifest.content_scripts[0].world, ContentScriptWorld::Isolated);
+        assert_eq!(manifest.content_scripts[1].world, ContentScriptWorld::Main);
+        assert!(manifest.warnings.is_empty());
         assert_eq!(
             manifest_v3(r#""content_scripts": [{ "matches": ["<all_urls>"], "js": ["a.js"], "world": "OTHER" }]"#)
                 .unwrap_err()

@@ -25,9 +25,11 @@
 #include <LibWebView/CanonicalEnvironmentSettingsObject.h>
 #include <LibWebView/CanonicalTraversable.h>
 #include <LibWebView/CanonicalWindow.h>
+#include <LibWebView/ExtensionActions.h>
 #include <LibWebView/ExtensionContentScripts.h>
 #include <LibWebView/ExtensionPorts.h>
 #include <LibWebView/ExtensionWebNavigation.h>
+#include <LibWebView/ExtensionWebRequests.h>
 #include <LibWebView/PictureInPictureManager.h>
 #include <LibWebView/ServiceWorkerRegistry.h>
 #include <LibWebView/ViewImplementation.h>
@@ -1747,6 +1749,23 @@ bool CanonicalNavigable::is_script_closable() const
         || traversable.session_history().size() == 1;
 }
 
+// NB: A document that document.open() replaced the contents of loads again, which extensions do not see as a load. The
+//     initial about:blank document of a new browsing context is completely loaded as it is created, before extensions
+//     can be told, so what they were told of is kept apart from that. As no navigation committed it, extensions are
+//     told of all of its load at once.
+static void tell_extensions_of_completion(CanonicalNavigable const& navigable, CanonicalDocument& document)
+{
+    if (document.extensions_were_told_of_completion())
+        return;
+    document.set_extensions_were_told_of_completion();
+    if (document.is_initial_about_blank() && !document.has_dispatched_dom_content_loaded()) {
+        document.set_has_dispatched_dom_content_loaded();
+        ExtensionWebNavigation::initial_about_blank_did_complete(navigable);
+        return;
+    }
+    ExtensionWebNavigation::active_document_did_complete(navigable);
+}
+
 void CanonicalNavigable::document_completely_finished_loading(CanonicalDocument& document)
 {
     document.set_completely_loaded();
@@ -1754,11 +1773,15 @@ void CanonicalNavigable::document_completely_finished_loading(CanonicalDocument&
         return;
     send_replicated_state();
     send_completely_finished_loading_to_container();
-    ExtensionWebNavigation::active_document_did_complete(*this);
+    tell_extensions_of_completion(*this, document);
 }
 
 void CanonicalNavigable::document_did_dispatch_dom_content_loaded(CanonicalDocument& document)
 {
+    // NB: A document that document.open() replaced the contents of fires DOMContentLoaded again, which extensions are
+    //     told of only once.
+    if (document.has_dispatched_dom_content_loaded())
+        return;
     document.set_has_dispatched_dom_content_loaded();
     if (&document == &active_document())
         ExtensionWebNavigation::active_document_did_dispatch_dom_content_loaded(*this);
@@ -1912,12 +1935,19 @@ void CanonicalNavigable::did_commit_navigation(CanonicalSessionHistoryEntry& ent
     if (document != previous_document && document->has_dispatched_dom_content_loaded())
         ExtensionWebNavigation::active_document_did_dispatch_dom_content_loaded(*this);
     if (document != previous_document && document->is_completely_loaded())
-        ExtensionWebNavigation::active_document_did_complete(*this);
+        tell_extensions_of_completion(*this, *document);
+
+    // NB: What extensions set their toolbar buttons to show for a tab lasts until it shows another document.
+    if (document != previous_document && is_top_level_traversable()) {
+        if (auto view = top_level_traversable().view(); view.has_value())
+            ExtensionActions::tab_did_change_document(view->view_id());
+    }
 
     // The displaced document is gone, and its child navigables with it. When another page hosts the activated
     // document, the page that hosted the displaced one holds the navigable remotely from now on.
     if (document != previous_document) {
         ExtensionPorts::document_did_go_away(previous_document->id());
+        ExtensionWebRequests::documents_may_have_gone_away();
         auto& traversable = top_level_traversable();
         auto previous_host = previous_document->host();
         traversable.remove_child_navigables_of(*this, *previous_document);

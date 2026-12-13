@@ -108,6 +108,7 @@
 #include <LibWebCommon/Infra/Strings.h>
 #include <LibWebCommon/Loader/UserAgent.h>
 #include <LibWebCommon/WebDriver/Error.h>
+#include <LibWebCommon/WebExtensions/MatchPatternSet.h>
 #include <LibWebCommon/WebView/AccessibilityNodeData.h>
 #include <LibWebCommon/WebView/Attribute.h>
 #include <LibWebCommon/WebView/DictionaryLookup.h>
@@ -148,6 +149,24 @@ Web::Compositor::CompositorConnection* ConnectionFromClient::compositor_process_
     if (!m_compositor_connection || !m_compositor_connection->is_open())
         return nullptr;
     return m_compositor_connection.ptr();
+}
+
+// How long a canvas waits for the first Compositor process, which the Browser can hold back until the system probe
+// reports — or gives up, after 4 seconds.
+static constexpr auto first_compositor_connection_timeout = AK::Duration::from_seconds(5);
+
+Web::Compositor::CompositorConnection* ConnectionFromClient::wait_for_first_compositor_process_connection()
+{
+    if (m_compositor_connection || m_gave_up_waiting_for_first_compositor_connection)
+        return compositor_process_connection();
+
+    auto message = wait_for_specific_endpoint_message_until<Messages::WebContentServer::ConnectToCompositorProcess>(MonotonicTime::now() + first_compositor_connection_timeout);
+    if (!message) {
+        m_gave_up_waiting_for_first_compositor_connection = true;
+        return nullptr;
+    }
+    connect_to_compositor_process(message->take_handle(), message->take_render_clock_handle());
+    return compositor_process_connection();
 }
 
 void ConnectionFromClient::did_destroy_compositor_context(Web::CompositorContextId context_id)
@@ -420,6 +439,31 @@ void ConnectionFromClient::run_focusing_steps_for_navigable(Web::PageId page_id,
     }
 }
 
+void ConnectionFromClient::navigate_focus_sequentially_into_navigable(Web::PageId page_id, Web::HTML::CrossProcessId navigable_id, bool forward)
+{
+    auto page = this->page(page_id);
+    if (!page.has_value())
+        return;
+    if (auto* navigable = as_if<Web::HTML::LocalNavigable>(page->page().navigable_with_id(navigable_id).ptr())) {
+        if (auto document = navigable->active_document(); document && document->is_fully_active())
+            document->navigate_focus_sequentially_into(forward);
+    }
+}
+
+void ConnectionFromClient::navigate_focus_sequentially_from_container_of(Web::PageId page_id, Web::HTML::CrossProcessId navigable_id, bool forward)
+{
+    auto page = this->page(page_id);
+    if (!page.has_value())
+        return;
+    auto navigable = page->page().navigable_with_id(navigable_id);
+    if (!navigable)
+        return;
+    auto container = navigable->container();
+    if (!container || !container->document().is_fully_active())
+        return;
+    container->document().navigate_focus_sequentially_from_container(*container, forward);
+}
+
 void ConnectionFromClient::focus_window_of_navigable(Web::PageId page_id, Web::HTML::CrossProcessId navigable_id)
 {
     auto page = this->page(page_id);
@@ -577,6 +621,7 @@ void ConnectionFromClient::disconnect_from_image_decoder()
 void ConnectionFromClient::connect_to_compositor_process(IPC::TransportHandle handle, IPC::TransportHandle render_clock_handle)
 {
     auto transport = MUST(handle.create_transport());
+    m_compositor_connection_replaced_another = !m_compositor_connection.is_null();
     m_compositor_connection = adopt_ref(*new Web::Compositor::CompositorConnection(move(transport)));
     m_compositor_connection->on_mouse_event = [this](Web::PageId page_id, Web::MouseEvent event) {
         mouse_event(page_id, move(event));
@@ -600,7 +645,7 @@ void ConnectionFromClient::connect_to_compositor_process(IPC::TransportHandle ha
 
 void ConnectionFromClient::compositor_process_reconnected()
 {
-    m_page_host->compositor_process_reconnected();
+    m_page_host->compositor_process_reconnected(m_compositor_connection_replaced_another);
 }
 
 void ConnectionFromClient::connect_to_request_server(IPC::TransportHandle handle, int client_id, Optional<Utf16String> top_level_site)
@@ -1078,8 +1123,12 @@ void ConnectionFromClient::enqueue_mouse_event(Web::PageId page_id, Optional<Web
                 return nullptr;
             if (pointer && (previous_pointer->pointer_id != pointer->pointer_id || previous_pointer->pointer_type != pointer->pointer_type))
                 return nullptr;
+            // Each step that zooms the browser needs the page's own answer, since the view zooms for every step the page
+            // doesn't cancel.
             if (event.type == Web::MouseEvent::Type::MouseWheel
-                && (mouse_event->async_scroll_performed_default_action != event.async_scroll_performed_default_action
+                && (Web::wheel_step_zooms_the_browser(event.modifiers, event.wheel_delta_precision)
+                    || mouse_event->modifiers != event.modifiers
+                    || mouse_event->async_scroll_performed_default_action != event.async_scroll_performed_default_action
                     || mouse_event->wheel_delta_precision != event.wheel_delta_precision
                     || mouse_event->scroll_gesture_phase != event.scroll_gesture_phase
                     || !wheel_steps_are_of_one_gesture(mouse_event->wheel_gesture_mark, event.wheel_gesture_mark)))
@@ -2558,7 +2607,7 @@ void ConnectionFromClient::get_dom_node_inner_html(Web::PageId page_id, Web::Uni
 
     if (dom_node->is_element()) {
         auto const& element = static_cast<Web::DOM::Element const&>(*dom_node);
-        html = element.inner_html().release_value_but_fixme_should_propagate_errors();
+        html = element.inner_html().release_value();
     } else if (dom_node->is_text() || dom_node->is_comment()) {
         auto const& character_data = static_cast<Web::DOM::CharacterData const&>(*dom_node);
         html = character_data.data();
@@ -2579,7 +2628,7 @@ void ConnectionFromClient::get_dom_node_outer_html(Web::PageId page_id, Web::Uni
 
     if (dom_node->is_element()) {
         auto const& element = static_cast<Web::DOM::Element const&>(*dom_node);
-        html = element.outer_html().release_value_but_fixme_should_propagate_errors();
+        html = element.outer_html().release_value();
     } else if (dom_node->is_text() || dom_node->is_comment()) {
         auto const& character_data = static_cast<Web::DOM::CharacterData const&>(*dom_node);
         html = character_data.data();
@@ -3459,6 +3508,31 @@ void ConnectionFromClient::set_content_blockers(Core::AnonymousBuffer patterns_b
         m_page_host->invalidate_user_style();
 }
 
+// NB: Extensions see a request only once it reaches RequestServer. The memory cache serves and stores no response for a
+//     URL whose requests a webRequest listener of an extension may see, so that the listener sees each of them, and
+//     the cache keeps nothing that a listener changed.
+class URLsThatExtensionsObserve final : public Web::Fetch::Fetching::URLSet {
+public:
+    // NB: Patterns that are not valid name every URL, so that no request that a listener may see comes from the cache.
+    explicit URLsThatExtensionsObserve(RefPtr<Web::WebExtensions::MatchPatternSet> patterns)
+        : m_patterns(move(patterns))
+    {
+    }
+
+    virtual bool contains(URL::URL const& url) const override { return !m_patterns || m_patterns->matches(url); }
+
+private:
+    RefPtr<Web::WebExtensions::MatchPatternSet> m_patterns;
+};
+
+void ConnectionFromClient::set_urls_that_extensions_observe(Vector<String> patterns)
+{
+    RefPtr<Web::Fetch::Fetching::URLSet const> urls;
+    if (!patterns.is_empty())
+        urls = adopt_ref(*new URLsThatExtensionsObserve(Web::WebExtensions::MatchPatternSet::create(patterns)));
+    Web::Fetch::Fetching::set_urls_that_bypass_http_memory_cache(move(urls));
+}
+
 void ConnectionFromClient::set_force_dark_settings(Web::PageId page_id, bool enabled, HashMap<String, bool> per_host)
 {
     if (auto page = this->page(page_id); page.has_value() && page->page().has_local_traversable())
@@ -3612,10 +3686,10 @@ void ConnectionFromClient::set_top_level_traversable_is_closable_by_script(Web::
         page->page().set_top_level_traversable_is_closable_by_script(closable);
 }
 
-void ConnectionFromClient::set_is_extension_popup(Web::PageId page_id, bool is_extension_popup)
+void ConnectionFromClient::set_extension_view(Web::PageId page_id, Web::WebExtensions::ExtensionViewType type, Optional<u64> tab_id)
 {
     if (auto page = this->page(page_id); page.has_value())
-        page->page().set_is_extension_popup(is_extension_popup);
+        page->page().set_extension_view(type, tab_id);
 }
 
 void ConnectionFromClient::set_zoom_level(Web::PageId page_id, double zoom_level)
@@ -3670,11 +3744,11 @@ void ConnectionFromClient::handle_file_return(Web::PageId, i32 error, Optional<I
     file_request.value().on_file_request_finish(error != 0 ? Error::from_errno(error) : ErrorOr<Core::Handle> { file->take_handle() });
 }
 
-void ConnectionFromClient::request_extension_resource(Web::PageId page_id, URL::URL const& url, Optional<Web::HTML::CrossProcessId> client_document_id, Web::PageClient::ExtensionResourceCallback on_complete)
+void ConnectionFromClient::request_extension_resource(Web::PageId page_id, URL::URL const& url, Optional<Web::HTML::CrossProcessId> client_document_id, Optional<URL::URL> const& url_that_redirected, Web::PageClient::ExtensionResourceCallback on_complete)
 {
     i32 const id = last_id++;
     m_requested_extension_resources.set(id, { page_id, move(on_complete) });
-    async_did_request_extension_resource(page_id, url, client_document_id, id);
+    async_did_request_extension_resource(page_id, url, client_document_id, url_that_redirected, id);
 }
 
 // The reads that a page started end with it, so that what their callbacks hold does not outlive the page.
@@ -3699,6 +3773,11 @@ void ConnectionFromClient::set_hosted_extension(String uuid, String bootstrap_js
     Web::WebExtensions::set_hosted_extension(move(uuid), move(bootstrap_json));
 }
 
+void ConnectionFromClient::hosted_extension_did_unload()
+{
+    Web::WebExtensions::hosted_extension_did_unload();
+}
+
 void ConnectionFromClient::deliver_extension_api_response(Web::PageId, Web::HTML::CrossProcessId document_id, Optional<String> content_script_extension_uuid, u64 request_id, Optional<String> error, Optional<String> result_json)
 {
     Web::WebExtensions::deliver_response(document_id, content_script_extension_uuid, request_id, move(error), move(result_json));
@@ -3717,16 +3796,16 @@ void ConnectionFromClient::retire_extension_event(Web::PageId, Web::HTML::CrossP
 
 void ConnectionFromClient::inject_extension_content(Web::PageId page_id, Web::HTML::CrossProcessId navigable_id, Web::HTML::CrossProcessId document_id, u64 token, Web::WebExtensions::ContentInjection injection)
 {
-    auto reply = [weak_this = make_weak_ptr<ConnectionFromClient>(), page_id, document_id, token](bool threw, Optional<String> result_json) {
+    auto reply = [weak_this = make_weak_ptr<ConnectionFromClient>(), page_id, document_id, token](Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result_json) {
         if (weak_this)
-            weak_this->async_did_inject_extension_content(page_id, document_id, token, threw, move(result_json));
+            weak_this->async_did_inject_extension_content(page_id, document_id, token, outcome, move(result_json));
     };
 
     auto page = this->page(page_id);
     auto* navigable = page.has_value() ? as_if<Web::HTML::LocalNavigable>(page->page().navigable_with_id(navigable_id).ptr()) : nullptr;
     auto document = navigable ? navigable->active_document() : nullptr;
     if (!document || document->id() != document_id) {
-        reply(false, {});
+        reply(Web::WebExtensions::ContentInjectionOutcome::DocumentWentAway, {});
         return;
     }
     Web::WebExtensions::inject_content(*document, move(injection), move(reply));

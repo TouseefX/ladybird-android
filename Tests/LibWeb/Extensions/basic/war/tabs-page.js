@@ -50,6 +50,8 @@ addEventListener("message", async event => {
 
     const current = await browser.tabs.getCurrent();
     report(`getCurrent: tab ${typeof current.id}, url ${"url" in current ? "seen" : "hidden"}`);
+    const activeTabs = await browser.tabs.query({ active: true, currentWindow: true });
+    report(`active in the current window: ${current.active}, ${activeTabs.some(each => each.id === current.id)}`);
 
     const tab = await browser.tabs.create({ url: first, active: false });
     ownTabs.add(tab.id);
@@ -109,6 +111,7 @@ addEventListener("message", async event => {
     report(`removed: ${(await removed).map(details => details.removeInfo.isWindowClosing)}`);
     report(`get removed: ${(await describe(browser.tabs.get(tab.id))).replace(tab.id, "N")}`);
 
+    report(`remove none: ${await describe(browser.tabs.remove([]))}`);
     report(`get not a tab: ${await describe(browser.tabs.get(-5))}`);
     report(`create javascript: ${await describe(browser.tabs.create({ url: "javascript:void 0" }))}`);
     report(`query bad status: ${await describe(browser.tabs.query({ status: "done" }))}`);

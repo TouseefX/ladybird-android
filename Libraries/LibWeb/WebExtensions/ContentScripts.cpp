@@ -5,7 +5,9 @@
  */
 
 #include <AK/HashMap.h>
+#include <AK/HashTable.h>
 #include <AK/NeverDestroyed.h>
+#include <AK/ScopeGuard.h>
 #include <LibGC/Weak.h>
 #include <LibURL/Parser.h>
 #include <LibWeb/Bindings/WrapperWorld.h>
@@ -52,6 +54,18 @@ struct DocumentInjections {
     Vector<PendingInjection> injections;
 };
 
+struct InsertedStyleSheet {
+    String extension_uuid;
+    Utf16String text;
+    CSS::CascadeOrigin origin;
+    u64 handle { 0 };
+};
+
+struct DocumentStyleSheets {
+    GC::Weak<DOM::Document> document;
+    Vector<InsertedStyleSheet> sheets;
+};
+
 }
 
 // NB: A document whose content scripts all ran, or that goes away, has no entry. A document that is collected before
@@ -60,6 +74,14 @@ static HashMap<HTML::CrossProcessId, DocumentContentScripts>& documents()
 {
     static NeverDestroyed<HashMap<HTML::CrossProcessId, DocumentContentScripts>> documents;
     return *documents;
+}
+
+// The style sheets that extensions put in each document, which only the extension that put one in takes out. A document
+// that is collected leaves a dead entry, which the next style sheet that an extension puts in removes.
+static HashMap<HTML::CrossProcessId, DocumentStyleSheets>& inserted_style_sheets()
+{
+    static NeverDestroyed<HashMap<HTML::CrossProcessId, DocumentStyleSheets>> sheets;
+    return *sheets;
 }
 
 // The injections whose time did not come yet, of each document.
@@ -79,13 +101,25 @@ void document_has_content_scripts(DOM::Document& document, Vector<ContentScripts
     documents().set(document.id(), { document, move(scripts), Ran::Nothing });
 }
 
-// Makes the script of the extension with the file, to run in the extension's wrapper world of the document, or nothing
-// if the document is no longer fully active.
+// Makes the script of the extension with the file, to run in the extension's wrapper world of the document, or in the
+// page's own world, or nothing if the document is no longer fully active.
 static GC::Ptr<HTML::ClassicScript> create_script(DOM::Document& document, String const& extension_uuid, u64 extension_load_serial, String const& api_bootstrap_json, ContentScriptFile const& file)
 {
     auto window = document.window();
     if (!window || !document.is_fully_active())
         return {};
+    auto& settings = document.relevant_settings_object();
+    // INTEROP: The base URL of a content script is the URL of its own file, or the extension's for code, so that what
+    //          it imports resolves against the extension's URL. The URLs that it parses, as for fetch(), still resolve
+    //          against the document's.
+    auto base_url = URL::Parser::basic_parse(file.url).value_or(settings.api_base_url());
+    if (file.world == ContentScriptWorld::Main) {
+        // NB: A script in the page's world gets nothing of the extension, so the page, which can see and change all
+        //     that it does, gains nothing from it. Those of a load that was replaced do not run.
+        if (!content_script_load_is_current(document, extension_uuid, extension_load_serial))
+            return {};
+        return HTML::ClassicScript::create(file.url.to_byte_string(), Utf16String::from_utf8(file.source), settings, move(base_url), 1, HTML::ClassicScript::MutedErrors::No, HTML::ScriptRegistry::IsInlineSource::No);
+    }
     // NB: Each load of the extension has a world of its own, so that the scripts of a load that was replaced share no
     //     object with those of the load that replaced it.
     auto world_name = Utf16String::formatted("{}/{}", extension_uuid, extension_load_serial);
@@ -95,11 +129,6 @@ static GC::Ptr<HTML::ClassicScript> create_script(DOM::Document& document, Strin
     //     in the document do not run.
     if (!create_content_script_context(document, extension_uuid, extension_load_serial, api_bootstrap_json, *world_realm))
         return {};
-    auto& settings = document.relevant_settings_object();
-    // INTEROP: The base URL of a content script is the URL of its own file, or the extension's for code, so that what
-    //          it imports resolves against the extension's URL. The URLs that it parses, as for fetch(), still resolve
-    //          against the document's.
-    auto base_url = URL::Parser::basic_parse(file.url).value_or(settings.api_base_url());
     return HTML::ClassicScript::create(file.url.to_byte_string(), Utf16String::from_utf8(file.source), settings, move(base_url), 1, HTML::ClassicScript::MutedErrors::No, HTML::ScriptRegistry::IsInlineSource::No, world_realm);
 }
 
@@ -123,29 +152,47 @@ static void inject_now(DOM::Document& document, ContentInjection const& injectio
 {
     switch (injection.kind) {
     case ContentInjectionKind::Script: {
-        auto script = create_script(document, injection.extension_uuid, injection.extension_load_serial, injection.api_bootstrap_json, { injection.url, injection.source });
+        auto script = create_script(document, injection.extension_uuid, injection.extension_load_serial, injection.api_bootstrap_json, { injection.url, injection.source, ContentScriptWorld::Isolated });
         if (!script) {
-            callback(false, {});
+            callback(ContentInjectionOutcome::Done, {});
             return;
         }
         // NB: The result goes to the extension as JSON. A result that has none, such as undefined, is null.
         FlatPtr result = 0;
         if (!web_html_run_a_classic_script_for_json_result(*script, &result)) {
-            callback(true, {});
+            callback(ContentInjectionOutcome::Threw, {});
             return;
         }
-        callback(false, Utf16String::adopt_raw(result).to_utf8());
+        callback(ContentInjectionOutcome::Done, Utf16String::adopt_raw(result).to_utf8());
         return;
     }
-    case ContentInjectionKind::InsertStyleSheet:
-        document.style_scope().add_injected_style_sheet(Utf16String::from_utf8(injection.source), cascade_origin_of(injection));
-        callback(false, {});
+    case ContentInjectionKind::InsertStyleSheet: {
+        auto text = Utf16String::from_utf8(injection.source);
+        auto origin = cascade_origin_of(injection);
+        auto handle = document.style_scope().add_injected_style_sheet(text, origin);
+        auto& sheets = inserted_style_sheets();
+        sheets.remove_all_matching([](auto const&, auto const& entry) { return !entry.document; });
+        sheets.ensure(document.id(), [&] { return DocumentStyleSheets { document, {} }; })
+            .sheets.append({ injection.extension_uuid, move(text), origin, handle });
+        callback(ContentInjectionOutcome::Done, {});
         return;
-    case ContentInjectionKind::RemoveStyleSheet:
-        // FIXME: Take out only the style sheets that the extension put in.
-        (void)document.style_scope().remove_injected_style_sheets(Utf16String::from_utf8(injection.source), cascade_origin_of(injection));
-        callback(false, {});
+    }
+    case ContentInjectionKind::RemoveStyleSheet: {
+        auto text = Utf16String::from_utf8(injection.source);
+        auto origin = cascade_origin_of(injection);
+        if (auto entry = inserted_style_sheets().find(document.id()); entry != inserted_style_sheets().end() && entry->value.document == &document) {
+            entry->value.sheets.remove_all_matching([&](auto const& sheet) {
+                if (sheet.extension_uuid != injection.extension_uuid || sheet.origin != origin || sheet.text != text)
+                    return false;
+                (void)document.style_scope().remove_injected_style_sheet(sheet.handle);
+                return true;
+            });
+            if (entry->value.sheets.is_empty())
+                inserted_style_sheets().remove(entry);
+        }
+        callback(ContentInjectionOutcome::Done, {});
         return;
+    }
     }
     VERIFY_NOT_REACHED();
 }
@@ -174,10 +221,10 @@ void inject_content(DOM::Document& document, ContentInjection injection, Content
         return true;
     });
     for (auto const& pending : abandoned)
-        pending.callback(false, {});
+        pending.callback(ContentInjectionOutcome::DocumentWentAway, {});
 
     if (!document.is_fully_active()) {
-        callback(false, {});
+        callback(ContentInjectionOutcome::DocumentWentAway, {});
         return;
     }
     load_reached_document(document, injection.extension_uuid, injection.extension_load_serial);
@@ -214,7 +261,7 @@ void document_stopped_being_active(DOM::Document& document)
     auto injections = move(entry->value.injections);
     pending_injections().remove(entry);
     for (auto const& pending : injections)
-        pending.callback(false, {});
+        pending.callback(ContentInjectionOutcome::DocumentWentAway, {});
 }
 
 static void run_injections_whose_time_came(DOM::Document& document)
@@ -240,6 +287,13 @@ static void run_declared_content_scripts_whose_time_came(DOM::Document& document
 {
     if (documents().is_empty())
         return;
+
+    // NB: A script can change the readiness of the document as it runs, as window.stop() does. The scripts of the next
+    //     run_at then wait for the other scripts of this one, which the loop below runs first.
+    static NeverDestroyed<HashTable<HTML::CrossProcessId>> documents_running_scripts;
+    if (documents_running_scripts->set(document.id()) != HashSetResult::InsertedNewEntry)
+        return;
+    ScopeGuard stop_running_scripts = [id = document.id()] { documents_running_scripts->remove(id); };
 
     // NB: The scripts that run can change the readiness of the document, or make it go away, so each round looks the
     //     document up again, and takes the files that it runs out of the entry first.

@@ -29,6 +29,7 @@ use crate::painting::viewport_mapping::{ResolvedViewportMapping, ViewportMapping
 use crate::painting::{client_rects, paintable_geometry, style_queries};
 use crate::render_state::{DocumentHost, ScriptForcedRead};
 use crate::stage::MainThread;
+use crate::stage::OnMainThread;
 use core::ptr::NonNull;
 
 crate::stage::main_thread_ffi_entries!(without_host);
@@ -57,6 +58,8 @@ pub enum LayoutMetric {
     OffsetLeft,
     OffsetWidth,
     OffsetHeight,
+    HTMLImageElementX,
+    HTMLImageElementY,
 }
 
 /// https://drafts.csswg.org/css-viewport/#unscaled
@@ -114,7 +117,7 @@ pub(crate) fn layout_node(main_thread: &MainThread<'_>, host: &DocumentHost, ele
 
 /// The row of the principal box of the element whose layout node is in `slot`.
 /// https://drafts.csswg.org/css-tables-3/#table-wrapper-box
-fn principal_box(rows: &impl PaintRead, slot: NodeSlotId) -> NodeSlotId {
+pub(crate) fn principal_box(rows: &impl PaintRead, slot: NodeSlotId) -> NodeSlotId {
     // The table wrapper box is the principal box of a table, and contains its caption boxes.
     if !style_queries::display(rows, slot).is_table_inside() {
         return slot;
@@ -468,8 +471,7 @@ fn offset_position(main_thread: &mut MainThread<'_>, element: NodeRef, metric: L
             return ResolvedViewportMapping::unmapped();
         }
         let read = host.begun_read_of_script_call(forced_read());
-        // SAFETY: The host is the live host of the element's document, and the call is made on its thread.
-        unsafe { resolved_viewport_mapping(host, read, facts.device_pixels_per_css_pixel as f32) }
+        resolved_viewport_mapping(main_thread, host, read, facts.device_pixels_per_css_pixel as f32)
     });
 
     host.read_rows(forced_read(), false, |rows| {
@@ -891,15 +893,15 @@ pub enum ElementScroll {
 ///
 /// # Safety
 ///
-/// The element must be live, the promise live or null, and the call must be made on the main thread.
+/// The promise must be live or null.
 pub unsafe fn element_scroll(
+    cx: impl OnMainThread,
     element: &NodeCell,
     method: ElementScroll,
     options: ScrollToOptions,
     promise: *mut core::ffi::c_void,
 ) {
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+    let (mut main_thread, element) = crate::dom::bindings::main_thread_and_node(cx, element);
     match method {
         ElementScroll::Scroll => scroll(&mut main_thread, element, options, promise, None),
         ElementScroll::ScrollBy => scroll_by(&mut main_thread, element, options, promise),
@@ -909,14 +911,9 @@ pub unsafe fn element_scroll(
 /// Sets scrollTop or scrollLeft, as `metric` names, of `element` to `value`.
 /// https://drafts.csswg.org/cssom-view/#dom-element-scrolltop
 /// https://drafts.csswg.org/cssom-view/#dom-element-scrollleft
-///
-/// # Safety
-///
-/// The element must be live, and the call must be made on the main thread.
-pub unsafe fn element_set_scroll_position(element: &NodeCell, metric: LayoutMetric, value: f64) {
+pub fn element_set_scroll_position(cx: impl OnMainThread, element: &NodeCell, metric: LayoutMetric, value: f64) {
     assert!(matches!(metric, LayoutMetric::ScrollTop | LayoutMetric::ScrollLeft));
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+    let (mut main_thread, element) = crate::dom::bindings::main_thread_and_node(cx, element);
     set_scroll_position(&mut main_thread, element, metric, value);
 }
 
@@ -928,17 +925,19 @@ pub unsafe fn element_set_scroll_position(element: &NodeCell, metric: LayoutMetr
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rust_dom_element_set_scroll_position(element: &NodeCell, metric: LayoutMetric, value: f64) {
     // SAFETY: Guaranteed by the caller.
-    unsafe { element_set_scroll_position(element, metric, value) }
+    unsafe {
+        element_set_scroll_position(
+            crate::dom::bindings::OnMainThreadByContract::new(),
+            element,
+            metric,
+            value,
+        );
+    }
 }
 
 /// The member `metric` of `element`, an HTML element for the members of HTMLElement.
-///
-/// # Safety
-///
-/// The element must be live, and the call must be made on the main thread.
-pub unsafe fn element_layout_metric(element: &NodeCell, metric: LayoutMetric) -> f64 {
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+pub fn element_layout_metric(cx: impl OnMainThread, element: &NodeCell, metric: LayoutMetric) -> f64 {
+    let (mut main_thread, element) = crate::dom::bindings::main_thread_and_node(cx, element);
     match metric {
         LayoutMetric::ScrollTop | LayoutMetric::ScrollLeft => scroll_position(&mut main_thread, element, metric),
         LayoutMetric::ScrollWidth | LayoutMetric::ScrollHeight => {
@@ -953,7 +952,50 @@ pub unsafe fn element_layout_metric(element: &NodeCell, metric: LayoutMetric) ->
         LayoutMetric::OffsetWidth | LayoutMetric::OffsetHeight => {
             f64::from(offset_size(&mut main_thread, element, metric))
         }
+        LayoutMetric::HTMLImageElementX | LayoutMetric::HTMLImageElementY => {
+            f64::from(image_position(&mut main_thread, element, metric))
+        }
     }
+}
+
+/// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-x
+/// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-y
+fn image_position(main_thread: &mut MainThread<'_>, element: NodeRef, metric: LayoutMetric) -> i32 {
+    let is_x = metric == LayoutMetric::HTMLImageElementX;
+    // The x attribute, on getting, must return the scaled x-coordinate of the left border edge of the first box
+    // associated with the element, relative to the initial containing block origin, ignoring any transforms that apply
+    // to the element and its ancestors, or zero if there is no box.
+    // The y attribute, on getting, must return the scaled y-coordinate of the top border edge of the first box
+    // associated with the element, relative to the initial containing block origin, ignoring any transforms that apply
+    // to the element and its ancestors, or zero if there is no box.
+    let read = if is_x {
+        GeometryRead::HTMLImageElementX
+    } else {
+        GeometryRead::HTMLImageElementY
+    };
+    let facts = hooks::prepare_geometry_read(main_thread, element, read);
+    let Some(host) = host_of(main_thread, element) else {
+        return 0;
+    };
+    let Some(slot) = layout_node(main_thread, host, element)
+        .filter(|&slot| host.read_rows(forced_read(), false, |rows| rows.paintable_row_is_populated(slot)))
+    else {
+        return 0;
+    };
+    // INTEROP: Scrolling the document moves the result like scrolling any other scroll container does, rather than
+    //          leaving it relative to the initial containing block origin.
+    let mapping = facts.has_navigable.then(|| {
+        let read = host.begun_read_of_script_call(forced_read());
+        resolved_viewport_mapping(main_thread, host, read, facts.device_pixels_per_css_pixel as f32)
+    });
+    host.read_rows(forced_read(), false, |rows| {
+        let offset = mapping.as_ref().map_or_else(CssPixelPoint::default, |mapping| {
+            mapping.mapping().offset_to_viewport_ignoring_transforms(rows, slot)
+        });
+        let origin = paintable_geometry::first_fragment_border_box_rect(rows, slot).location();
+        let coordinate = if is_x { origin.x + offset.x } else { origin.y + offset.y };
+        coordinate.to_int()
+    })
 }
 
 /// The offsetParent of `element`, an HTML element, or null.
@@ -961,10 +1003,9 @@ pub unsafe fn element_layout_metric(element: &NodeCell, metric: LayoutMetric) ->
 ///
 /// # Safety
 ///
-/// The element must be live, and the call must be made on the main thread.
-pub unsafe fn html_element_offset_parent(element: &NodeCell) -> Option<&NodeCell> {
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element_ref) = unsafe { main_thread_and_node(element) };
+/// The element must be live.
+pub unsafe fn html_element_offset_parent(cx: impl OnMainThread, element: &NodeCell) -> Option<&NodeCell> {
+    let (mut main_thread, element_ref) = crate::dom::bindings::main_thread_and_node(cx, element);
     offset_parent(&mut main_thread, element_ref)
         // SAFETY: The offset parent is a flat tree ancestor of the element, which keeps it alive.
         .map(|offset_parent| unsafe { &*core::ptr::from_ref(offset_parent.cell()) })
@@ -978,7 +1019,7 @@ pub unsafe fn html_element_offset_parent(element: &NodeCell) -> Option<&NodeCell
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rust_dom_element_layout_metric(element: &NodeCell, metric: LayoutMetric) -> f64 {
     // SAFETY: Guaranteed by the caller.
-    unsafe { element_layout_metric(element, metric) }
+    unsafe { element_layout_metric(crate::dom::bindings::OnMainThreadByContract::new(), element, metric) }
 }
 
 /// Answers `query` of the boxes of `element` that getClientRects() reads, with the mapping of the viewport it reads them
@@ -1031,8 +1072,7 @@ fn query_client_rects<R: Default>(
         ResolvedViewportMapping::unmapped()
     } else {
         let read = host.begun_read_of_script_call(forced_read());
-        // SAFETY: The host is the live host of the element's document, and the call is made on its thread.
-        unsafe { resolved_viewport_mapping(host, read, facts.device_pixels_per_css_pixel as f32) }
+        resolved_viewport_mapping(main_thread, host, read, facts.device_pixels_per_css_pixel as f32)
     };
     host.read_rows(forced_read(), false, |rows| {
         query(rows, principal, &viewport_mapping.mapping(), CssPixelPoint::default())
@@ -1060,25 +1100,15 @@ fn bounding_client_rect_of(main_thread: &mut MainThread<'_>, element: NodeRef) -
 
 /// The rects that getClientRects() answers for `element`.
 /// https://drafts.csswg.org/cssom-view/#dom-element-getclientrects
-///
-/// # Safety
-///
-/// The element must be live, and the call must be made on the main thread.
-pub unsafe fn element_client_rects(element: &NodeCell) -> Vec<CssPixelRect> {
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+pub fn element_client_rects(cx: impl OnMainThread, element: &NodeCell) -> Vec<CssPixelRect> {
+    let (mut main_thread, element) = crate::dom::bindings::main_thread_and_node(cx, element);
     client_rects_of(&mut main_thread, element)
 }
 
 /// The rect that getBoundingClientRect() answers for `element`.
 /// https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect
-///
-/// # Safety
-///
-/// The element must be live, and the call must be made on the main thread.
-pub unsafe fn element_bounding_client_rect(element: &NodeCell) -> CssPixelRect {
-    // SAFETY: Guaranteed by the caller.
-    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+pub fn element_bounding_client_rect(cx: impl OnMainThread, element: &NodeCell) -> CssPixelRect {
+    let (mut main_thread, element) = crate::dom::bindings::main_thread_and_node(cx, element);
     bounding_client_rect_of(&mut main_thread, element)
 }
 
@@ -1095,7 +1125,7 @@ pub unsafe extern "C" fn rust_dom_element_client_rects(
     push_rect: unsafe extern "C" fn(*mut core::ffi::c_void, FfiCssPixelRect),
 ) {
     // SAFETY: Guaranteed by the caller.
-    for rect in unsafe { element_client_rects(element) } {
+    for rect in unsafe { element_client_rects(crate::dom::bindings::OnMainThreadByContract::new(), element) } {
         // SAFETY: Guaranteed by the caller; the consumer copies the plain-data rect synchronously.
         unsafe { push_rect(context, rect.into()) };
     }
@@ -1109,7 +1139,7 @@ pub unsafe extern "C" fn rust_dom_element_client_rects(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rust_dom_element_bounding_client_rect(element: &NodeCell, out: &mut FfiCssPixelRect) {
     // SAFETY: Guaranteed by the caller.
-    *out = unsafe { element_bounding_client_rect(element) }.into();
+    *out = unsafe { element_bounding_client_rect(crate::dom::bindings::OnMainThreadByContract::new(), element) }.into();
 }
 
 /// Whether the rectangle that getBoundingClientRect() answers for `element` contains the point (`x`, `y`), in the
@@ -1290,9 +1320,7 @@ fn range_client_rects(main_thread: &mut MainThread<'_>, range: &RangeCell) -> Ve
                 if !needs_no_visual_context_update {
                     viewport_mapping = Some(if facts.is_rendered {
                         let read = host.begun_read_of_script_call(forced_read());
-                        // SAFETY: The host is the live host of the range's document, and the call is made on its
-                        //         thread.
-                        unsafe { resolved_viewport_mapping(host, read, facts.device_pixels_per_css_pixel as f32) }
+                        resolved_viewport_mapping(main_thread, host, read, facts.device_pixels_per_css_pixel as f32)
                     } else {
                         ResolvedViewportMapping::unmapped()
                     });
@@ -1352,25 +1380,15 @@ fn range_bounding_client_rect(main_thread: &mut MainThread<'_>, range: &RangeCel
 
 /// The rects that getClientRects() answers for `range`.
 /// https://drafts.csswg.org/cssom-view/#dom-range-getclientrects
-///
-/// # Safety
-///
-/// The range must be live, and the call must be made on the main thread.
-pub unsafe fn range_get_client_rects(range: &RangeCell) -> Vec<ClientRect> {
-    // SAFETY: Guaranteed by the caller.
-    let mut main_thread = unsafe { main_thread() };
+pub fn range_get_client_rects(cx: impl OnMainThread, range: &RangeCell) -> Vec<ClientRect> {
+    let mut main_thread = MainThread::of(cx);
     range_client_rects(&mut main_thread, range)
 }
 
 /// The rect that getBoundingClientRect() answers for `range`.
 /// https://drafts.csswg.org/cssom-view/#dom-range-getboundingclientrect
-///
-/// # Safety
-///
-/// The range must be live, and the call must be made on the main thread.
-pub unsafe fn range_get_bounding_client_rect(range: &RangeCell) -> ClientRect {
-    // SAFETY: Guaranteed by the caller.
-    let mut main_thread = unsafe { main_thread() };
+pub fn range_get_bounding_client_rect(cx: impl OnMainThread, range: &RangeCell) -> ClientRect {
+    let mut main_thread = MainThread::of(cx);
     range_bounding_client_rect(&mut main_thread, range)
 }
 
@@ -1387,7 +1405,7 @@ pub unsafe extern "C" fn rust_dom_range_client_rects(
     push_rect: unsafe extern "C" fn(*mut core::ffi::c_void, ClientRect),
 ) {
     // SAFETY: Guaranteed by the caller.
-    for rect in unsafe { range_get_client_rects(range) } {
+    for rect in unsafe { range_get_client_rects(crate::dom::bindings::OnMainThreadByContract::new(), range) } {
         // SAFETY: Guaranteed by the caller; the consumer copies the plain-data rect synchronously.
         unsafe { push_rect(context, rect) };
     }
@@ -1404,7 +1422,7 @@ pub unsafe extern "C" fn rust_dom_range_client_rects_contain_point(range: &Range
     // NB: A rect contains the points of its left and top edges, but not those of its right and bottom edges, so that
     //     the empty rect of a collapsed range contains no point.
     // SAFETY: Guaranteed by the caller.
-    unsafe { range_get_client_rects(range) }
+    unsafe { range_get_client_rects(crate::dom::bindings::OnMainThreadByContract::new(), range) }
         .iter()
         .any(|rect| x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height)
 }
@@ -1417,5 +1435,137 @@ pub unsafe extern "C" fn rust_dom_range_client_rects_contain_point(range: &Range
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rust_dom_range_bounding_client_rect(range: &RangeCell) -> ClientRect {
     // SAFETY: Guaranteed by the caller.
-    unsafe { range_get_bounding_client_rect(range) }
+    unsafe { range_get_bounding_client_rect(crate::dom::bindings::OnMainThreadByContract::new(), range) }
+}
+
+/// What the pointer does over the resizer of a box, in the order of EventHandler::PointerEventType.
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum FfiResizerPointerEvent {
+    Down,
+    Up,
+    Move,
+    Cancel,
+}
+
+/// A resize of an element by the resizer of its box, which follows the pointer from where it was pressed.
+/// https://drafts.csswg.org/css-ui#resize
+pub(crate) struct ResizeAction {
+    element: crate::editing::document_editing::WeakNode,
+    pointer_down_origin: CssPixelPoint,
+    initial_border_box_size: crate::layout::used_values::FfiCssPixelSize,
+}
+
+/// Hands a pointer event to the resizer of the box in `slot` of the layout of `document`, or, given the invalid slot, to
+/// the resize the document's resizer captured the pointer for. Answers whether the resizer captures the pointer.
+/// https://drafts.csswg.org/css-ui#resize
+///
+/// # Safety
+///
+/// The document must be live, and the call must be made on the main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rust_dom_resizer_pointer_event(
+    document: &NodeCell,
+    slot: NodeSlotId,
+    event: FfiResizerPointerEvent,
+    is_primary_button: bool,
+    position: crate::layout::used_values::FfiCssPixelPoint,
+) -> bool {
+    // SAFETY: Guaranteed by the caller.
+    let (mut main_thread, document) = unsafe { main_thread_and_node(document) };
+    let Some(action_slot) = resize_action(&main_thread, document) else {
+        return false;
+    };
+    let action = if slot == NodeSlotId::INVALID {
+        action_slot.take()
+    } else {
+        None
+    };
+    if event == FfiResizerPointerEvent::Move {
+        if action.is_none() {
+            return false;
+        }
+    } else if !is_primary_button {
+        // NB: Another button pressed or released during a resize leaves the resize going, until primary is released.
+        let captures = action.is_some();
+        action_slot.replace(action);
+        return captures;
+    }
+
+    let element = match &action {
+        Some(action) => action.element.get(),
+        None => {
+            let rows = host_of(&main_thread, document).map(|host| host.fresh_rows(forced_read()));
+            rows.and_then(|rows| crate::dom::box_description::dom_node_of_row(&mut main_thread, document, &rows, slot))
+        }
+    };
+    let Some(element) = element.filter(|element| element.is_connected()) else {
+        return false;
+    };
+    let position = CssPixelPoint::from(position);
+    let action = match action {
+        None => {
+            let initial_border_box_size = host_of(&main_thread, element)
+                .and_then(|host| {
+                    let box_slot = layout_node(&main_thread, host, element)?;
+                    host.read_rows(forced_read(), false, |rows| {
+                        rows.paintable_row_is_populated(box_slot)
+                            .then(|| paintable_geometry::first_fragment_border_box_rect(rows, box_slot).size())
+                    })
+                })
+                .map_or_else(Default::default, Into::into);
+            ResizeAction {
+                element: crate::editing::document_editing::WeakNode::new(element),
+                pointer_down_origin: position,
+                initial_border_box_size,
+            }
+        }
+        Some(action) => {
+            resize_element(&mut main_thread, element, &action, position);
+            action
+        }
+    };
+    if event == FfiResizerPointerEvent::Up {
+        return false;
+    }
+    if let Some(action_slot) = resize_action(&main_thread, document) {
+        action_slot.replace(Some(action));
+    }
+    true
+}
+
+fn resize_action<'a>(
+    main_thread: &'a MainThread<'_>,
+    document: NodeRef,
+) -> Option<&'a core::cell::RefCell<Option<ResizeAction>>> {
+    host_of(main_thread, document).map(|host| &host.host_tables().resize_action)
+}
+
+/// https://drafts.csswg.org/css-ui#resize
+fn resize_element(
+    main_thread: &mut MainThread<'_>,
+    element: NodeRef,
+    action: &ResizeAction,
+    pointer_position: CssPixelPoint,
+) {
+    use crate::css::property_metadata::property_id;
+    let delta = CssPixelPoint {
+        x: pointer_position.x - action.pointer_down_origin.x,
+        y: pointer_position.y - action.pointer_down_origin.y,
+    };
+    let Some(size) = host_of(main_thread, element).and_then(|host| {
+        let slot = layout_node(main_thread, host, element)?;
+        crate::layout::script_entries::resized_size(host, slot, action.initial_border_box_size, delta)
+    }) else {
+        return;
+    };
+    for (property, length) in [(property_id::WIDTH, size.width), (property_id::HEIGHT, size.height)] {
+        let value = format!("{:.2}px", length.to_double().max(0.0));
+        hooks::set_inline_style_property(
+            main_thread,
+            element,
+            property,
+            Some(&ak::Utf16String::from_ascii(value.as_bytes())),
+        );
+    }
 }

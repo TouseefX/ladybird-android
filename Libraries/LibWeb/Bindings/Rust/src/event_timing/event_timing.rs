@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+use crate::bindings::world::on_main_thread;
 use core::cell::{Cell, RefCell};
 use core::ffi::c_void;
 
@@ -760,11 +761,12 @@ pub extern "C" fn web_dom_finalize_event_timing(
     processing_end: f64,
 ) {
     let vm = timing_entry.vm();
-    // SAFETY: The dispatch keeps the target alive, and runs on the main thread.
+    let cx = on_main_thread(vm);
+    // SAFETY: The dispatch keeps the target alive.
     let (target_node, target_selector) = unsafe {
-        let target_node = dom_bindings::event_target_is_node(target)
+        let target_node = dom_bindings::event_target_is_node(cx, target)
             .then(|| CppCell::from_raw(core::ptr::from_ref(target).cast_mut().cast()));
-        (target_node, dom_bindings::generate_a_css_selector(target))
+        (target_node, dom_bindings::generate_a_css_selector(cx, target))
     };
     finalize_event_timing(
         vm,
@@ -792,12 +794,4 @@ pub extern "C" fn web_rust_event_timing_dispatch_pending_event_timing_entries(wi
     let vm = window.vm();
     let window = CppWindow::from_lent(window);
     dispatch_pending_event_timing_entries(vm, &window);
-}
-
-/// https://w3c.github.io/event-timing/#sec-modifications-HTML
-#[unsafe(no_mangle)]
-pub extern "C" fn web_rust_event_timing_has_dispatched_input_event(window: &LentCppCell<cpp_class::Window>) -> bool {
-    let vm = window.vm();
-    let window = CppWindow::from_lent(window);
-    window.event_timing_state(vm).has_dispatched_input_event()
 }

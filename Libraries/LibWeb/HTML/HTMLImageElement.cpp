@@ -46,7 +46,6 @@
 #include <LibWeb/Loader/ResourceLoader.h>
 #include <LibWeb/Namespace.h>
 #include <LibWeb/Page/Page.h>
-#include <LibWeb/PaintTiming/PaintTiming.h>
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/Painting/PaintFacts.h>
 #include <LibWeb/Platform/EventLoopPlugin.h>
@@ -268,7 +267,7 @@ void HTMLImageElement::inserted()
     //         while it was not is recorded once it is inserted into one. Other engines note an image's load once it
     //         is first painted, so its load time is no earlier than its insertion.
     if (is<DOM::Document>(root()) && current_request_state() == DOM::RustFFI::IMAGE_REQUEST_STATE_COMPLETELY_AVAILABLE)
-        PaintTiming::process_an_image_that_finished_loading(*this, PaintTiming::image_request_info(current_src(), decoded_image_data()));
+        web_rust_paint_timing_process_an_image_that_finished_loading(*this, current_src().into_raw(), decoded_image_data().ptr(), false, 0, 0);
 }
 
 CSS::ElementBoxKind HTMLImageElement::box_kind() const
@@ -484,46 +483,6 @@ unsigned HTMLImageElement::natural_height() const
     return density_corrected_natural_width_and_height().height().to_int();
 }
 
-// INTEROP: Scrolling the document moves the result like scrolling any other scroll container does, rather than leaving
-//          it relative to the initial containing block origin.
-static CSSPixelPoint first_border_box_origin_ignoring_transforms(Layout::Node const& layout_node)
-{
-    auto offset = Painting::offset_to_viewport_ignoring_transforms(layout_node);
-    return Painting::absolute_border_box_rect(layout_node).location().translated(offset);
-}
-
-// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-x
-int HTMLImageElement::x() const
-{
-    // The x attribute, on getting, must return the scaled x-coordinate of the left border edge of the first box
-    // associated with the element, relative to the initial containing block origin, ignoring any transforms that apply
-    // to the element and its ancestors, or zero if there is no box.
-    Layout::ForcedReadScope read { document() };
-    const_cast<DOM::Document&>(document()).update_layout_if_needed_for_node(*this, DOM::UpdateLayoutReason::HTMLImageElementX);
-
-    auto const* layout_node = this->layout_node(read);
-    if (!layout_node || !Painting::has_committed_box(*layout_node))
-        return 0;
-
-    return first_border_box_origin_ignoring_transforms(*layout_node).x().to_int();
-}
-
-// https://drafts.csswg.org/cssom-view/#dom-htmlimageelement-y
-int HTMLImageElement::y() const
-{
-    // The y attribute, on getting, must return the scaled y-coordinate of the top border edge of the first box
-    // associated with the element, relative to the initial containing block origin, ignoring any transforms that apply
-    // to the element and its ancestors, or zero if there is no box.
-    Layout::ForcedReadScope read { document() };
-    const_cast<DOM::Document&>(document()).update_layout_if_needed_for_node(*this, DOM::UpdateLayoutReason::HTMLImageElementY);
-
-    auto const* layout_node = this->layout_node(read);
-    if (!layout_node || !Painting::has_committed_box(*layout_node))
-        return 0;
-
-    return first_border_box_origin_ignoring_transforms(*layout_node).y().to_int();
-}
-
 // https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete
 bool HTMLImageElement::complete() const
 {
@@ -663,9 +622,17 @@ NonnullRefPtr<Fetch::Infrastructure::Request> HTMLImageElement::create_image_fet
 size_t HTMLImageElement::rust_image_request_step(DOM::Node* node, DOM::RustFFI::ImageRequestStep step, void* cell, size_t string, double number, DOM::Node* document)
 {
     using enum DOM::RustFFI::ImageRequestStep;
+    auto url = [&] { return Utf16String::from_raw(string); };
+    // NB: The element of an image the style of a box asks for may be any element.
+    if (step == ProcessAnImageThatFinishedLoading) {
+        // https://w3c.github.io/paint-timing/#sec-modifications-dom
+        // When an Element element's associated image request has become completely available, run the algorithm to
+        // process an image that finished loading passing in element and its associated image request as inputs.
+        web_rust_paint_timing_process_an_image_that_finished_loading(as<DOM::Element>(*node), url().into_raw(), static_cast<DecodedImageData*>(cell), false, 0, 0);
+        return 0;
+    }
     auto& image = as<HTMLImageElement>(*node);
     auto* shared_resource_request = static_cast<SharedResourceRequest*>(cell);
-    auto url = [&] { return Utf16String::from_raw(string); };
     switch (step) {
     case IsFullyActive:
         return image.document().is_fully_active();
@@ -742,11 +709,7 @@ size_t HTMLImageElement::rust_image_request_step(DOM::Node* node, DOM::RustFFI::
         return shared_resource_request->can_be_shared() && request_for_key.has_value() && request_for_key.value().ptr() == shared_resource_request;
     }
     case ProcessAnImageThatFinishedLoading:
-        // https://w3c.github.io/paint-timing/#sec-modifications-dom
-        // When an Element element's associated image request has become completely available, run the algorithm to
-        // process an image that finished loading passing in element and its associated image request as inputs.
-        PaintTiming::process_an_image_that_finished_loading(image, PaintTiming::image_request_info(url(), static_cast<DecodedImageData*>(cell)));
-        return 0;
+        break;
     }
     VERIFY_NOT_REACHED();
 }

@@ -1,4 +1,5 @@
 getCurrent: tab number, url hidden
+active in the current window: true, true
 create: number, number, number
 loaded: ID first
 onCreated: seen
@@ -14,6 +15,7 @@ hidden updates: false
 hidden query: false
 removed: false,false
 get removed: error: Invalid tab ID: N
+remove none: undefined
 get not a tab: error: -5 is not a tab ID
 create javascript: error: The extension may not open javascript:void 0
 query bad status: error: done is not a status

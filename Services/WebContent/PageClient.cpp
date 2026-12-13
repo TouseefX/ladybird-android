@@ -366,6 +366,16 @@ void PageClient::request_focusing_steps_for_remote_navigable(Web::HTML::RemoteNa
     client().async_did_request_focusing_steps_for_navigable(m_id, navigable.id(), focus_trigger);
 }
 
+void PageClient::request_sequential_focus_navigation_in_remote_navigable(Web::HTML::RemoteNavigable& navigable, bool forward)
+{
+    client().async_did_request_sequential_focus_navigation_into_navigable(m_id, navigable.id(), forward);
+}
+
+void PageClient::request_sequential_focus_navigation_in_remote_parent(Web::HTML::LocalNavigable& navigable, bool forward)
+{
+    client().async_did_request_sequential_focus_navigation_out_of_navigable(m_id, navigable.id(), forward);
+}
+
 void PageClient::request_window_focus_of_remote_navigable(Web::HTML::RemoteNavigable& navigable)
 {
     client().async_did_request_window_focus_of_navigable(m_id, navigable.id());
@@ -616,17 +626,23 @@ void PageClient::compositor_process_lost()
     request_rendering_opportunity_if_needed();
 }
 
-void PageClient::compositor_process_reconnected()
+void PageClient::compositor_process_reconnected(bool replaced_another_connection)
 {
     // Drop canvas commands recorded for the previous Compositor process: the
     // new process allocates canvas ids from scratch, so flushing stale
-    // segments could target the wrong canvas.
-    if (auto* compositor_host = m_owner.compositor_host())
-        compositor_host->discard_canvas_2d_stream();
+    // segments could target the wrong canvas. Without a previous process, every
+    // canvas with backing storage has it in this one.
+    if (replaced_another_connection) {
+        if (auto* compositor_host = m_owner.compositor_host())
+            compositor_host->discard_canvas_2d_stream();
+    }
 
     for (auto const& navigable : page().local_roots())
         navigable->repaint_after_compositor_process_reconnect();
-    page().notify_all_canvas_elements_of_lost_backing_storage();
+    if (replaced_another_connection)
+        page().notify_all_canvas_elements_of_lost_backing_storage();
+    else
+        page().restore_lost_webgl_contexts();
     page().prepare_canvas_contexts_for_compositing();
     page().restore_all_media_element_video_sinks();
     m_compositor_rendering_opportunity_outstanding = false;
@@ -2436,9 +2452,9 @@ void PageClient::request_file(Web::FileRequest file_request)
     client().request_file(m_id, move(file_request));
 }
 
-void PageClient::request_extension_resource(URL::URL const& url, Optional<Web::HTML::CrossProcessId> client_document_id, ExtensionResourceCallback on_complete)
+void PageClient::request_extension_resource(URL::URL const& url, Optional<Web::HTML::CrossProcessId> client_document_id, Optional<URL::URL> const& url_that_redirected, ExtensionResourceCallback on_complete)
 {
-    client().request_extension_resource(m_id, url, client_document_id, move(on_complete));
+    client().request_extension_resource(m_id, url, client_document_id, url_that_redirected, move(on_complete));
 }
 
 void PageClient::page_did_send_extension_api_request(Web::HTML::CrossProcessId document_id, Optional<String> content_script_extension_uuid, u64 request_id, String namespace_name, String function_name, String arguments_json)

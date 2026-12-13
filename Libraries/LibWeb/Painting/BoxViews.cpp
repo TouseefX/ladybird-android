@@ -12,7 +12,6 @@
 #include <LibWeb/DOM/ShadowRoot.h>
 #include <LibWeb/DOM/Text.h>
 #include <LibWeb/HTML/FormAssociatedElement.h>
-#include <LibWeb/HTML/HTMLAreaElement.h>
 #include <LibWeb/HTML/HTMLHtmlElement.h>
 #include <LibWeb/HTML/LocalNavigable.h>
 #include <LibWeb/HTML/Window.h>
@@ -20,9 +19,7 @@
 #include <LibWeb/Layout/Node.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Painting/BoxViews.h>
-#include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
-#include <LibWeb/SVG/SVGFilterElement.h>
 
 namespace Web::Painting {
 
@@ -36,13 +33,6 @@ void set_paint_viewport_scrollbars(bool enabled)
 bool should_paint_viewport_scrollbars()
 {
     return g_paint_viewport_scrollbars;
-}
-
-GC::Ptr<SVG::SVGFilterElement> resolve_svg_filter_reference(CSS::ComputedValuesFFI::ComputedStyleValueHandle const& url_value, Layout::NodeWithStyle const& layout_node)
-{
-    auto fragment = CSS::ComputedFilterView::url_fragment(url_value);
-    auto referenced_element = fragment.is_empty() ? nullptr : layout_node.document().get_element_by_id(fragment);
-    return referenced_element ? as_if<SVG::SVGFilterElement>(*referenced_element) : nullptr;
 }
 
 Compositing::RustFFI::NodeSlotId committed_row_slot(Layout::Node const& node)
@@ -309,20 +299,6 @@ Layout::RustFFI::FfiCaretPaint resolve_document_caret_paint(Layout::BegunRead co
     return caret_paint;
 }
 
-Layout::RustFFI::FfiFocusedAreaOutline resolve_focused_area_outline(Layout::BegunRead const& read, DOM::Document const& document)
-{
-    auto const* area_element = as_if<HTML::HTMLAreaElement>(document.focused_area().ptr());
-    if (!area_element)
-        return {};
-    auto area_computed_values = area_element->computed_style();
-    if (!area_computed_values || area_computed_values->outline_style() != CSS::OutlineStyle::Auto)
-        return {};
-    auto const* arena = document.layout_node_arena_if_created();
-    if (!arena)
-        return {};
-    return Layout::RustFFI::render_state_focused_area_outline(area_element, arena->host(), &read);
-}
-
 CSSPixelRect transform_reference_box(Layout::Node const& node)
 {
     CSSPixelRect rect;
@@ -330,18 +306,25 @@ CSSPixelRect transform_reference_box(Layout::Node const& node)
     return rect;
 }
 
-Layout::RustFFI::FfiViewportMapping viewport_mapping(DOM::Document const& document)
+static Layout::RustFFI::FfiViewportMapping viewport_mapping(DOM::Document const& document, Optional<MonotonicTime> sample_time)
 {
     if (!document.has_committed_viewport_box())
         return {};
-    return document.paint_state().viewport_mapping(document, {}, document.page().client().device_pixels_per_css_pixel());
+    Layout::ForcedReadScope read { document };
+    Layout::RustFFI::FfiViewportMapping mapping {};
+    auto device_pixels_per_css_pixel = static_cast<float>(document.page().client().device_pixels_per_css_pixel());
+    Layout::RustFFI::render_state_viewport_mapping(const_cast<DOM::Document&>(document).layout_node_arena().host(), read, sample_time.has_value(), sample_time.has_value() ? sample_time->nanoseconds() : 0, device_pixels_per_css_pixel, &mapping);
+    return mapping;
+}
+
+Layout::RustFFI::FfiViewportMapping viewport_mapping(DOM::Document const& document)
+{
+    return viewport_mapping(document, {});
 }
 
 Layout::RustFFI::FfiViewportMapping viewport_mapping_with_visual_animations_sampled_at(DOM::Document const& document, MonotonicTime sample_time)
 {
-    if (!document.has_committed_viewport_box())
-        return {};
-    return document.paint_state().viewport_mapping(document, sample_time, document.page().client().device_pixels_per_css_pixel());
+    return viewport_mapping(document, sample_time);
 }
 
 // NB: Making a viewport mapping brings the document's visual context tree up to date, which can compact it and move a
@@ -389,7 +372,8 @@ CSSPixelPoint presented_scroll_offset(Layout::Node const& node, CSSPixelPoint sc
     auto const& document = node.document();
     if (!has_committed_box(node) || !document.has_committed_viewport_box())
         return scroll_offset;
-    if (!document.paint_state().translations_snap_to_device_pixels(document, committed_row_slot(node)))
+    Layout::ForcedReadScope read { document };
+    if (!Layout::RustFFI::render_state_translations_snap_to_device_pixels(node.document_host(), read, committed_row_slot(node)))
         return scroll_offset;
     auto pixel_ratio = document.page().client().device_pixels_per_css_pixel();
     auto snap = [&](CSSPixels value) { return CSSPixels::nearest_value_for(round(value.to_double() * pixel_ratio) / pixel_ratio); };
@@ -406,24 +390,13 @@ Optional<String> grid_layout_json(Layout::Node const& node, UniqueNodeID contain
     return result;
 }
 
-// The devtools protocol names a flex item by its DOM node's unique id, while the layout row that
-// recorded the item names it by its style node.
-static i64 devtools_node_id_for_style_node(void const* context, u32 style_node)
-{
-    auto const& document = *static_cast<DOM::Document const*>(context);
-    auto dom_node = document.style_computer().node_for_style_node(CSS::StyleNodeID { style_node });
-    return dom_node ? dom_node->unique_id().value() : -1;
-}
-
 Optional<String> flex_layout_json(Layout::Node const& node, UniqueNodeID container_node_id)
 {
     Optional<String> result;
-    Layout::RustFFI::render_state_paintable_flex_layout_json(
-        node.document_host(), committed_row_slot(node), container_node_id.value(), &result,
+    Layout::RustFFI::render_state_paintable_flex_layout_json(&node.document(), node.document_host(), committed_row_slot(node), container_node_id.value(), &result,
         [](void* context, u8 const* bytes, size_t length) {
             *static_cast<Optional<String>*>(context) = MUST(String::from_utf8(StringView { bytes, length }));
-        },
-        &node.document(), devtools_node_id_for_style_node);
+        });
     return result;
 }
 
@@ -522,13 +495,6 @@ CSSPixelRect bounding_client_rect(Layout::Node const& node, Layout::RustFFI::Ffi
     CSSPixelRect rect;
     Layout::RustFFI::layout_script_bounding_client_rect(node.document_host(), committed_row_slot(node), viewport_mapping, &rect);
     return rect;
-}
-
-CSSPixelPoint offset_to_viewport_ignoring_transforms(Layout::Node const& node)
-{
-    CSSPixelPoint offset;
-    Layout::RustFFI::layout_script_offset_to_viewport_ignoring_transforms(node.document_host(), committed_row_slot(node), viewport_mapping(node.document()), &offset);
-    return offset;
 }
 
 }

@@ -144,7 +144,18 @@ const FEATURES: &[(&str, Rank, &str)] = &[
         "See, block, and change what websites load",
     ),
     ("webRequest", Rank::Sensitive, "See what websites load"),
+    (
+        "declarativeNetRequestWithHostAccess",
+        Rank::Sensitive,
+        "See, block, and change what websites load",
+    ),
     ("declarativeNetRequest", Rank::Sensitive, "Block content on websites"),
+    (
+        "declarativeNetRequestFeedback",
+        Rank::Sensitive,
+        "See what websites load",
+    ),
+    ("dns", Rank::Sensitive, "Look up the addresses of websites"),
     ("cookies", Rank::Sensitive, "Read and change cookies"),
     ("scripting", Rank::Sensitive, "Run scripts on websites"),
     ("tabs", Rank::Sensitive, "See your open tabs"),
@@ -160,11 +171,6 @@ const FEATURES: &[(&str, Rank, &str)] = &[
     ("proxy", Rank::Sensitive, "Change how Ladybird connects to the internet"),
     ("management", Rank::Sensitive, "Manage your other extensions"),
     (
-        "nativeMessaging",
-        Rank::Sensitive,
-        "Talk to other apps on your computer",
-    ),
-    (
         "activeTab",
         Rank::Other,
         "Read and change the current page when you use it",
@@ -179,6 +185,11 @@ const FEATURES: &[(&str, Rank, &str)] = &[
     ("storage", Rank::Other, "Save its own data"),
     ("unlimitedStorage", Rank::Other, "Save unlimited data"),
 ];
+
+// The permissions that the browser knows of, which let an extension do nothing that needs telling the user of.
+// NB: The browser starts no other program for an extension, so nativeMessaging lets it talk to none.
+// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/permissions
+const SILENT_PERMISSIONS: &[&str] = &["publicSuffix", "nativeMessaging"];
 
 const ALL_WEBSITES_LINE: &str = "Read and change every website you visit, including what you type";
 
@@ -317,7 +328,8 @@ pub fn describe_grants(grants: &Grants) -> Vec<PermissionGroup> {
     // NB: Each permission that the browser has no words for is shown in full, so that none is hidden.
     let mut unknown = Lines::default();
     for permission in &grants.permissions {
-        if !FEATURES.iter().any(|(name, _, _)| name == permission) {
+        if !FEATURES.iter().any(|(name, _, _)| name == permission) && !SILENT_PERMISSIONS.contains(&permission.as_str())
+        {
             unknown.add(escape_ui_text(permission));
         }
     }
@@ -454,7 +466,6 @@ mod tests {
             "downloads",
             "history",
             "bookmarks",
-            "nativeMessaging",
             "scripting",
             "activeTab",
             "notifications",
@@ -470,6 +481,9 @@ mod tests {
             "topSites",
             "sessions",
             "declarativeNetRequest",
+            "declarativeNetRequestWithHostAccess",
+            "declarativeNetRequestFeedback",
+            "dns",
         ] {
             assert!(FEATURES.iter().any(|(known, _, _)| *known == name), "{name}");
         }
@@ -568,6 +582,20 @@ mod tests {
             r#"{{ "manifest_version": 2, "name": "T", "version": "1",
                 "content_scripts": [{{ "js": ["a.js"], {entry} }}] }}"#
         )
+    }
+
+    #[test]
+    fn a_permission_that_grants_nothing_to_tell_has_no_line() {
+        let groups = describe_permissions(&manifest(&with_permissions(
+            r#""publicSuffix", "nativeMessaging", "dns""#,
+        )));
+        assert_eq!(
+            groups,
+            [PermissionGroup {
+                kind: PermissionGroupKind::Sensitive,
+                lines: vec!["Look up the addresses of websites".to_owned()],
+            }]
+        );
     }
 
     fn with_permissions(permissions: &str) -> String {

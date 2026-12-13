@@ -5,7 +5,7 @@
     const lines = [];
     const report = line => lines.push(line);
     const url = new URL(location.hash.substring(1));
-    const second = url.hash.substring(1);
+    const [second, rewritten] = url.hash.substring(1).split("|");
     url.hash = "";
     const path = text => {
         const parsed = new URL(text);
@@ -31,12 +31,23 @@
         "onCompleted",
         "onReferenceFragmentUpdated",
         "onHistoryStateUpdated",
+        "onErrorOccurred",
+        "onCreatedNavigationTarget",
     ];
     for (const name of names) {
         browser.webNavigation[name].addListener(details => {
             events.push({ name, details });
             for (const waiter of waiters.splice(0)) waiter();
         }, filter);
+    }
+    // NB: The events of about:blank documents, which the filter above leaves out.
+    const blankEvents = [];
+    for (const name of names) {
+        browser.webNavigation[name].addListener(details => {
+            if (details.url !== "about:blank") return;
+            blankEvents.push({ name, details });
+            for (const waiter of waiters.splice(0)) waiter();
+        });
     }
     let unmatched = 0;
     browser.webNavigation.onCommitted.addListener(() => ++unmatched, {
@@ -106,5 +117,70 @@
     } catch (error) {
         report(`missing tab: ${error.message}`);
     }
+
+    // A frame whose navigation fails sees it end with an error, and then shows that it failed.
+    // NB: Nothing listens on port 2.
+    const refusedURL = `http://${url.hostname}:2/refused`;
+    const failures = () => events.filter(event => event.details.url === refusedURL);
+    const failingFrame = document.createElement("iframe");
+    failingFrame.src = refusedURL;
+    document.body.appendChild(failingFrame);
+    await until(() => failures().some(event => event.name === "onErrorOccurred"));
+    for (const { name, details } of failures()) report(`${name}: refused${details.error ? `, ${details.error}` : ""}`);
+    const failed = failures()[0].details;
+    const failedFrame = await browser.webNavigation.getFrame({ tabId: failed.tabId, frameId: failed.frameId });
+    report(`failed frame: ${failedFrame.url === refusedURL}, error occurred ${failedFrame.errorOccurred}`);
+
+    // A tab that the page opens tells which tab opened it.
+    const opened = window.open(second);
+    await until(() => count("onCreatedNavigationTarget") === 1);
+    const created = events.find(event => event.name === "onCreatedNavigationTarget").details;
+    report(
+        `onCreatedNavigationTarget: ${path(created.url)}, source tab ${created.sourceTabId === first.tabId}, source frame ${
+            created.sourceFrameId === first.parentFrameId
+        }, new tab ${created.tabId !== first.tabId}`
+    );
+    opened.close();
+
+    // A tab that the page opens without a URL tells of the load of its about:blank document, and does not tell of its
+    // opener again as it navigates later.
+    const isOtherTab = tabId => tabId !== first.tabId && tabId !== created.tabId;
+    const blank = window.open();
+    // NB: Other tabs may load about:blank too, so the events are those of the tab that this page opened.
+    const blankTab = () =>
+        blankEvents.find(
+            event => event.name === "onCreatedNavigationTarget" && event.details.sourceTabId === first.tabId
+        );
+    await until(() => blankTab() !== undefined);
+    const blankTabEvents = () => blankEvents.filter(event => event.details.tabId === blankTab().details.tabId);
+    await until(() => blankTabEvents().some(event => event.name === "onCompleted"));
+    report(
+        `blank tab, about:blank: ${blankTabEvents()
+            .map(event => event.name)
+            .join(", ")}`
+    );
+    blank.location.href = second;
+    await until(() => events.some(event => event.name === "onCommitted" && isOtherTab(event.details.tabId)));
+    report(`blank tab, navigation targets: ${count("onCreatedNavigationTarget")}`);
+    blank.close();
+
+    // A document whose contents are replaced once it loaded is reported to have loaded once.
+    const rewrittenFrame = document.createElement("iframe");
+    rewrittenFrame.src = rewritten;
+    document.body.appendChild(rewrittenFrame);
+    await until(() =>
+        events.some(
+            event => event.name === "onReferenceFragmentUpdated" && path(event.details.url) === "rewritten#done"
+        )
+    );
+    const loadsOfRewritten = name =>
+        events.filter(event => event.name === name && path(event.details.url) === "rewritten").length;
+    report(
+        `rewritten document: DOMContentLoaded ${loadsOfRewritten("onDOMContentLoaded")}, completed ${loadsOfRewritten("onCompleted")}`
+    );
+    // NB: The frames of this page, which all have a URL, tell of no about:blank document.
+    report(
+        `about:blank in frames with a URL: ${blankEvents.filter(event => event.details.tabId === first.tabId).length}`
+    );
     parent.postMessage(lines, "*");
 })();

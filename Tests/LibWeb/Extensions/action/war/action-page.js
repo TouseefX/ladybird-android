@@ -1,0 +1,129 @@
+// Runs the commands of the test that framed this page with the action API, in the tab of the test, and answers each
+// with its lines.
+const describe = async promise => {
+    try {
+        return JSON.stringify(await promise);
+    } catch (error) {
+        return `error: ${error.message}`;
+    }
+};
+
+const commands = {
+    async values(tabId) {
+        const lines = [];
+        lines.push(`title: ${await describe(browser.action.getTitle({}))}`);
+        await browser.action.setTitle({ title: "Global" });
+        await browser.action.setTitle({ title: "Tab", tabId });
+        lines.push(`title of the tab: ${await describe(browser.action.getTitle({ tabId }))}`);
+        lines.push(`global title: ${await describe(browser.action.getTitle({}))}`);
+        await browser.action.setBadgeText({ text: "7", tabId });
+        await browser.action.setBadgeBackgroundColor({ color: "#ff0000", tabId });
+        await browser.action.setBadgeTextColor({ color: [1, 2, 3, 255], tabId });
+        lines.push(`badge: ${await describe(browser.action.getBadgeText({ tabId }))}`);
+        lines.push(
+            `badge colors: ${await describe(browser.action.getBadgeBackgroundColor({ tabId }))}, ${await describe(browser.action.getBadgeTextColor({ tabId }))}`
+        );
+        lines.push(`not a color: ${await describe(browser.action.setBadgeBackgroundColor({ color: "nope" }))}`);
+        lines.push(`user settings: ${await describe(browser.action.getUserSettings())}`);
+        await browser.action.disable(tabId);
+        lines.push(
+            `enabled: ${await describe(browser.action.isEnabled(tabId))}, ${await describe(browser.action.isEnabled({}))}`
+        );
+        return lines;
+    },
+    async enable(tabId) {
+        await browser.action.enable(tabId);
+        return [];
+    },
+    async "badge color"(tabId) {
+        const lines = [];
+        for (const color of ["rgb(255 0 0)", "rgba(0, 0, 255, 0.5)", "transparent", "nope"]) {
+            const set = await describe(browser.action.setBadgeBackgroundColor({ color, tabId }));
+            lines.push(`${color}: ${set}, ${await describe(browser.action.getBadgeBackgroundColor({ tabId }))}`);
+        }
+        return lines;
+    },
+    async "image data icon"(tabId) {
+        const imageData = new ImageData(
+            new Uint8ClampedArray([0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255]),
+            2,
+            2
+        );
+        return [`set: ${await describe(browser.action.setIcon({ imageData, tabId }))}`];
+    },
+    async "large icon"(tabId) {
+        const imageData = new ImageData(200, 100);
+        imageData.data.fill(255);
+        return [`set: ${await describe(browser.action.setIcon({ imageData, tabId }))}`];
+    },
+    async "reset icon"(tabId) {
+        return [
+            `null: ${await describe(browser.action.setIcon({ imageData: null, tabId }))}`,
+            `empty: ${await describe(browser.action.setIcon({ tabId }))}`,
+        ];
+    },
+    async "path icon"(tabId) {
+        return [
+            `set: ${await describe(browser.action.setIcon({ path: { 16: "icon.png" }, tabId }))}`,
+            `outside: ${await describe(browser.action.setIcon({ path: "https://example.com/icon.png", tabId }))}`,
+        ];
+    },
+    async listen(tabId) {
+        browser.action.onClicked.addListener((tab, info) =>
+            parent.postMessage({ clicked: `tab ${tab.id === tabId}, button ${info.button}` }, "*")
+        );
+        return [];
+    },
+    async popup(tabId) {
+        const lines = [`popup: ${await describe(browser.action.getPopup({ tabId }))}`];
+        await browser.action.setPopup({ popup: browser.runtime.getURL("war/action-page.html?popup"), tabId });
+        lines.push(`popup of the tab: ${await describe(browser.action.getPopup({ tabId }))}`);
+        lines.push(`global popup: ${await describe(browser.action.getPopup({}))}`);
+        lines.push(`outside popup: ${await describe(browser.action.setPopup({ popup: "https://example.com/" }))}`);
+        lines.push(`missing tab: ${await describe(browser.action.setPopup({ popup: "", tabId: 1e9 }))}`);
+        lines.push(`window: ${await describe(browser.action.getPopup({ windowId: 1 }))}`);
+        return lines.map(line => line.replaceAll(location.origin, "<base>"));
+    },
+    async "no popup"(tabId) {
+        await browser.action.setPopup({ popup: "", tabId });
+        return [`popup: ${await describe(browser.action.getPopup({ tabId }))}`];
+    },
+    // A tab that the extension set a popup for forgets it as it navigates to another document.
+    async "other tab"() {
+        // NB: The listener is there before the tab can load, and waits for the document of the URL to load.
+        const loaded = url =>
+            new Promise(resolve => {
+                const listener = (id, change, tab) => {
+                    if (tab.url !== url || change.status !== "complete") return;
+                    browser.tabs.onUpdated.removeListener(listener);
+                    resolve();
+                };
+                browser.tabs.onUpdated.addListener(listener);
+            });
+        const firstUrl = browser.runtime.getURL("war/action-page.html?first");
+        const first = loaded(firstUrl);
+        const tab = await browser.tabs.create({ url: firstUrl, active: false });
+        await first;
+        await browser.action.setPopup({ popup: "war/action-page.html?other", tabId: tab.id });
+        const lines = [`other tab: ${await describe(browser.action.getPopup({ tabId: tab.id }))}`];
+        const navigatedUrl = browser.runtime.getURL("war/action-page.html?navigated");
+        const navigated = loaded(navigatedUrl);
+        await browser.tabs.update(tab.id, { url: navigatedUrl });
+        await navigated;
+        lines.push(`after navigation: ${await describe(browser.action.getPopup({ tabId: tab.id }))}`);
+        await browser.tabs.remove(tab.id);
+        lines.push(
+            `after close: ${(await describe(browser.action.getPopup({ tabId: tab.id }))).replace(tab.id, "<id>")}`
+        );
+        return lines.map(line => line.replaceAll(location.origin, "<base>"));
+    },
+};
+
+if (location.search === "") {
+    addEventListener("message", async event => {
+        const tab = await browser.tabs.getCurrent();
+        const lines = await commands[event.data](tab.id);
+        parent.postMessage({ command: event.data, lines }, "*");
+    });
+    parent.postMessage({ ready: true }, "*");
+}

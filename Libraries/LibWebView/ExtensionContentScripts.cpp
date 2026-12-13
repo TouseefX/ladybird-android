@@ -20,13 +20,18 @@
 
 namespace WebView::ExtensionContentScripts {
 
-// NB: An about:blank or about:srcdoc frame inherits its origin from its parent, if the origin is the same.
+// NB: An about:blank or about:srcdoc frame inherits its origin from its parent, if the origin is the same, and a parent
+//     that is such a frame itself inherited it from its own parent.
 // FIXME: Match a top-level about:blank document against the URL of the document that it inherits its origin from.
 static Optional<URL::URL> principal_url_of(CanonicalNavigable const& navigable, URL::Origin const& origin)
 {
-    auto const* parent = navigable.parent();
-    if (parent && !origin.is_opaque() && parent->active_document().origin().is_same_origin(origin))
-        return parent->active_document_url();
+    if (origin.is_opaque())
+        return {};
+    for (auto const* ancestor = navigable.parent(); ancestor && ancestor->active_document().origin().is_same_origin(origin); ancestor = ancestor->parent()) {
+        auto url = ancestor->active_document_url();
+        if (url.scheme() != "about"sv)
+            return url;
+    }
     return {};
 }
 
@@ -53,11 +58,14 @@ void add_to_population(WebContentPage& page, CanonicalDocument* populated_docume
 
     auto& initialization = document.initialization;
     auto principal_url = principal_url_of(*navigable, initialization.origin);
-    populated_document->did_get_content_scripts();
+    HashTable<u64> extensions_with_content_scripts;
     for (auto const& extension : extensions) {
-        if (auto scripts = extension->content_scripts_of_document(initialization.creation_url, principal_url, !navigable->parent()); scripts.has_value())
+        if (auto scripts = extension->content_scripts_of_document(initialization.creation_url, principal_url, !navigable->parent()); scripts.has_value()) {
             initialization.content_scripts.append(scripts.release_value());
+            extensions_with_content_scripts.set(extension->load_serial());
+        }
     }
+    populated_document->did_get_content_scripts(move(extensions_with_content_scripts));
 }
 
 // The documents that extensions put scripts into, with the load serials of those extensions. A document that went away
@@ -79,7 +87,8 @@ void extension_did_unload(Extension const& extension)
     });
 }
 
-// NB: The document has the content scripts that matched the URL it was created with, so that URL decides.
+// NB: The document has the content scripts that matched as it was created, so those decide, and not the URLs that the
+//     document or its parent have now.
 bool run_in(Extension const& extension, WebContentPage const& page, CanonicalNavigable const& navigable)
 {
     return run_in(extension, page, navigable, navigable.active_document());
@@ -95,6 +104,8 @@ bool run_in(Extension const& extension, WebContentPage const& page, CanonicalNav
     //     since, with the same UUID, gave it none of its own.
     if (document.extension_load_serial() < extension.load_serial())
         return false;
+    if (auto const& extensions_with_content_scripts = document.extensions_with_content_scripts(); extensions_with_content_scripts.has_value())
+        return extensions_with_content_scripts->contains(extension.load_serial());
     return extension.content_scripts_run_in_document(document.creation_url(), principal_url_of(navigable, document.origin()), !navigable.parent());
 }
 
@@ -136,6 +147,7 @@ struct PendingInjection {
     // The load of the extension that asked.
     u64 extension_load_serial { 0 };
     bool is_script { false };
+    bool is_insertion_of_style_sheet { false };
     // The documents that did not do the injection yet, with the page of each and their position in the results.
     struct AwaitedDocument {
         RefPtr<WebContentPage> page;
@@ -145,6 +157,8 @@ struct PendingInjection {
     // The JSON of the result of the script in each document, in the order of the frames, if it has one.
     Vector<Optional<String>> results;
     bool threw { false };
+    // Whether a document did the injection, rather than go away before it.
+    bool was_done { false };
 };
 
 }
@@ -164,6 +178,11 @@ static void answer(PendingInjection const& injection)
     };
     if (injection.threw) {
         respond("The script threw an error"_string, {});
+        return;
+    }
+    // NB: A style sheet that no document took in is not there to be taken out, so its insertion fails.
+    if (injection.is_insertion_of_style_sheet && !injection.was_done) {
+        respond("The tab has no document"_string, {});
         return;
     }
     if (!injection.is_script) {
@@ -253,7 +272,18 @@ void inject(WebContentPage& requester_page, Extension const& extension, Web::HTM
     }
 
     auto token = Extension::allocate_event_token();
-    PendingInjection pending { requester_page, requester_document_id, request_id, extension.load_serial(), is_script, {}, {}, false };
+    PendingInjection pending {
+        .requester_page = requester_page,
+        .requester_document_id = requester_document_id,
+        .request_id = request_id,
+        .extension_load_serial = extension.load_serial(),
+        .is_script = is_script,
+        .is_insertion_of_style_sheet = action.kind == ExtensionTabsAction::Kind::InsertCSS,
+        .awaited_documents = {},
+        .results = {},
+        .threw = false,
+        .was_done = false,
+    };
     pending.results.resize(targets.size());
     for (size_t index = 0; index < targets.size(); ++index) {
         auto const& target = targets[index];
@@ -266,7 +296,7 @@ void inject(WebContentPage& requester_page, Extension const& extension, Web::HTM
 
 // NB: The process may be compromised, so the Hub takes the answer only of a document it awaits, from its page, once,
 //     and only a result that is valid JSON of a bounded length.
-void did_inject(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64 token, bool threw, Optional<String> result_json)
+void did_inject(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64 token, Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result_json)
 {
     auto it = pending_injections().find(token);
     if (it == pending_injections().end())
@@ -277,7 +307,8 @@ void did_inject(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64
         return;
     auto index = awaited->index;
     injection.awaited_documents.remove(document_id);
-    injection.threw |= threw;
+    injection.threw |= outcome == Web::WebExtensions::ContentInjectionOutcome::Threw;
+    injection.was_done |= outcome != Web::WebExtensions::ContentInjectionOutcome::DocumentWentAway;
     if (injection.is_script && result_json.has_value()) {
         if (!Extension::message_response_error(*result_json).has_value())
             injection.results[index] = move(result_json);

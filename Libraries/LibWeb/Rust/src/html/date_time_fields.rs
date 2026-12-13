@@ -26,8 +26,9 @@ use crate::dom::element_core::INPUT_TYPE_STATE_LOCAL_DATE_AND_TIME;
 use crate::dom::element_core::INPUT_TYPE_STATE_MONTH;
 use crate::dom::element_core::INPUT_TYPE_STATE_TIME;
 use crate::dom::element_core::INPUT_TYPE_STATE_WEEK;
+use crate::dom::element_factory;
+use crate::dom::element_factory::CreatedElementName;
 use crate::dom::hooks;
-use crate::dom::hooks::CreatedElementName;
 use crate::dom::hooks::DATE_TIME_PATTERN_DAY;
 use crate::dom::hooks::DATE_TIME_PATTERN_HOUR;
 use crate::dom::hooks::DATE_TIME_PATTERN_MINUTE;
@@ -465,7 +466,7 @@ fn create(main_thread: &mut MainThread<'_>, input: NodeRef) {
             continue;
         }
 
-        let element = hooks::create_html_element(main_thread, document, CreatedElementName::Span);
+        let element = element_factory::create_html_element(main_thread, document, CreatedElementName::Span);
         let text = create_text(main_thread, document, ak::Utf16String::default());
         append(main_thread, element, text);
         append(main_thread, container, element);
@@ -605,10 +606,7 @@ fn update_elements(main_thread: &mut MainThread<'_>, input: NodeRef) {
 
         let text_node = element.first_child().expect("a date and time field holds a text node");
         if !units_equal(text_node.read(main_thread).data().units(), text.as_units()) {
-            // SAFETY: The string lives for the call.
-            replace_all_data(main_thread, text_node, unsafe {
-                BorrowedString::from_raw(text.raw_identity())
-            });
+            replace_all_data(main_thread, text_node, BorrowedString::of(&text));
         }
 
         let is_active = is_focused && index == state.active_field.get();

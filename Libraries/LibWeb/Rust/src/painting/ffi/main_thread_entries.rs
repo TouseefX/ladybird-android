@@ -26,18 +26,31 @@ fn read_measured_rows<R>(
     host.read_rows(wait, true, read)
 }
 
+/// The cursor over the resizer of the box in `slot`, or none where the box has no committed box.
+/// https://drafts.csswg.org/css-ui#resize
 #[unsafe(no_mangle)]
-pub extern "C" fn layout_row_paintable_physical_resize_axes(
+pub extern "C" fn render_state_resizer_cursor(
     host: &crate::render_state::DocumentHost,
     slot: NodeSlotId,
-) -> FfiPhysicalResizeAxes {
-    let axes = read_measured_rows(host, super::node_read(), |rows| {
-        crate::painting::chrome_geometry::physical_resize_axes(rows, slot)
+) -> crate::render_state::StandardCursor {
+    use crate::css::css_enums::cursor_predefined;
+    use crate::painting::chrome_geometry::{is_chrome_mirrored, physical_resize_axes};
+    let cursor = read_measured_rows(host, super::node_read(), |rows| {
+        if !rows.paintable_row_is_populated(slot) {
+            return None;
+        }
+        let axes = physical_resize_axes(rows, slot);
+        Some(match (axes.horizontal, axes.vertical) {
+            (true, true) if is_chrome_mirrored(rows, slot) => cursor_predefined::SW_RESIZE,
+            (true, true) => cursor_predefined::SE_RESIZE,
+            (false, true) => cursor_predefined::NS_RESIZE,
+            _ => cursor_predefined::EW_RESIZE,
+        })
     });
-    FfiPhysicalResizeAxes {
-        horizontal: axes.horizontal,
-        vertical: axes.vertical,
-    }
+    cursor.map_or(
+        crate::render_state::StandardCursor::None,
+        crate::render_state::standard_cursor_for_css_cursor,
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -504,8 +517,8 @@ pub extern "C" fn render_state_first_wheel_scrollable_box_along_axis_in_containi
 /// `host` must be a live document host, on its document's thread, as the calling entry's contract requires.
 unsafe fn prepare_paint_properties(host: &crate::render_state::DocumentHost, read: &crate::render_state::BegunRead) {
     // SAFETY: Guaranteed by the caller.
-    let main_thread = unsafe { main_thread(host) };
-    crate::painting::paint_passes::prepare_paint_properties(&main_thread, host, read);
+    let mut main_thread = unsafe { main_thread(host) };
+    crate::painting::paint_passes::prepare_paint_properties(&mut main_thread, host, read);
 }
 
 /// Whether the visual context tree of `host`'s document, prepared up to date, changed since a frame last took it to the
@@ -557,7 +570,7 @@ pub unsafe extern "C" fn render_state_publish_compositor_animations(
     host: &crate::render_state::DocumentHost,
     read: &crate::render_state::BegunRead,
     publish_pending: bool,
-) -> crate::painting::host::FfiCompositorAnimationPublishOutcome {
+) {
     // SAFETY: Guaranteed by the caller.
     unsafe { prepare_paint_properties(host, read) };
     let mut animations = host.take_compositor_animations();
@@ -565,7 +578,7 @@ pub unsafe extern "C" fn render_state_publish_compositor_animations(
         animations.clear();
     }
     if animations.is_empty() && !host.has_published_compositor_animations() {
-        return crate::painting::host::FfiCompositorAnimationPublishOutcome::default();
+        return;
     }
     let has_animations = !animations.is_empty();
     let outcome = run_paint_pass(read, host, PassEffect::KeepsPaintPreparation, |arena| {
@@ -575,12 +588,18 @@ pub unsafe extern "C" fn render_state_publish_compositor_animations(
         )
     });
     host.set_has_published_compositor_animations(has_animations);
-    if outcome.published {
-        host.paint_preparation()
-            .visual_context_tree_needs_compositor_update
-            .set(true);
+    if !outcome.published {
+        return;
     }
-    outcome
+    host.paint_preparation()
+        .visual_context_tree_needs_compositor_update
+        .set(true);
+    if outcome.parameters_changed {
+        crate::animations::rendering_trace::note_rendering_trace_event("compositor animations updated");
+    }
+    if outcome.timing_anchors_changed {
+        crate::animations::rendering_trace::note_rendering_trace_event("compositor animation timing anchor updated");
+    }
 }
 
 /// The visual context tree of `host`'s document, prepared up to date.
@@ -795,27 +814,23 @@ pub unsafe extern "C" fn render_state_publish_recording(
     }
 }
 
+/// Adds the trace of the recording that landed last, if it left one, to the recording traces of `host`.
+///
 /// # Safety
 ///
-/// `host` must be the live document host of the live document `document`, on its document's thread, and `append_text`
-/// is called synchronously with `context`.
+/// `host` must be the live document host of the live document `document`, on its document's thread.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn render_state_take_recording_trace(
     document: &crate::dom::node::NodeCell,
     host: &crate::render_state::DocumentHost,
     read: &crate::render_state::BegunRead,
-    context: *mut c_void,
-    append_text: unsafe extern "C" fn(*mut c_void, *const u8, usize),
-) -> bool {
+) {
     let Some(pending) = host.recording().take_pending_recording_trace() else {
-        return false;
+        return;
     };
     let recording = read_arena(host, read, (), |arena, ()| arena.paint_state().last_recording.clone());
-    let Some(recording) = recording else {
-        return false;
-    };
-    let Some(log) = recording.capture_log.as_ref() else {
-        return false;
+    let Some(log) = recording.as_ref().and_then(|recording| recording.capture_log.as_ref()) else {
+        return;
     };
     // SAFETY: Guaranteed by the caller.
     let mut main_thread = unsafe { main_thread(host) };
@@ -832,9 +847,23 @@ pub unsafe extern "C" fn render_state_take_recording_trace(
         pending.should_paint_overlay,
         log.format(&mut name)
     );
-    // SAFETY: the host copies the text synchronously.
-    unsafe { append_text(context, text.as_ptr(), text.len()) };
-    true
+    host.host_tables().recording_traces.borrow_mut().push_str(&text);
+}
+
+/// Hands `append_text` the recording traces of `host` and forgets them.
+///
+/// # Safety
+///
+/// `append_text` is called synchronously with `context`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn render_state_take_recording_traces(
+    host: &crate::render_state::DocumentHost,
+    context: *mut c_void,
+    append_text: unsafe extern "C" fn(*mut c_void, *const u8, usize),
+) {
+    let traces = std::mem::take(&mut *host.host_tables().recording_traces.borrow_mut());
+    // SAFETY: Guaranteed by the caller.
+    unsafe { append_text(context, traces.as_ptr(), traces.len()) };
 }
 
 /// The recorder state of `host`'s document, for a recording to take, once the last recording was published.
@@ -1742,24 +1771,44 @@ fn hit_caret_position(
     Some(position)
 }
 
-/// The focus outline the image whose rendering makes the shape of the focused area element `area` of the document of
-/// `host` a focusable area paints along that shape, as of every write the host made, spending `read`.
+/// The focus outline the image whose rendering makes the shape of the focused area element of `document` a focusable
+/// area paints along that shape, where that element's outline-style is auto, as of every write `host` made, spending
+/// `read`.
 /// https://html.spec.whatwg.org/multipage/interaction.html#focusable-area
 ///
 /// # Safety
 ///
-/// `host` must be the live document host of the document of the live area element `area`, and the call must be made on
-/// the main thread.
+/// `host` must be the live document host of the live document `document`, and the call must be made on the main
+/// thread.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn render_state_focused_area_outline(
-    area: &crate::dom::node::NodeCell,
+    document: &crate::dom::node::NodeCell,
     host: &crate::render_state::DocumentHost,
     read: &crate::render_state::BegunRead,
 ) -> crate::painting::host::FfiFocusedAreaOutline {
+    let no_outline = crate::painting::host::FfiFocusedAreaOutline {
+        image: NodeSlotId::INVALID,
+        area: 0,
+    };
     // SAFETY: Guaranteed by the caller.
-    let main_thread = unsafe { main_thread(host) };
+    let mut main_thread = unsafe { main_thread(host) };
     // SAFETY: Guaranteed by the caller.
-    let area = unsafe { crate::dom::node_ref::NodeRef::from_cell(area, &main_thread) };
+    let document = unsafe { crate::dom::node_ref::NodeRef::from_cell(document, &main_thread) };
+    let Some(area) = crate::html::focus::focused_area(&mut main_thread, document)
+        .filter(|area| area.class_id() == crate::dom::node_class::NodeClassId::HTMLAreaElement)
+    else {
+        return no_outline;
+    };
+    let outline_is_auto = area
+        .read(&main_thread)
+        .as_element()
+        .and_then(|element| element.installed_style())
+        .is_some_and(|style| {
+            style.computed_values().misc_layout().outline_style == crate::css::css_enums::outline_style::AUTO
+        });
+    if !outline_is_auto {
+        return no_outline;
+    }
     // The shapes of area elements in an image map associated with an img element that is being rendered and is not
     // inert. Focused area elements have no box of their own, so the image whose rendering makes the area's shape a
     // focusable area paints the focus outline along that shape.
@@ -1778,9 +1827,46 @@ pub unsafe extern "C" fn render_state_focused_area_outline(
             image,
             area: area.raw(),
         },
-        None => crate::painting::host::FfiFocusedAreaOutline {
-            image: NodeSlotId::INVALID,
-            area: 0,
-        },
+        None => no_outline,
     }
+}
+
+/// The flex layout the paintable recorded, as the devtools protocol serializes it, which names each flex item by its
+/// DOM node's unique id while the row that recorded the item names it by its style node.
+///
+/// # Safety
+///
+/// `host` must be the live document host of the live document `document`, on the main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn render_state_paintable_flex_layout_json(
+    document: &crate::dom::node::NodeCell,
+    host: &DocumentHost,
+    paintable: NodeSlotId,
+    container_node_id: i64,
+    context: *mut c_void,
+    consume: unsafe extern "C" fn(*mut c_void, *const u8, usize),
+) {
+    let data = {
+        read_arena(host, node_read(), paintable, |arena, paintable| {
+            if !arena.paintable_row_is_populated(paintable) {
+                return None;
+            }
+            crate::painting::paintable_geometry::committed_flex_layout_data(arena, paintable)
+        })
+    };
+    let Some(data) = data else {
+        return;
+    };
+    // SAFETY: Guaranteed by the caller.
+    let main_thread = unsafe { main_thread(host) };
+    // SAFETY: Guaranteed by the caller.
+    let document = unsafe { crate::dom::node_ref::NodeRef::from_cell(document, &main_thread) };
+    let main_thread = core::cell::RefCell::new(main_thread);
+    let json = crate::painting::devtools_layout::serialize_flex_layout(&data, container_node_id, |style_node| {
+        let main_thread = &mut *main_thread.borrow_mut();
+        let node = crate::dom::hooks::node_for_style_node(main_thread, document, style_node.raw())?;
+        Some(crate::dom::node_directory::unique_id(main_thread, node))
+    });
+    // SAFETY: The caller copies the bytes synchronously.
+    unsafe { consume(context, json.as_ptr(), json.len()) };
 }

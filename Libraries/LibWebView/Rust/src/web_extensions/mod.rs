@@ -6,6 +6,7 @@
 
 //! WebExtensions, as the browser loads them.
 
+pub mod action;
 pub mod alarms;
 pub mod api;
 pub mod content_scripts;
@@ -18,6 +19,7 @@ pub mod installed;
 pub mod manifest;
 pub mod messages;
 pub mod permission_text;
+pub mod permissions;
 pub mod popup;
 pub mod profile_files;
 pub mod registry;

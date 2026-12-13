@@ -11,9 +11,12 @@
     "permissions": [
         "alarms",
         "contextMenus",
+        "declarativeNetRequest",
+        "dns",
         "idle",
         "notifications",
         "privacy",
+        "publicSuffix",
         "storage",
         "webNavigation",
         "webRequest",
@@ -24,6 +27,9 @@
     ],
     "background": {
         "scripts": ["background.js"]
+    },
+    "page_action": {
+        "default_title": "Basic page"
     },
     "browser_action": {
         "default_title": "Basic",
@@ -61,6 +67,26 @@
             "run_at": "document_start"
         },
         {
+            "matches": ["*://*.contentscript.localhost/*stops-at-start*"],
+            "js": ["content/stop.js", "content/after-stop.js"],
+            "run_at": "document_start"
+        },
+        {
+            "matches": ["*://*.contentscript.localhost/*stops-at-start*"],
+            "js": ["content/stopped-end.js"],
+            "run_at": "document_end"
+        },
+        {
+            "matches": ["*://*.executescript.localhost/*after-injection*"],
+            "js": ["content/after-injection-end.js"],
+            "run_at": "document_end"
+        },
+        {
+            "matches": ["*://*.executescript.localhost/*after-injection*"],
+            "js": ["content/after-injection-idle.js"],
+            "run_at": "document_idle"
+        },
+        {
             "matches": ["*://*.contentscript.localhost/*imports*"],
             "js": ["content/imports.js"]
         },
@@ -73,6 +99,26 @@
         {
             "matches": ["*://*.contentscript.localhost/*api*"],
             "js": ["content/api.js"],
+            "all_frames": true
+        },
+        {
+            "matches": ["*://*.contentscript.localhost/*main-world*"],
+            "js": ["content/main-world-isolated.js"],
+            "run_at": "document_start",
+            "all_frames": true
+        },
+        {
+            "matches": ["*://*.contentscript.localhost/*main-world*"],
+            "js": ["content/main-world-start.js"],
+            "run_at": "document_start",
+            "world": "MAIN",
+            "all_frames": true
+        },
+        {
+            "matches": ["*://*.contentscript.localhost/*main-world*"],
+            "js": ["content/main-world-end.js"],
+            "run_at": "document_end",
+            "world": "MAIN",
             "all_frames": true
         }
     ]

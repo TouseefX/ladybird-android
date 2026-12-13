@@ -230,6 +230,8 @@ pub struct NavigationInfo<'a> {
     pub transition: Option<(&'a str, &'a [&'a str])>,
     /// Why the navigation failed, for onErrorOccurred.
     pub error: Option<&'a str>,
+    /// The tab and the frame that opened the tab, for onCreatedNavigationTarget.
+    pub source: Option<(u64, u64)>,
 }
 
 /// The webNavigation listeners of the pages of an extension.
@@ -257,6 +259,9 @@ impl WebNavigationListeners {
                         Some(Value::Array(urls)) => {
                             Some(urls.iter().map(parse_url_filter).collect::<Result<Vec<_>, _>>()?)
                         }
+                        // INTEROP: A filter without URL filters lets the listener see every navigation, as one that is
+                        //          not given does.
+                        None => None,
                         _ => return Err("The filter has no list of URL filters".to_owned()),
                     },
                     _ => return Err("The filter is not an object".to_owned()),
@@ -293,8 +298,17 @@ impl WebNavigationListeners {
         let mut details = Map::new();
         details.insert("tabId".to_owned(), json!(navigation.tab_id));
         details.insert("url".to_owned(), json!(navigation.url));
-        details.insert("frameId".to_owned(), json!(navigation.frame_id));
-        details.insert("parentFrameId".to_owned(), json!(navigation.parent_frame_id));
+        // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/webNavigation/onCreatedNavigationTarget
+        // NB: The event tells of the tab that opened the tab, and not of a frame of the new tab.
+        if let Some((source_tab_id, source_frame_id)) = navigation.source {
+            details.insert("sourceTabId".to_owned(), json!(source_tab_id));
+            details.insert("sourceFrameId".to_owned(), json!(source_frame_id));
+            // NB: Extensions get no IDs of processes.
+            details.insert("sourceProcessId".to_owned(), json!(-1));
+        } else {
+            details.insert("frameId".to_owned(), json!(navigation.frame_id));
+            details.insert("parentFrameId".to_owned(), json!(navigation.parent_frame_id));
+        }
         let time_stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0.0, |duration| duration.as_secs_f64() * 1000.0);
@@ -335,11 +349,13 @@ pub struct Frame<'a> {
     pub frame_id: u64,
     pub parent_frame_id: i64,
     pub url: &'a str,
+    /// Whether the frame shows the page that tells of a navigation that failed.
+    pub error_occurred: bool,
 }
 
 fn frame_json(frame: &Frame) -> Value {
     json!({
-        "errorOccurred": false,
+        "errorOccurred": frame.error_occurred,
         "frameId": frame.frame_id,
         "parentFrameId": frame.parent_frame_id,
         "url": frame.url,
@@ -390,6 +406,7 @@ mod tests {
             url,
             transition: None,
             error: None,
+            source: None,
         }
     }
 
@@ -451,11 +468,18 @@ mod tests {
     }
 
     #[test]
+    fn a_filter_without_url_filters_lets_the_listener_see_every_navigation() {
+        let mut listeners = WebNavigationListeners::default();
+        listen(&mut listeners, 1, "{}").unwrap();
+        assert_eq!(ids_for(&listeners, "https://example.com/"), [1]);
+        assert_eq!(ids_for(&listeners, "about:blank"), [1]);
+    }
+
+    #[test]
     fn listeners_that_are_not_valid_are_refused() {
         let mut listeners = WebNavigationListeners::default();
         for filter in [
             "1",
-            "{}",
             r#"{"url":{}}"#,
             r#"{"url":[1]}"#,
             r#"{"url":[{"hostIs":"a"}]}"#,
@@ -492,6 +516,7 @@ mod tests {
             url: "https://example.com/",
             transition: Some(("link", &["forward_back"])),
             error: Some("net::ERR_ABORTED"),
+            source: None,
         };
         let recipients = listeners.recipients("onErrorOccurred", &navigation);
         assert_eq!(recipients.len(), 1);
@@ -522,12 +547,14 @@ mod tests {
                 frame_id: 0,
                 parent_frame_id: -1,
                 url: "https://example.com/",
+                error_occurred: false,
             },
             Frame {
                 tab_id: 1,
                 frame_id: 4,
                 parent_frame_id: 0,
                 url: "https://example.org/",
+                error_occurred: true,
             },
         ];
         let request = |function: &str, details: &str| {
@@ -535,7 +562,7 @@ mod tests {
         };
         assert_eq!(
             request("getFrame", r#"{"tabId":1,"frameId":4}"#),
-            Ok(r#"{"errorOccurred":false,"frameId":4,"parentFrameId":0,"url":"https://example.org/"}"#.to_owned())
+            Ok(r#"{"errorOccurred":true,"frameId":4,"parentFrameId":0,"url":"https://example.org/"}"#.to_owned())
         );
         assert_eq!(request("getFrame", r#"{"tabId":1,"frameId":9}"#), Ok("null".to_owned()));
         assert_eq!(

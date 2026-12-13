@@ -65,7 +65,6 @@ public:
     }
 
     Utf16String alt() const { return get_attribute_value(HTML::AttributeNames::alt); }
-    void set_alt(Utf16View alt) { set_attribute_value(HTML::AttributeNames::alt, alt); }
 
     WebIDL::UnsignedLong width() const;
     void set_width(WebIDL::UnsignedLong);
@@ -75,9 +74,6 @@ public:
 
     unsigned natural_width() const;
     unsigned natural_height() const;
-
-    int x() const;
-    int y() const;
 
     // https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete
     bool complete() const;
