@@ -96,8 +96,9 @@ Ladybird uses a [multi-process architecture](Documentation/ProcessArchitecture.m
 WebContent renderer processes, and helper processes for tasks such as networking, image decoding, compositing and media.
 
 Documents from different sites run in separate renderer processes, each sandboxed from the rest of the system. On Android,
-they are separate processes as well, but not yet sandboxed from each other and from the app's data: only Android's own
-sandbox around the app confines them.
+each runs in an isolated process of its own, as image decoding does: Android gives it a user ID of its own, with no
+permissions and no access to the app's data, and a system-call filter confines it further. The GPU, network and media
+processes run as the app itself, inside system-call filters of their own.
 Image decoding and network connections are done out of process, separately for each site, to be more robust against
 malicious content.
 
