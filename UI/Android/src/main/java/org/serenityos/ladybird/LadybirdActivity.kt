@@ -566,6 +566,7 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         // Each compile thread reserves 64 GiB of address space for its work, and by default there is one per core but
         // one. Phones whose kernel gives a process 512 GiB (39-bit addresses) run out of it from the fifth thread on.
         nativeSetEnvironment("LIBJS_JIT", if (store.forbidNewCode) "off" else "compile-threads=2")
+        engineIsSandboxed = store.sandbox
         nativeSetEnvironment("LADYBIRD_DISABLE_SANDBOX", if (store.sandbox) null else "1")
         nativeSetEnvironment("LADYBIRD_FORCE_CPU_PAINTING", if (store.cpuPainting) "1" else null)
         nativeSetEnvironment("LADYBIRD_DISABLE_WEBGL", if (store.webgl) null else "1")
@@ -3341,7 +3342,12 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
                     refreshSettingsPages()
                 }
             } else {
-                toggle(R.drawable.ic_shield, "Sandbox", "Keep pages from your data on this phone", store.sandbox) { store.sandbox = it }
+                val sandboxSummary = when {
+                    store.sandbox != engineIsSandboxed -> "${if (store.sandbox) "On" else "Off"} once Ladybird is closed and opened again"
+                    store.sandbox -> "Keep pages from your data on this phone"
+                    else -> "Off: a page that breaks the engine can read your data"
+                }
+                toggle(R.drawable.ic_shield, "Sandbox", sandboxSummary, store.sandbox) { setSandbox(it) }
                 toggle(R.drawable.ic_home, "Protect your home network", "Keep websites from devices on your network", store.guardLocalNetwork) {
                     store.guardLocalNetwork = it
                 }
@@ -4063,6 +4069,28 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
             .show()
     }
 
+    /** Turning the sandbox off is confirmed, as it lets pages that break the engine read the app's data. */
+    private fun setSandbox(on: Boolean) {
+        if (on) {
+            store.sandbox = true
+            refreshSettingsPages()
+            return
+        }
+        menuDialog()
+            .setTitle("Turn off the sandbox?")
+            .setMessage(
+                "Pages would run as Ladybird itself. A page that breaks the engine could then read your cookies, saved " +
+                    "passwords and history, and use the permissions that you gave Ladybird, such as the camera.\n\n" +
+                    "Turn it off only to find out whether it keeps a page from working, and turn it on again afterwards. " +
+                    "It takes effect once Ladybird is closed and opened again."
+            )
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Turn off") { _, _ -> store.sandbox = false }
+            // The switch shows the setting again, whether it was turned off or not.
+            .setOnDismissListener { refreshSettingsPages() }
+            .show()
+    }
+
     private fun chooseRenderer() {
         val labels = arrayOf("GPU (Vulkan)", "CPU")
         menuDialog()
@@ -4711,6 +4739,8 @@ class LadybirdActivity : AppCompatActivity(), TabHost {
         }
 
         private var hasSetUpEngineEnvironment = false
+        /** Whether the engine that runs now was started with the sandbox, which a change of the setting waits for. */
+        private var engineIsSandboxed = true
 
         // The engine outlives the activity, and these go with it.
         private val timerService = TimerExecutorService()

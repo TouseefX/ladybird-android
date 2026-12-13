@@ -7,6 +7,12 @@ explains how releases are made.
 
 ## Unreleased
 
+### Changed
+- Pages never run as Ladybird itself while the sandbox is on. When Android hadn't made an isolated process ready in
+  time, a page ran as the app, which could read the app's data if it broke the engine.
+- Turning the sandbox off asks first, and says what it exposes. The setting shows when a change waits for Ladybird to
+  be opened again.
+
 ## 0.3.4 (2026-12-13)
 
 This release brings the changes of the 0.3.2, 0.3.3 and 0.3.3.1 prereleases.
