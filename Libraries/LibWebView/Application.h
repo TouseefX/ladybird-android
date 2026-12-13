@@ -804,6 +804,9 @@ private:
     Optional<CompositorGpuDevice> m_compositor_gpu_device;
     Vector<CompositorGpuDeviceCallback> m_callbacks_awaiting_compositor_gpu_device;
     size_t m_compositor_restart_count { 0 };
+    // How often a Compositor that kept crashing without anything left to turn off was relaunched, after longer and longer
+    // pauses.
+    size_t m_compositor_retry_count { 0 };
     // Set when the Browser ends a Compositor to relaunch it with other features, which does not count as a crash.
     bool m_compositor_relaunch_is_planned { false };
     RefPtr<Core::Timer> m_compositor_relaunch_timer;

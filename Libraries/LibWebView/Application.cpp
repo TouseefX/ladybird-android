@@ -2881,14 +2881,43 @@ void Application::relaunch_compositor_process(bool counts_as_crash)
     if (counts_as_crash) {
         constexpr size_t max_compositor_restart_count = 3;
         if (m_compositor_restart_count >= max_compositor_restart_count) {
-            if (!m_platform_feature_decisions->is_enabled(PlatformFeatures::Feature::GpuPainting)) {
-                warnln("Compositor process crashed repeatedly, crashing Browser");
-                VERIFY_NOT_REACHED();
+            if (m_platform_feature_decisions->is_enabled(PlatformFeatures::Feature::GpuPainting)) {
+                warnln("Compositor process crashed repeatedly while painting on the GPU, painting on the CPU instead");
+                m_feature_runtime_failures.set(PlatformFeatures::Feature::GpuPainting, "The Compositor crashed repeatedly while painting on the GPU"_string);
+                reevaluate_platform_features();
+                m_compositor_restart_count = 0;
             }
-            warnln("Compositor process crashed repeatedly while painting on the GPU, painting on the CPU instead");
-            m_feature_runtime_failures.set(PlatformFeatures::Feature::GpuPainting, "The Compositor crashed repeatedly while painting on the GPU"_string);
-            reevaluate_platform_features();
-            m_compositor_restart_count = 0;
+#if defined(AK_OS_ANDROID)
+            // WebGL still runs on the phone's own GPU driver in the Compositor when pages are painted on the CPU, so a
+            // driver that fails a page's WebGL keeps ending it. The Compositor reads this as the developer tools set it.
+            else if (!getenv("LADYBIRD_DISABLE_WEBGL")) {
+                warnln("Compositor process crashed repeatedly while painting on the CPU, turning WebGL off");
+                if (auto result = Core::Environment::set("LADYBIRD_DISABLE_WEBGL"sv, "1"sv, Core::Environment::Overwrite::Yes); result.is_error())
+                    warnln("Could not turn WebGL off: {}", result.error());
+                m_compositor_restart_count = 0;
+            }
+#endif
+            else {
+                // Ending the Browser would close every tab, and its Compositor wouldn't fare better when the Browser
+                // is opened again. The Compositor is tried again instead, after pauses that grow to a minute, so one
+                // that can't run doesn't keep the processor busy.
+                auto pause = AK::Duration::from_seconds(1ll << min<size_t>(m_compositor_retry_count++, 6));
+                if (pause > AK::Duration::from_seconds(60))
+                    pause = AK::Duration::from_seconds(60);
+                warnln("Compositor process crashed repeatedly with nothing left to turn off, trying again in {} seconds", pause.to_seconds());
+                m_compositor_relaunch_timer = Core::Timer::create_single_shot(pause, [this] {
+                    m_compositor_relaunch_timer = nullptr;
+                    if (m_compositor_client || Core::EventLoop::current().was_exit_requested())
+                        return;
+                    m_compositor_recovery_state = CompositorRecoveryState::Recovering;
+                    ScopeGuard clear_recovery_flag = [this] {
+                        m_compositor_recovery_state = CompositorRecoveryState::Idle;
+                    };
+                    bring_up_compositor_process();
+                });
+                m_compositor_relaunch_timer->start();
+                return;
+            }
         }
 
         ++m_compositor_restart_count;

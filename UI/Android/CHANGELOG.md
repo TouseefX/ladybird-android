@@ -15,6 +15,10 @@ explains how releases are made.
 - The part of the browser that draws pages can no longer make memory both writable and executable, which would make
   code that got into it easy to run. A graphics driver that asks for such memory fails to start WebGL instead.
 
+### Fixed
+- When the part of the browser that draws pages kept crashing, even while painting on the CPU, the browser closed. It
+  now turns WebGL off, and then keeps trying again, at most a minute apart.
+
 ## 0.3.4 (2026-12-13)
 
 This release brings the changes of the 0.3.2, 0.3.3 and 0.3.3.1 prereleases.
