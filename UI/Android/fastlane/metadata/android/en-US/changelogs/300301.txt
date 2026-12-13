@@ -1,0 +1,5 @@
+This is a test prerelease.
+
+- Pages could make the browser close on phones whose graphics run on older vendor software, such as the Shiftphone 8
+  with its Adreno GPU, unless the sandbox was turned off.
+- A part of the browser that stopped itself was reported as a sandbox violation, without the reason it stopped.
