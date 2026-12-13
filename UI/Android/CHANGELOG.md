@@ -7,6 +7,23 @@ explains how releases are made.
 
 ## Unreleased
 
+This release brings the changes of the 0.3.2, 0.3.3 and 0.3.3.1 prereleases.
+
+### Added
+- The developer tools can turn off WebGL. Tap Version in Settings five times to show them.
+- When a part of the browser crashes, its crash report goes to the system log, under the tag `Serenity`.
+
+### Fixed
+- Pages such as ebay.de could make the browser close on phones with an Adreno GPU, such as the Shiftphone 8, unless the
+  sandbox was turned off.
+- iDEAL payments ended at "Sorry, something went wrong": pages were told that the screen was 0 by 0 pixels.
+- Password managers could fill the password into the user name field of login forms that don't label their fields,
+  or save the password as the user name.
+- Rendering on the CPU, in the developer tools, had stopped doing anything. It now takes effect when the app is opened
+  again.
+- No crash reports were kept for the parts of the browser that run apart from the app, and one that stopped itself was
+  reported as a sandbox violation.
+
 ## 0.3.3.1 (2026-12-13)
 
 This is a test prerelease.
