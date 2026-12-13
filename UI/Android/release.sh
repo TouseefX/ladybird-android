@@ -17,7 +17,8 @@
 # from ~/.config/ladybird-android/signing.env, or the file LADYBIRD_SIGNING_ENV names, if there's one. Without a key,
 # it's signed with the Android SDK's development key, which only installs over builds signed with the same key.
 #
-# Versions are major.minor.patch. They stay below 1.0 while the port is in alpha.
+# Versions are major.minor.patch, with a fourth number for a fix between two of them, such as 0.3.3.1. They stay below
+# 1.0 while the port is in alpha.
 
 set -e
 
@@ -31,8 +32,8 @@ case "$2" in
     --publish-prerelease) PUBLISH=yes PRERELEASE=yes ;;
     *) USAGE=yes ;;
 esac
-if [ "$USAGE" = yes ] || ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-    echo "usage: $0 <major.minor.patch> [--publish | --publish-prerelease]" >&2
+if [ "$USAGE" = yes ] || ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+    echo "usage: $0 <major.minor.patch[.fix]> [--publish | --publish-prerelease]" >&2
     exit 1
 fi
 
@@ -72,7 +73,7 @@ DATE=$(date +%Y-%m-%d)
 sed -i "s/^## Unreleased$/## Unreleased\n\n## $VERSION ($DATE)/" "$CHANGELOG"
 sed -i "s/^version=.*/version=$VERSION/" "$SCRIPT_DIR/version.properties"
 # The store listing's changelog is plain text, and F-Droid shows 500 characters of it.
-VERSION_CODE=$(echo "$VERSION" | awk -F. '{ print $1 * 1000000 + $2 * 1000 + $3 }')
+VERSION_CODE=$(echo "$VERSION" | awk -F. '{ print $1 * 100000000 + $2 * 100000 + $3 * 100 + $4 }')
 STORE_CHANGELOG="$SCRIPT_DIR/fastlane/metadata/android/en-US/changelogs/$VERSION_CODE.txt"
 echo "$NOTES" | sed -e '/^### /d' -e 's/`//g' -e 's/\[\([^]]*\)\]([^)]*)/\1/g' | cat -s | sed -e '/./,$!d' > "$STORE_CHANGELOG"
 git add "$CHANGELOG" "$SCRIPT_DIR/version.properties" "$STORE_CHANGELOG" "$SCRIPT_DIR/src/main/res/raw/ct_logs.cnf"

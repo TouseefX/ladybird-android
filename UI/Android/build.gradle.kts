@@ -10,11 +10,12 @@ plugins {
 val prebuiltNativeBuildDir = providers.gradleProperty("ladybirdNativeBuildDir").orNull
 
 // The version is in version.properties, which release.sh sets. Android orders the versions of an app by their version
-// code, which major.minor.patch gives as major * 1000000 + minor * 1000 + patch.
+// code, which major.minor.patch[.fix] gives as major * 100000000 + minor * 100000 + patch * 100 + fix. Versions before
+// 0.3.3.1 had major * 1000000 + minor * 1000 + patch, which is below all of these.
 val appVersion: String = Properties().apply { file("version.properties").inputStream().use { load(it) } }.getProperty("version")
 val appVersionCode: Int = appVersion.split('.').let { parts ->
-    require(parts.size == 3 && parts.all { it.toIntOrNull() != null }) { "version.properties: '$appVersion' isn't major.minor.patch" }
-    parts[0].toInt() * 1_000_000 + parts[1].toInt() * 1_000 + parts[2].toInt()
+    require(parts.size in 3..4 && parts.all { it.toIntOrNull() != null }) { "version.properties: '$appVersion' isn't major.minor.patch[.fix]" }
+    parts[0].toInt() * 100_000_000 + parts[1].toInt() * 100_000 + parts[2].toInt() * 100 + (parts.getOrNull(3)?.toInt() ?: 0)
 }
 
 // Release APKs are signed with the key in the keystore that LADYBIRD_KEYSTORE names, by LADYBIRD_KEY_ALIAS, with the

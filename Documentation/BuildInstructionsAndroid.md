@@ -86,8 +86,8 @@ the `android` branch.
 
 ## Versions and releases
 
-The version is in [UI/Android/version.properties](../UI/Android/version.properties), as `major.minor.patch`. It stays
-below 1.0 while the port is in alpha. The version code that Android orders versions by follows from it.
+The version is in [UI/Android/version.properties](../UI/Android/version.properties), as `major.minor.patch`, or
+`major.minor.patch.fix` for a fix between two releases. It stays below 1.0 while the port is in alpha. The version code that Android orders versions by follows from it.
 [UI/Android/CHANGELOG.md](../UI/Android/CHANGELOG.md) lists what each release changed, with what's coming under
 "Unreleased".
 
