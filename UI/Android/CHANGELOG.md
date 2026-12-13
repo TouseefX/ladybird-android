@@ -7,6 +7,8 @@ explains how releases are made.
 
 ## Unreleased
 
+This is a test prerelease.
+
 ### Changed
 - Pages never run as Ladybird itself while the sandbox is on. When Android hadn't made an isolated process ready in
   time, a page ran as the app, which could read the app's data if it broke the engine.
