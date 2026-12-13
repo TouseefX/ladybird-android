@@ -44,6 +44,10 @@ ErrorOr<void> apply_sandbox(StringView, StringView, [[maybe_unused]] StringView 
     // The driver and the system's graphics allocator and display service are reached through device files and Binder.
     TRY(Sandbox::install_no_new_privileges());
     TRY(Sandbox::configure_runtime());
+    // The graphics allocator of an older phone is reached through HIDL, over /dev/hwbinder, which the first graphics
+    // buffer opens. Binder only maps a device into the process that opened it, and once the sandbox is in place the file
+    // broker opens files for us, so HIDL then fails to map it and ends the process. Allocate one here to open it first.
+    Sandbox::prepare_android_graphics_buffers();
     Sandbox::open_android_binder();
     Vector<Sandbox::PathRule> paths;
     TRY(Sandbox::add_path_if_exists(paths, resource_root, Sandbox::PathRule::Access::ReadOnly));
