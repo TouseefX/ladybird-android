@@ -1,11 +1,18 @@
 # Changelog
 
 All notable changes to Ladybird for Android, the unofficial Android port of the [Ladybird](https://ladybird.org)
-browser. Versions follow `major.minor.patch` and stay below 1.0 while the port is in alpha.
-[Documentation/BuildInstructionsAndroid.md](../../Documentation/BuildInstructionsAndroid.md) explains how releases are
-made.
+browser. Versions follow `major.minor.patch`, with a fourth number for a fix between two of them, and stay below 1.0
+while the port is in alpha. [Documentation/BuildInstructionsAndroid.md](../../Documentation/BuildInstructionsAndroid.md)
+explains how releases are made.
 
 ## Unreleased
+
+This is a test prerelease.
+
+### Fixed
+- Pages could make the browser close on phones whose graphics run on older vendor software, such as the Shiftphone 8
+  with its Adreno GPU, unless the sandbox was turned off.
+- A part of the browser that stopped itself was reported as a sandbox violation, without the reason it stopped.
 
 ## 0.3.3 (2026-12-12)
 
