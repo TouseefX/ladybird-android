@@ -42,6 +42,8 @@
 #include <LibWebView/ExtensionActions.h>
 #include <LibWebView/ExtensionBackgroundPage.h>
 #include <LibWebView/ExtensionContentScripts.h>
+#include <LibWebView/ExtensionCookies.h>
+#include <LibWebView/ExtensionMenus.h>
 #include <LibWebView/ExtensionPorts.h>
 #include <LibWebView/ExtensionRegistry.h>
 #include <LibWebView/ExtensionTabs.h>
@@ -1430,7 +1432,7 @@ void WebContentPage::did_describe_owners_of_visual_context_nodes(u64 structural_
 
 void WebContentPage::did_get_selected_text(u64 request_id, ByteString selection)
 {
-    view().did_receive_selected_text({}, request_id, move(selection));
+    view().did_receive_selected_text({}, *this, request_id, move(selection));
 }
 
 void WebContentPage::did_get_selected_text_for_lookup(u64 request_id, Optional<DictionaryLookup> lookup)
@@ -1439,17 +1441,12 @@ void WebContentPage::did_get_selected_text_for_lookup(u64 request_id, Optional<D
     // The page hosting the tab's focused navigable gives the baseline origin in the viewport of its local root.
     if (lookup.has_value() && lookup->baseline_origin.has_value())
         lookup->baseline_origin->translate_by(view().traversable().focused_navigable_host_offset().to_type<int>());
-    view().did_receive_selected_text_for_lookup({}, request_id, move(lookup));
+    view().did_receive_selected_text_for_lookup({}, *this, request_id, move(lookup));
 }
 
 void WebContentPage::did_select_word_for_dictionary_lookup(u64 request_id, bool selected)
 {
     view().did_select_word_for_dictionary_lookup({}, request_id, selected);
-}
-
-void WebContentPage::did_cut_selected_text(u64 request_id, ByteString selection)
-{
-    view().did_cut_selected_text({}, request_id, move(selection));
 }
 
 void WebContentPage::did_execute_js_console_input(DebuggerValue result)
@@ -2009,10 +2006,36 @@ void WebContentPage::did_send_extension_api_request(Web::HTML::CrossProcessId do
         return;
     }
 
-    // NB: These events tell of tabs, and extensions see no tab of a private session, so the Hub sends none of them to a
-    //     page in a private session.
-    if (client().is_private() == IsPrivate::Yes && function_name == "addListener"sv && namespace_name.is_one_of("webNavigation"sv, "webRequest"sv, "tabs"sv)) {
+    // NB: The browser looks up names for extensions in the session that is not private, which is to learn nothing of
+    //     what a private session does.
+    if (client().is_private() == IsPrivate::Yes && namespace_name == "dns"sv) {
+        async_deliver_extension_api_response(document_id, {}, request_id, "dns is not available in private browsing"_string, {});
+        return;
+    }
+
+    // NB: Extensions keep nothing from private sessions, and the scripts that a page registers would outlive it or go
+    //     into the documents of sessions that are not private, so a page in a private session registers none.
+    if (client().is_private() == IsPrivate::Yes
+        && ((namespace_name == "scripting"sv && function_name.is_one_of("registerContentScripts"sv, "updateContentScripts"sv, "unregisterContentScripts"sv))
+            || namespace_name == "contentScripts"sv)) {
+        async_deliver_extension_api_response(document_id, {}, request_id, "Content scripts cannot be registered in private browsing"_string, {});
+        return;
+    }
+
+    // NB: These events tell of tabs and windows, and extensions see no tab of a private session, so the Hub sends none
+    //     of them to a page in a private session.
+    if (client().is_private() == IsPrivate::Yes && function_name == "addListener"sv && namespace_name.is_one_of("webNavigation"sv, "webRequest"sv, "tabs"sv, "windows"sv)) {
         async_deliver_extension_api_response(document_id, {}, request_id, "The pages of extensions in private windows get no such events"_string, {});
+        return;
+    }
+
+    // NB: As other browsers do for an extension that may not run in private windows, the default store of a private
+    //     page is the private one, which the extension may not use.
+    if (namespace_name == "cookies"sv) {
+        if (client().is_private() == IsPrivate::Yes)
+            async_deliver_extension_api_response(document_id, {}, request_id, "Extension disallowed access to the private cookies storeId."_string, {});
+        else
+            ExtensionCookies::handle_request(*this, *extension, document_id, request_id, function_name, arguments_json);
         return;
     }
 
@@ -2026,13 +2049,39 @@ void WebContentPage::did_send_extension_api_request(Web::HTML::CrossProcessId do
         return;
     }
 
+    if (namespace_name == "runtime"sv && function_name == "openOptionsPage"sv) {
+        auto opener = sender->navigable.top_level_traversable().view();
+        auto result = ExtensionTabs::open_options_page(*extension, opener, [page = NonnullRefPtr { *this }, document_id, request_id] {
+            if (page->is_open())
+                page->async_deliver_extension_api_response(document_id, {}, request_id, {}, {});
+        });
+        if (result.is_error())
+            async_deliver_extension_api_response(document_id, {}, request_id, result.release_error(), {});
+        return;
+    }
+
     if (namespace_name == "tabs"sv) {
         ExtensionTabs::handle_request(*this, *extension, sender->navigable, sender->url, document_id, request_id, function_name, arguments_json);
         return;
     }
 
+    // NB: The windows that tabs are in are those of the tabs API, so its functions run under their qualified names.
+    if (namespace_name == "windows"sv) {
+        auto qualified_name = MUST(String::formatted("windows.{}", function_name));
+        ExtensionTabs::handle_request(*this, *extension, sender->navigable, sender->url, document_id, request_id, qualified_name, arguments_json);
+        return;
+    }
+
+    // NB: The functions of the scripting API that put content into tabs are run as those of the tabs API are, under
+    //     their qualified names.
+    if (namespace_name == "scripting"sv && function_name.is_one_of("executeScript"sv, "insertCSS"sv, "removeCSS"sv)) {
+        auto qualified_name = MUST(String::formatted("scripting.{}", function_name));
+        ExtensionTabs::handle_request(*this, *extension, sender->navigable, sender->url, document_id, request_id, qualified_name, arguments_json);
+        return;
+    }
+
     auto answer = extension->handle_api_request(document_id, Extension::APIRequester::ExtensionPage, namespace_name, function_name, arguments_json);
-    if (namespace_name == "webRequest"sv)
+    if (namespace_name.is_one_of("webRequest"sv, "contentScripts"sv))
         ExtensionWebRequests::listeners_may_have_changed();
     if (namespace_name == "alarms"sv)
         extension->schedule_alarms();
@@ -2043,7 +2092,7 @@ void WebContentPage::did_send_extension_api_request(Web::HTML::CrossProcessId do
     case ExtensionAPIAnswer::Kind::Error:
         async_deliver_extension_api_response(document_id, {}, request_id, move(answer.value), {});
         break;
-    case ExtensionAPIAnswer::Kind::SendMessage: {
+    case ExtensionAPIAnswer::Kind::DeliverMessage: {
         send_extension_message(*extension, document_id, {}, extension_page_sender(*extension, *this, *sender), request_id, answer.value);
         break;
     }
@@ -2066,6 +2115,26 @@ void WebContentPage::did_send_extension_api_request(Web::HTML::CrossProcessId do
         async_deliver_extension_api_response(document_id, {}, request_id, {}, {});
         reload_extension_soon(*extension);
         break;
+    // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/dns/resolve
+    case ExtensionAPIAnswer::Kind::ResolveHost: {
+        // NB: The lookup goes through the resolver that the requests of the session use, so that the DNS settings of
+        //     the browser apply to it. A lookup that cannot start is one that found nothing.
+        auto on_resolved = [page = NonnullRefPtr { *this }, extension = extension.release_nonnull(), document_id, request_id, arguments_json = move(arguments_json)](Vector<ByteString> addresses) {
+            auto record = extension->dns_record(arguments_json, addresses);
+            if (!page->is_open())
+                return;
+            if (record.kind == ExtensionAPIAnswer::Kind::Result)
+                page->async_deliver_extension_api_response(document_id, {}, request_id, {}, move(record.value));
+            else
+                page->async_deliver_extension_api_response(document_id, {}, request_id, move(record.value), {});
+        };
+        auto instance = Application::request_server_manager().browser_instance(Application::default_session());
+        if (instance.is_error() || !instance.value()->ui_client().is_open())
+            on_resolved({});
+        else
+            instance.value()->ui_client().resolve_host(answer.value.to_byte_string(), move(on_resolved));
+        break;
+    }
     }
 }
 
@@ -2091,6 +2160,7 @@ void WebContentPage::did_send_content_script_api_request(Web::HTML::CrossProcess
     };
     // NB: The Hub refuses a storage area that the extension keeps from its content scripts.
     auto is_content_script_function = (namespace_name == "runtime"sv && function_name.is_one_of("sendMessage"sv, "connect"sv, "postPortMessage"sv, "disconnectPort"sv))
+        || (namespace_name == "i18n"sv && function_name == "getPreferredSystemLanguages"sv)
         || namespace_name.is_one_of("storage.local"sv, "storage.sync"sv, "storage.session"sv);
     if (!is_content_script_function) {
         respond(MUST(String::formatted("{}.{}() is not available to content scripts", namespace_name, function_name)), {});
@@ -2105,7 +2175,7 @@ void WebContentPage::did_send_content_script_api_request(Web::HTML::CrossProcess
     case ExtensionAPIAnswer::Kind::Error:
         respond(move(answer.value), {});
         break;
-    case ExtensionAPIAnswer::Kind::SendMessage:
+    case ExtensionAPIAnswer::Kind::DeliverMessage:
     case ExtensionAPIAnswer::Kind::Connect: {
         // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/MessageSender
         // NB: The Hub tells who sent the message from what it knows, never from what the process claims.
@@ -2132,7 +2202,8 @@ void WebContentPage::did_send_content_script_api_request(Web::HTML::CrossProcess
         ExtensionPorts::disconnect(*extension, { this, document_id, extension_uuid }, request_id, answer.port_id);
         break;
     case ExtensionAPIAnswer::Kind::Reload:
-        respond("runtime.reload() is not available to content scripts"_string, {});
+    case ExtensionAPIAnswer::Kind::ResolveHost:
+        respond(MUST(String::formatted("{}.{}() is not available to content scripts", namespace_name, function_name)), {});
         break;
     }
 }
@@ -2376,6 +2447,8 @@ void WebContentPage::did_reply_to_extension_event(Web::HTML::CrossProcessId docu
         return;
     if (ExtensionPorts::did_reply_to_connect(*this, document_id, content_script_extension_uuid, token, has_listeners))
         return;
+    if (!content_script_extension_uuid.has_value() && ExtensionActions::did_reply_to_click(*this, document_id, token, has_listeners))
+        return;
     auto it = pending_extension_messages().find(token);
     if (it == pending_extension_messages().end())
         return;
@@ -2408,9 +2481,9 @@ void WebContentPage::did_reply_to_extension_event(Web::HTML::CrossProcessId docu
     pending_extension_messages().remove(it);
 }
 
-void WebContentPage::did_inject_extension_content(Web::HTML::CrossProcessId document_id, u64 token, Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result_json)
+void WebContentPage::did_inject_extension_content(Web::HTML::CrossProcessId document_id, u64 token, Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result)
 {
-    ExtensionContentScripts::did_inject(*this, document_id, token, outcome, move(result_json));
+    ExtensionContentScripts::did_inject(*this, document_id, token, outcome, move(result));
 }
 
 // NB: For a file input, Element Send Keys selects the files listed in its text. The page running the command may read
@@ -3331,8 +3404,13 @@ void WebContentPage::did_change_background_color(Gfx::Color color)
 //     with a copy or paste shortcut, a click on a page control, or the browser's Paste command.
 void WebContentPage::did_insert_clipboard_item(Web::Clipboard::SystemClipboardItem item, String, Optional<Web::HTML::CrossProcessId> writing_document_id)
 {
-    if (!has_transient_user_activation())
-        return;
+    if (!has_transient_user_activation()) {
+        if (!m_traversable)
+            return;
+        auto view = m_traversable->view();
+        if (!view.has_value() || !view->is_running_clipboard_command_on(*this))
+            return;
+    }
 
     // A page writes only text, HTML and PNG data. Any other format can carry more, like a list of file URLs that the
     // next paste opens for the page. The internals object stands in for other applications, so tests write any format.
@@ -3843,6 +3921,34 @@ void WebContentPage::did_set_site_compatibility_data_for_testing(JsonValue data)
         return;
     }
     client().set_site_compatibility_data_for_testing(make_ref_counted<Web::SharedSiteCompatibilityData>(parsed_data.release_value()));
+}
+
+void WebContentPage::did_run_clipboard_command()
+{
+    if (!m_traversable)
+        return;
+    if (auto view = m_traversable->view(); view.has_value())
+        view->did_run_clipboard_command({}, *this);
+}
+
+void WebContentPage::did_request_copy_selection_for_testing()
+{
+    // NB: This stands in for the browser's Copy command.
+    if (!WebContentClient::renderers_may_synthesize_input_for_testing()) {
+        client().did_misbehave("did_request_copy_selection_for_testing"sv, "not a test"sv);
+        return;
+    }
+    view().copy_selection();
+}
+
+void WebContentPage::did_request_cut_selection_for_testing()
+{
+    // NB: This stands in for the browser's Cut command.
+    if (!WebContentClient::renderers_may_synthesize_input_for_testing()) {
+        client().did_misbehave("did_request_cut_selection_for_testing"sv, "not a test"sv);
+        return;
+    }
+    view().cut_selection();
 }
 
 void WebContentPage::did_request_paste_from_clipboard_for_testing()
@@ -4719,10 +4825,12 @@ void WebContentPage::did_change_title(Utf16String title)
     }
 }
 
-void WebContentPage::did_request_context_menu(Web::HTML::CrossProcessId local_root_id, Gfx::IntPoint content_position, Web::ContextMenuForInputEventsTarget for_input_events_target, Optional<Utf16String> misspelled_word, Optional<u64> text_fragment_generation_id)
+void WebContentPage::did_request_context_menu(Web::HTML::CrossProcessId local_root_id, Web::HTML::CrossProcessId navigable_id, Gfx::IntPoint content_position, Web::ContextMenuForInputEventsTarget for_input_events_target, Optional<Utf16String> misspelled_word, Optional<u64> text_fragment_generation_id)
 {
-    if (auto target = view_position(local_root_id, content_position); target.has_value())
+    if (auto target = view_position(local_root_id, content_position); target.has_value()) {
+        ExtensionMenus::page_will_request_context_menu(target->view, *this, navigable_id);
         target->view.did_request_page_context_menu({}, *this, target->position, for_input_events_target, move(misspelled_word), text_fragment_generation_id);
+    }
 }
 
 void WebContentPage::did_request_spelling_menu_action_for_testing(Web::SpellingMenuActionForTesting action, u32 guess_index)
@@ -4745,13 +4853,15 @@ void WebContentPage::did_request_page_translation_for_testing(String target_lang
     view().page_translation().translate_for_testing({}, move(target_language));
 }
 
-void WebContentPage::did_request_link_context_menu(Web::HTML::CrossProcessId local_root_id, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, ByteString, unsigned, Optional<u64> text_fragment_generation_id)
+void WebContentPage::did_request_link_context_menu(Web::HTML::CrossProcessId local_root_id, Web::HTML::CrossProcessId navigable_id, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, ByteString, unsigned, Optional<u64> text_fragment_generation_id)
 {
     auto verified_navigation = navigation_from_page(client(), move(navigation));
     if (!verified_navigation.has_value())
         return;
-    if (auto target = view_position(local_root_id, content_position); target.has_value())
-        target->view.did_request_link_context_menu({}, target->position, verified_navigation.release_value(), text_fragment_generation_id);
+    if (auto target = view_position(local_root_id, content_position); target.has_value()) {
+        ExtensionMenus::page_will_request_context_menu(target->view, *this, navigable_id);
+        target->view.did_request_link_context_menu({}, *this, target->position, verified_navigation.release_value(), text_fragment_generation_id);
+    }
 }
 
 void WebContentPage::did_generate_text_fragment_url(u64 request_id, Optional<URL::URL> url)
@@ -4759,7 +4869,7 @@ void WebContentPage::did_generate_text_fragment_url(u64 request_id, Optional<URL
     view().did_generate_text_fragment_url(request_id, move(url));
 }
 
-void WebContentPage::did_request_image_context_menu(Web::HTML::CrossProcessId local_root_id, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, ByteString, unsigned, bool image_can_be_copied, Optional<Web::HTML::PreparedNavigationDescriptor> link_navigation, Optional<String> image_mime_type)
+void WebContentPage::did_request_image_context_menu(Web::HTML::CrossProcessId local_root_id, Web::HTML::CrossProcessId navigable_id, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, ByteString, unsigned, bool image_can_be_copied, Optional<Web::HTML::PreparedNavigationDescriptor> link_navigation, Optional<String> image_mime_type)
 {
     auto verified_navigation = navigation_from_page(client(), move(navigation));
     if (!verified_navigation.has_value())
@@ -4768,11 +4878,13 @@ void WebContentPage::did_request_image_context_menu(Web::HTML::CrossProcessId lo
     Optional<Web::HTML::PreparedNavigationDescriptor> verified_link_navigation;
     if (link_navigation.has_value())
         verified_link_navigation = navigation_from_page(client(), link_navigation.release_value());
-    if (auto target = view_position(local_root_id, content_position); target.has_value())
+    if (auto target = view_position(local_root_id, content_position); target.has_value()) {
+        ExtensionMenus::page_will_request_context_menu(target->view, *this, navigable_id);
         target->view.did_request_image_context_menu({}, *this, target->position, verified_navigation.release_value(), image_can_be_copied, move(verified_link_navigation), move(image_mime_type));
+    }
 }
 
-void WebContentPage::did_request_media_context_menu(Web::HTML::CrossProcessId local_root_id, Gfx::IntPoint content_position, ByteString, unsigned, Web::MediaContextMenu menu, Optional<Web::HTML::PreparedNavigationDescriptor> navigation)
+void WebContentPage::did_request_media_context_menu(Web::HTML::CrossProcessId local_root_id, Web::HTML::CrossProcessId navigable_id, Gfx::IntPoint content_position, ByteString, unsigned, Web::MediaContextMenu menu, Optional<Web::HTML::PreparedNavigationDescriptor> navigation)
 {
     Optional<Web::HTML::PreparedNavigationDescriptor> verified_navigation;
     if (navigation.has_value()) {
@@ -4780,8 +4892,10 @@ void WebContentPage::did_request_media_context_menu(Web::HTML::CrossProcessId lo
         if (!verified_navigation.has_value())
             return;
     }
-    if (auto target = view_position(local_root_id, content_position); target.has_value())
+    if (auto target = view_position(local_root_id, content_position); target.has_value()) {
+        ExtensionMenus::page_will_request_context_menu(target->view, *this, navigable_id);
         target->view.did_request_media_context_menu({}, *this, target->position, move(menu), move(verified_navigation));
+    }
 }
 
 void WebContentPage::did_get_highlighted_source(String html)

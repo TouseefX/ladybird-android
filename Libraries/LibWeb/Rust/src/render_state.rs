@@ -17,7 +17,7 @@ use crate::layout::ArenaHandle;
 use std::cell::{Cell, RefCell};
 
 mod clock;
-mod devtools;
+pub(crate) mod devtools;
 mod document_host;
 mod owner;
 pub(crate) use owner::{
@@ -64,8 +64,7 @@ impl RenderState {
     ) -> Self {
         let owner::StateSeed { shared } = seed;
         let mut arena = Box::new(ArenaHandle::new());
-        let mut engine = Box::new(crate::css::style::StyleEngine::new());
-        engine.share_process_style(std::sync::Arc::clone(process_style));
+        let mut engine = Box::new(crate::css::style::StyleEngine::with_process_style(process_style));
         engine.share_style_layout_pool(style_layout_pool.clone());
         engine.share_element_random_base_values_exist(shared.element_random_base_values_exist);
         engine.share_declaration_block_versions(shared.declaration_block_versions);

@@ -30,6 +30,16 @@
     report(`i18n.getMessage("price"): ${browser.i18n.getMessage("price")}`);
     report(`i18n.getMessage("@@extension_id"): ${browser.i18n.getMessage("@@extension_id")}`);
     report(`i18n.getMessage("missing"): "${browser.i18n.getMessage("missing")}"`);
+    const acceptLanguages = await browser.i18n.getAcceptLanguages();
+    report(
+        `i18n.getAcceptLanguages(): ${acceptLanguages.length > 0 && acceptLanguages.join() === navigator.languages.join()}, a copy: ${acceptLanguages !== navigator.languages}`
+    );
+    const systemLanguages = await browser.i18n.getPreferredSystemLanguages();
+    report(
+        `i18n.getPreferredSystemLanguages(): ${JSON.stringify(systemLanguages)}, runtime.getVersion(): ${browser.runtime.getVersion()}`
+    );
+    const chromeLanguages = await new Promise(resolve => chrome.i18n.getAcceptLanguages(resolve));
+    report(`chrome.i18n.getAcceptLanguages(callback): ${chromeLanguages.join() === navigator.languages.join()}`);
 
     const info = await browser.runtime.getPlatformInfo();
     report(`runtime.getPlatformInfo(): ${typeof info.os} ${typeof info.arch}`);
@@ -81,6 +91,10 @@
     // NB: The Hub answers in order, so it refused the listener before it answers this.
     await browser.runtime.sendMessage({ kind: "ping" });
     report(`webRequest hasListener() after the Hub refuses: ${onBeforeRequest.hasListener(listener)}`);
+
+    report(
+        `background page sees a color scheme change: ${await browser.runtime.sendMessage({ kind: "colorSchemeChange" })}`
+    );
 
     // NB: The API does not use the built-ins of the page, which the page can change.
     delete Array.prototype[Symbol.iterator];

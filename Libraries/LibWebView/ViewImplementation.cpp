@@ -35,6 +35,7 @@
 #include <LibWebView/CrashReportOutbox.h>
 #include <LibWebView/CrashReportReview.h>
 #include <LibWebView/ExtensionActions.h>
+#include <LibWebView/ExtensionMenus.h>
 #include <LibWebView/ExtensionTabs.h>
 #include <LibWebView/ExtensionWebNavigation.h>
 #include <LibWebView/HelperProcess.h>
@@ -159,6 +160,7 @@ ViewImplementation::~ViewImplementation()
 {
     ExtensionTabs::view_will_close(*this);
     ExtensionActions::view_will_close(*this);
+    ExtensionMenus::view_will_close(*this);
     ExtensionWebNavigation::view_will_close(*this);
     stop_counting_as_owned_view();
     Application::the().view_will_be_destroyed(view_id());
@@ -1590,12 +1592,20 @@ static bool is_activation_triggering_input_event(Web::InputEvent const& event)
     return false;
 }
 
-// NB: The shortcut matches the one EventHandler pastes on.
+// NB: The shortcuts match the ones EventHandler pastes on.
 static bool is_paste_shortcut(Web::InputEvent const& event)
 {
     auto const* key_event = event.get_pointer<Web::KeyEvent>();
-    if (!key_event || key_event->type != Web::KeyEvent::Type::KeyDown || key_event->key != Web::UIEvents::KeyCode::Key_V
-        || (key_event->modifiers & Web::UIEvents::Mod_PlatformCtrl) == 0)
+    if (!key_event || key_event->type != Web::KeyEvent::Type::KeyDown)
+        return false;
+
+    auto held = key_event->modifiers & (Web::UIEvents::Mod_Alt | Web::UIEvents::Mod_Ctrl | Web::UIEvents::Mod_Shift | Web::UIEvents::Mod_Super);
+    if (key_event->key == Web::UIEvents::KeyCode::Key_Insert && held == Web::UIEvents::Mod_Shift)
+        return true;
+    if (key_event->key == Web::UIEvents::KeyCode::Key_Paste && held == 0)
+        return true;
+
+    if (key_event->key != Web::UIEvents::KeyCode::Key_V || (key_event->modifiers & Web::UIEvents::Mod_PlatformCtrl) == 0)
         return false;
 
 #if defined(AK_OS_MACOS)
@@ -2455,31 +2465,17 @@ NonnullRefPtr<Core::Promise<ByteString>> ViewImplementation::selected_text()
     auto request_id = m_next_selection_request_id++;
     m_pending_selected_text_requests.set(request_id, promise);
     auto& host = focused_navigable_host();
+    m_selection_request_pages.set(request_id, host.id());
     host.async_get_selected_text(request_id);
     return promise;
 }
 
-void ViewImplementation::did_receive_selected_text(Badge<WebContentPage>, u64 request_id, ByteString selection)
+void ViewImplementation::did_receive_selected_text(Badge<WebContentPage>, WebContentPage const& answering_page, u64 request_id, ByteString selection)
 {
-    auto promise = m_pending_selected_text_requests.take(request_id);
-    if (!promise.has_value())
+    if (m_selection_request_pages.get(request_id) != answering_page.id())
         return;
-    promise.value()->resolve(move(selection));
-}
-
-NonnullRefPtr<Core::Promise<ByteString>> ViewImplementation::cut_selected_text()
-{
-    auto promise = Core::Promise<ByteString>::construct();
-    auto request_id = m_next_selection_request_id++;
-    m_pending_cut_selected_text_requests.set(request_id, promise);
-    auto& host = focused_navigable_host();
-    host.async_cut_selected_text(request_id);
-    return promise;
-}
-
-void ViewImplementation::did_cut_selected_text(Badge<WebContentPage>, u64 request_id, ByteString selection)
-{
-    auto promise = m_pending_cut_selected_text_requests.take(request_id);
+    m_selection_request_pages.remove(request_id);
+    auto promise = m_pending_selected_text_requests.take(request_id);
     if (!promise.has_value())
         return;
     promise.value()->resolve(move(selection));
@@ -2501,6 +2497,7 @@ NonnullRefPtr<Core::Promise<Optional<DictionaryLookup>>> ViewImplementation::sel
     auto request_id = m_next_selection_request_id++;
     m_pending_selected_text_for_lookup_requests.set(request_id, promise);
     auto& host = focused_navigable_host();
+    m_selection_request_pages.set(request_id, host.id());
     host.async_get_selected_text_for_lookup(request_id);
 
     return promise->map<Optional<DictionaryLookup>>([](auto& lookup) -> Optional<DictionaryLookup> {
@@ -2517,8 +2514,11 @@ NonnullRefPtr<Core::Promise<Optional<DictionaryLookup>>> ViewImplementation::sel
     });
 }
 
-void ViewImplementation::did_receive_selected_text_for_lookup(Badge<WebContentPage>, u64 request_id, Optional<DictionaryLookup> lookup)
+void ViewImplementation::did_receive_selected_text_for_lookup(Badge<WebContentPage>, WebContentPage const& answering_page, u64 request_id, Optional<DictionaryLookup> lookup)
 {
+    if (m_selection_request_pages.get(request_id) != answering_page.id())
+        return;
+    m_selection_request_pages.remove(request_id);
     auto promise = m_pending_selected_text_for_lookup_requests.take(request_id);
     if (!promise.has_value())
         return;
@@ -3886,6 +3886,45 @@ WebContentPage& ViewImplementation::focused_navigable_host() const
     return host ? *host : page();
 }
 
+void ViewImplementation::copy_selection()
+{
+    auto& host = focused_navigable_host();
+    begin_clipboard_command(host);
+    host.async_copy_selection();
+}
+
+void ViewImplementation::cut_selection()
+{
+    auto& host = focused_navigable_host();
+    begin_clipboard_command(host);
+    host.async_cut_selection();
+}
+
+// NB: A page runs its commands in the order they were sent, and reports each one it ran, so the earliest command of a
+//     page is the one it reports next. An expired command stays until then, for its report not to end a later one.
+void ViewImplementation::begin_clipboard_command(WebContentPage& host)
+{
+    m_clipboard_commands_in_flight.remove_all_matching([](auto const& command) { return !command.host->is_open(); });
+    m_clipboard_commands_in_flight.append({ host, MonotonicTime::now() });
+}
+
+// NB: The user asked for the command, so the page may write the clipboard until it has run it, however long it is busy
+//     first, up to the bound on the delivery of input.
+bool ViewImplementation::is_running_clipboard_command_on(WebContentPage const& page) const
+{
+    auto now = MonotonicTime::now();
+    return any_of(m_clipboard_commands_in_flight, [&](auto const& command) {
+        return command.host.ptr() == &page && now - command.sent_at < longest_user_activation_delivery;
+    });
+}
+
+void ViewImplementation::did_run_clipboard_command(Badge<WebContentPage>, WebContentPage const& page)
+{
+    auto index = m_clipboard_commands_in_flight.find_first_index_if([&](auto const& command) { return command.host.ptr() == &page; });
+    if (index.has_value())
+        m_clipboard_commands_in_flight.remove(*index);
+}
+
 void ViewImplementation::paste_from_clipboard(Web::Clipboard::PasteMode paste_mode)
 {
     // The user asked the browser to paste, which hands the page the system clipboard data.
@@ -3992,6 +4031,7 @@ void ViewImplementation::set_page_mute_state(Web::HTML::MuteState mute_state)
     traversable().for_each_hosting_page([&](WebContentPage& page) {
         page.client().set_audio_playback_mute_state(page.id(), m_mute_state);
     });
+    ExtensionTabs::view_did_change(*this);
 }
 
 void ViewImplementation::update_audibility()
@@ -4176,6 +4216,7 @@ void ViewImplementation::update_zoom()
     traversable().for_each_hosting_page([&](WebContentPage& page) {
         page.async_set_zoom_level(m_zoom_level);
     });
+    ExtensionTabs::view_did_change(*this);
 }
 
 void ViewImplementation::apply_zoom_for_current_host()
@@ -4686,6 +4727,9 @@ void ViewImplementation::prepare_page_for_navigable(WebContentPage& page)
     if (auto focused_navigable_id = traversable().focused_navigable_id(); focused_navigable_id.has_value())
         page.async_set_focused_navigable(*focused_navigable_id);
     page.async_set_document_cookie_version_buffer(m_document_cookie_version_buffer);
+    // NB: Nothing ever renders a background page, in any process that hosts its documents.
+    if (m_is_extension_background_page)
+        page.async_set_page_is_never_rendered(true);
     if (m_debugger_is_attached)
         page.async_attach_debugger();
     // The page's sound plays while it hosts the tab's documents, unless the tab is muted.
@@ -4709,11 +4753,11 @@ void ViewImplementation::prepare_page_for_tab(WebContentPage& page)
     if (m_is_extension_background_page)
         page.async_set_top_level_traversable_is_closable_by_script(false);
     if (m_is_extension_background_page)
-        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::BackgroundPage, {});
+        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::BackgroundPage, {}, ExtensionTabs::window_id_of(*this));
     else if (m_is_extension_popup)
-        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::Popup, {});
+        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::Popup, {}, ExtensionTabs::window_id_of(*this));
     else if (ExtensionTabs::is_tab(*this))
-        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::Tab, view_id());
+        page.async_set_extension_view(Web::WebExtensions::ExtensionViewType::Tab, view_id(), ExtensionTabs::window_id_of(*this));
     Application::the().update_compositor_context_scales_frames_to_fit(page.compositor_context_id(), m_scales_frames_to_fit);
     page.async_set_viewport(viewport_size(), m_device_pixel_ratio, m_is_fullscreen);
     Application::the().update_compositor_viewport(page.compositor_context_id(), viewport_size().to_type<int>(), m_device_pixel_ratio);
@@ -6259,10 +6303,11 @@ ErrorOr<LexicalPath> ViewImplementation::dump_gc_graph()
     return path;
 }
 
-void ViewImplementation::send_context_menu_request(ContextMenuRequest request, Gfx::IntPoint content_position)
+void ViewImplementation::send_context_menu_request(ContextMenuRequest request, Gfx::IntPoint content_position, Optional<String> const& selected_text, Optional<Web::PageId> selection_page)
 {
     request.widget_position = to_widget_position(content_position);
     request.can_inspect_element = static_cast<bool>(on_inspect_element_request);
+    request.extension_menus = ExtensionMenus::menus_for(*this, request, selected_text, selection_page);
     did_request_context_menu(move(request));
 }
 
@@ -6352,8 +6397,8 @@ void ViewImplementation::reject_pending_selection_requests()
 
     reject_requests(m_pending_selected_text_requests);
     reject_requests(m_pending_selected_text_for_lookup_requests);
+    m_selection_request_pages.clear();
     reject_requests(m_pending_select_word_for_dictionary_lookup_requests);
-    reject_requests(m_pending_cut_selected_text_requests);
 }
 
 SpellChecker::DocumentTag ViewImplementation::spell_document_tag()
@@ -6569,18 +6614,21 @@ void ViewImplementation::did_request_page_context_menu(Badge<WebContentPage>, We
     update_context_menu_misspelling(move(misspelled_word), [weak_this, request_id, content_position, for_input_events_target, makes_link_to_highlight] {
         if (!weak_this || request_id != weak_this->m_context_menu_request_id)
             return;
-        weak_this->request_context_menu_dictionary_lookup([weak_this, request_id, content_position, for_input_events_target, makes_link_to_highlight](auto const& lookup) {
+        // NB: The selected text that extensions see is from the page that the request for it went to, not the page that
+        //     is focused when the answer arrives.
+        auto lookup_page = weak_this->focused_navigable_host().id();
+        weak_this->request_context_menu_dictionary_lookup([weak_this, request_id, content_position, for_input_events_target, makes_link_to_highlight, lookup_page](auto const& lookup) {
             if (!weak_this || request_id != weak_this->m_context_menu_request_id)
                 return;
 
-            auto open_menu = [weak_this, request_id, content_position, for_input_events_target, lookup, makes_link_to_highlight](Optional<String> selected_text) {
+            auto open_menu = [weak_this, request_id, content_position, for_input_events_target, lookup, makes_link_to_highlight](Optional<String> selected_text, Web::PageId selection_page) {
                 if (!weak_this || request_id != weak_this->m_context_menu_request_id)
                     return;
 
                 ContextMenuRequest request;
                 request.kind = ContextMenuKind::Page;
                 request.is_editable = for_input_events_target == Web::ContextMenuForInputEventsTarget::Yes;
-                request.selected_text = move(selected_text);
+                request.selected_text = selected_text;
                 request.dictionary_lookup = lookup;
                 if (lookup.has_value() && weak_this->on_request_dictionary_lookup)
                     request.dictionary_lookup_position = weak_this->to_widget_position(lookup->baseline_origin.value_or(content_position));
@@ -6589,32 +6637,48 @@ void ViewImplementation::did_request_page_context_menu(Badge<WebContentPage>, We
                 request.misspelled_word = weak_this->m_context_menu_misspelled_word;
                 request.spelling_guesses = weak_this->m_spelling_guesses;
                 request.makes_link_to_highlight = makes_link_to_highlight;
-                weak_this->send_context_menu_request(move(request), content_position);
+                weak_this->send_context_menu_request(move(request), content_position, selected_text, selection_page);
             };
 
             if (lookup.has_value()) {
-                open_menu(lookup->text);
+                open_menu(lookup->text, lookup_page);
                 return;
             }
 
-            weak_this->selected_text_with_whitespace_collapsed()->when_resolved([open_menu = move(open_menu)](auto& selected_text) mutable {
-                open_menu(selected_text);
+            auto selection_page = weak_this->focused_navigable_host().id();
+            weak_this->selected_text_with_whitespace_collapsed()->when_resolved([open_menu = move(open_menu), selection_page](auto& selected_text) mutable {
+                open_menu(selected_text, selection_page);
             });
         });
     });
 }
 
-void ViewImplementation::did_request_link_context_menu(Badge<WebContentPage>, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, Optional<u64> text_fragment_generation_id)
+void ViewImplementation::did_request_link_context_menu(Badge<WebContentPage>, WebContentPage& requesting_page, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor navigation, Optional<u64> text_fragment_generation_id)
 {
     request_text_fragment_url(text_fragment_generation_id);
     prepare_inspect_element(content_position);
-    ++m_context_menu_request_id;
+
+    auto request_id = ++m_context_menu_request_id;
 
     ContextMenuRequest request;
     request.kind = ContextMenuKind::Link;
     request.link_navigation = move(navigation);
     request.makes_link_to_highlight = text_fragment_generation_id.has_value();
-    send_context_menu_request(move(request), content_position);
+    // NB: Extensions see the text that is selected in a link too, while the menu of the link itself does not offer it.
+    //     The menu waits for it only if an extension may show an item for it, and only from the page that asked for the
+    //     menu, which holds the link.
+    if (!ExtensionMenus::shows_selection_items(*this) || &focused_navigable_host() != &requesting_page) {
+        send_context_menu_request(move(request), content_position);
+        return;
+    }
+    auto open_menu = [weak_this = make_weak_ptr(), request_id, request = move(request), content_position, selection_page = requesting_page.id()](Optional<String> selected_text) mutable {
+        if (!weak_this || request_id != weak_this->m_context_menu_request_id)
+            return;
+        weak_this->send_context_menu_request(move(request), content_position, selected_text, selection_page);
+    };
+    selected_text_with_whitespace_collapsed()
+        ->when_resolved([open_menu](auto& selected_text) mutable { open_menu(selected_text); })
+        .when_rejected([open_menu](auto&) mutable { open_menu({}); });
 }
 
 void ViewImplementation::download_url(URL::URL const& url, PromptForPath prompt_for_path, Optional<String> const& image_mime_type)

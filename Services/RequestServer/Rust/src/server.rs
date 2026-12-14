@@ -15,7 +15,7 @@ use std::net::IpAddr;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use libdns_rust::resolver::LookupOptions;
+use libdns_rust::resolver::{LookupOptions, ServerTransport};
 use libhttp_rust::disk_cache::DiskCache;
 use libhttp_rust::header::Header;
 use libhttp_rust::http::{is_forbidden_method, is_header_name, is_header_value, is_method};
@@ -35,7 +35,7 @@ use crate::client::{Client, PendingWebSocket, post};
 use crate::curl::Multi;
 use crate::curl_sys::CURL;
 use crate::debug::{REQUESTSERVER_DEBUG, REQUESTSERVER_WIRE_DEBUG};
-use crate::dns::{DnsSettings, Resolver};
+use crate::dns::{self, DnsSettings, Resolver};
 use crate::ipc_types::{
     HTTP_Cookie_IncludeCredentials, HTTP_Cookie_PartitionContext, HTTP_Header, HTTP_Proxy, HTTP_ProxyType,
     IPC_TransportHandle, RequestServer_IsPrivate, RequestServer_RequestType, RequestServer_SiteBinding,
@@ -670,13 +670,61 @@ impl Server {
                 let mut settings = self.dns_settings.borrow().clone();
                 settings.server_hostname = Some(String::from_utf8_lossy(&server.host_or_address.0).into_owned());
                 settings.port = server.port;
-                settings.use_dns_over_tls = server.use_tls;
+                settings.transport = if server.use_tls {
+                    ServerTransport::Tls
+                } else {
+                    ServerTransport::Udp
+                };
+                settings.https_path = String::new();
                 settings.validate_dnssec_locally = server.validate_dnssec_locally;
                 if settings == *self.dns_settings.borrow() {
                     return;
                 }
                 *self.dns_settings.borrow_mut() = settings;
                 self.reset_resolvers();
+            }
+            Message::SetDnsOverHttpsServer(server) => {
+                let mut settings = self.dns_settings.borrow().clone();
+                settings.server_hostname = Some(String::from_utf8_lossy(&server.host_or_address.0).into_owned());
+                settings.port = server.port;
+                settings.transport = ServerTransport::Https;
+                settings.https_path = String::from_utf8_lossy(&server.path.0).into_owned();
+                settings.validate_dnssec_locally = server.validate_dnssec_locally;
+                if settings == *self.dns_settings.borrow() {
+                    return;
+                }
+                *self.dns_settings.borrow_mut() = settings;
+                self.reset_resolvers();
+            }
+            Message::SetDnsExceptions(message) => {
+                let domains: Vec<String> = message
+                    .domains
+                    .iter()
+                    .map(|domain| String::from_utf8_lossy(&domain.0).into_owned())
+                    .collect();
+                if domains == self.dns_settings.borrow().system_resolver_domains {
+                    return;
+                }
+                self.dns_settings.borrow_mut().system_resolver_domains = domains;
+                self.reset_resolvers();
+            }
+            Message::DetectDnsServer(message) => {
+                let detection_id = message.detection_id;
+                let host = String::from_utf8_lossy(&message.host.0).into_owned();
+                let port = message.port;
+                // Preserve local name overrides during detection.
+                let loopback_domains = self.dns_settings.borrow().loopback_domains.clone();
+                let this = Rc::downgrade(self);
+                tokio::task::spawn_local(async move {
+                    let Some(this) = this.upgrade() else {
+                        return;
+                    };
+                    let server = dns::detect_server(&this, &host, port, &loopback_domains).await;
+                    this.post_to_control(request_server_control_client::messages::DetectedDnsServer {
+                        detection_id,
+                        server: ByteString(server.unwrap_or_default().into_bytes()),
+                    });
+                });
             }
             Message::SetUseSystemDns(_) => {
                 self.dns_settings.borrow_mut().server_hostname = None;
@@ -887,11 +935,13 @@ impl Server {
                     }
                 }
             }
-            Message::StopRequest(request) => {
-                let request = client.requests.borrow_mut().remove(&request.request_id);
+            Message::StopRequest(message) => {
+                let request = client.requests.borrow_mut().remove(&message.request_id);
                 // NB: A request that another client adopted goes on.
                 if let Some(request) = request.as_ref().filter(|request| Rc::strong_count(request) == 1) {
-                    request.borrow_mut().report_web_request_stopped();
+                    request
+                        .borrow_mut()
+                        .report_web_request_stopped(message.follows_redirect);
                 }
                 if let Some(transfer_lease) = request.as_ref().and_then(|request| request.borrow().transfer_lease()) {
                     self.transfer_leases.borrow_mut().remove(&transfer_lease);
@@ -1056,8 +1106,13 @@ impl Server {
     fn websocket_connect(self: &Rc<Self>, client: &Rc<Client>, connect: request_server::messages::WebsocketConnect) {
         let websocket_id = connect.websocket_id;
 
+        // NB: A WebSocket that was closed while its hosts were looked up keeps its ID until the lookup ends.
         if client.pending_websockets.borrow().contains(&websocket_id)
             || client.websockets.borrow().contains_key(&websocket_id)
+            || client
+                .websocket_lookup_web_requests
+                .borrow()
+                .contains_key(&websocket_id)
         {
             client.did_misbehave("reused live WebSocket ID");
             return;
@@ -1425,7 +1480,7 @@ impl Server {
         for request in requests.values() {
             // NB: A request that another client adopted goes on.
             if Rc::strong_count(request) == 1 {
-                request.borrow_mut().report_web_request_stopped();
+                request.borrow_mut().report_web_request_stopped(false);
             }
         }
         drop(requests);
@@ -1433,6 +1488,7 @@ impl Server {
         drop(revalidation_requests);
         // NB: The extensions that saw the request of a WebSocket that did not connect yet learn that it stopped.
         client.pending_websockets.borrow_mut().clear();
+        client.stop_lookup_web_requests(self);
         let waiting_websockets: Vec<u64> = client
             .websocket_cookie_requests
             .borrow()

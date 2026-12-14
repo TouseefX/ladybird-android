@@ -27,17 +27,14 @@
 #include <LibWeb/CSS/FontLoading.h>
 #include <LibWeb/CSS/Parser/Parser.h>
 #include <LibWeb/CSS/StyleComputer.h>
+#include <LibWeb/CSS/StyleEngineInput.h>
 #include <LibWeb/CSS/StyleSheetState.h>
 #include <LibWeb/CSS/StyleValues/CalculatedStyleValue.h>
 #include <LibWeb/CSS/StyleValues/ComputationContext.h>
-#include <LibWeb/CSS/StyleValues/CustomIdentStyleValue.h>
-#include <LibWeb/CSS/StyleValues/FontSourceStyleValue.h>
-#include <LibWeb/CSS/StyleValues/FontStyleStyleValue.h>
 #include <LibWeb/CSS/StyleValues/NumberStyleValue.h>
 #include <LibWeb/CSS/StyleValues/PercentageStyleValue.h>
-#include <LibWeb/CSS/StyleValues/StringStyleValue.h>
 #include <LibWeb/CSS/StyleValues/StyleValueList.h>
-#include <LibWeb/CSS/StyleValues/UnicodeRangeStyleValue.h>
+#include <LibWeb/CSS/StyleValues/URLStyleValue.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/HTML/Scripting/Agent.h>
 #include <LibWeb/HTML/Scripting/Environments.h>
@@ -54,20 +51,18 @@ static Vector<FontLoader::Source> loadable_sources_from_style_value(StyleValue c
 {
     Vector<FontLoader::Source> sources;
     auto add_source = [&](StyleValue const& source_value) {
-        auto const& font_source = source_value.as_font_source();
-        font_source.source().visit(
-            [&](FontSourceStyleValue::Local const& local) {
-                sources.append(string_from_style_value(local.name));
-            },
-            [&](URL const& url) {
-                // In order to avoid conflicts with the old WinIE style of @font-face, if there is no format specified,
-                // we check to see if the URL ends with .eot. We will not try to load those.
-                // This matches the behavior of other engines (Blink, WebKit).
-                auto format = font_source.format();
-                if (format.has_value() ? !font_format_is_supported(*format) : Utf16View { url.url() }.ends_with(".eot"sv))
-                    return;
-                sources.append(url);
-            });
+        auto const& font_source = *source_value.rust_style_value_data()->font_source._0;
+        if (font_source.is_local) {
+            sources.append(string_from_style_value(StyleValue::wrap_rust_child(font_source.local_name)));
+            return;
+        }
+        // In order to avoid conflicts with the old WinIE style of @font-face, if there is no format specified,
+        // we check to see if the URL ends with .eot. We will not try to load those.
+        // This matches the behavior of other engines (Blink, WebKit).
+        auto url = url_from_rust_data(font_source.url, font_source.url_type, font_source.url_modifiers);
+        if (font_source.has_format ? !font_format_is_supported(css_string_from_rust(&font_source.format)) : Utf16View { url.url() }.ends_with(".eot"sv))
+            return;
+        sources.append(move(url));
     };
 
     if (value.is_font_source()) {
@@ -142,7 +137,7 @@ static int compute_slope(StyleValue const& value)
     if (value.to_keyword() == Keyword::Auto || value.to_keyword() == Keyword::Normal)
         return 0;
 
-    return StyleComputer::compute_font_style(value)->as_font_style().to_font_slope();
+    return StyleComputer::font_slope(StyleComputer::compute_font_style(value));
 }
 
 static int compute_one_width(StyleValue const& value)
@@ -789,8 +784,12 @@ WebIDL::ExceptionOr<void> FontFaceState::set_descriptor(DescriptorID descriptor,
     if (!value)
         return WebIDL::SyntaxError::create(Utf16String::formatted("FontFace.{} setter: Invalid descriptor value", font_face_attributes[attribute_index(descriptor)].name));
 
-    if (m_css_font_face_rule_identity.has_value())
-        TRY(cssom_rule().descriptors()->set_property(to_string(descriptor), string, {}));
+    if (m_css_font_face_rule_identity.has_value()) {
+        auto& rule = cssom_rule();
+        flush_deferred_style_change_events_for_rule(rule);
+        RustDescriptorBlock { Parser::ValueParserFFI::rust_descriptor_block_retain(rule.native_rule().payload().descriptors) }.set(DescriptorNameAndID::from_id(descriptor), *value);
+        rule.handle_descriptor_change(descriptor == DescriptorID::Src, first_is_one_of(descriptor, DescriptorID::FontFamily, DescriptorID::FontStyle, DescriptorID::FontWeight, DescriptorID::FontWidth));
+    }
 
     auto registered_font_computer = [&] -> Optional<FontComputer&> {
         if (!should_be_registered_with_font_computer())
@@ -847,8 +846,10 @@ void FontFaceState::apply_descriptor(DescriptorID descriptor, StyleValue const& 
         auto const& ranges = value.as_value_list().values();
         m_unicode_ranges.clear_with_capacity();
         m_unicode_ranges.ensure_capacity(ranges.size());
-        for (auto const& range : ranges)
-            m_unicode_ranges.unchecked_append(range->as_unicode_range().unicode_range());
+        for (auto const& range : ranges) {
+            auto const& data = range->rust_style_value_data()->unicode_range;
+            m_unicode_ranges.unchecked_append(Gfx::UnicodeRange(data.min_code_point, data.max_code_point));
+        }
         break;
     }
     case DescriptorID::SizeAdjust: {

@@ -266,8 +266,8 @@ public:
     EventResult handle_drag_and_drop_event(DragEvent::Type, DevicePixelPoint, DevicePixelPoint screen_position, unsigned button, unsigned buttons, unsigned modifiers, Vector<HTML::SelectedFile> files);
     EventResult handle_pinch_event(DevicePixelPoint point, unsigned modifiers, double scale);
 
-    EventResult handle_keydown(UIEvents::KeyCode, unsigned modifiers, u32 code_point, bool repeat, bool should_insert_text, bool async_scroll_performed_default_action = false, ReadonlySpan<TextEditingCommand> editing_commands = {}, bool native_editing_binding_resolved = false, Optional<u64> user_input_scroll_count_with_nothing_to_scroll = {}, UIEvents::KeyCode physical_key = UIEvents::KeyCode::Key_Invalid);
-    EventResult handle_keyup(UIEvents::KeyCode, unsigned modifiers, u32 code_point, bool repeat, UIEvents::KeyCode physical_key = UIEvents::KeyCode::Key_Invalid);
+    EventResult handle_keydown(UIEvents::KeyCode, unsigned modifiers, u32 code_point, bool repeat, bool should_insert_text, bool async_scroll_performed_default_action = false, ReadonlySpan<TextEditingCommand> editing_commands = {}, bool native_editing_binding_resolved = false, Optional<u64> user_input_scroll_count_with_nothing_to_scroll = {}, UIEvents::KeyCode physical_key = UIEvents::KeyCode::Key_Invalid, UIEvents::KeyCode unmodified_key = UIEvents::KeyCode::Key_Invalid);
+    EventResult handle_keyup(UIEvents::KeyCode, unsigned modifiers, u32 code_point, bool repeat, UIEvents::KeyCode physical_key = UIEvents::KeyCode::Key_Invalid, UIEvents::KeyCode unmodified_key = UIEvents::KeyCode::Key_Invalid);
 
     void handle_gamepad_connected(Gamepad::GamepadDescription const&);
     void handle_gamepad_updated(Gamepad::GamepadState const&);
@@ -289,17 +289,25 @@ public:
     bool top_level_traversable_is_closable_by_script() const { return m_top_level_traversable_is_closable_by_script; }
     void set_top_level_traversable_is_closable_by_script(bool closable) { m_top_level_traversable_is_closable_by_script = closable; }
 
+    // The browser never renders some pages that it keeps open for itself, so their documents are hidden for good, and
+    // have no rendering opportunities that would evaluate their media queries.
+    bool is_never_rendered() const { return m_is_never_rendered; }
+    void set_is_never_rendered(bool is_never_rendered) { m_is_never_rendered = is_never_rendered; }
+
     // The popup of a WebExtension's toolbar button is browser UI, which script of the popup can always close, and
     // which the browser sizes to fit its content, as the page tells it.
     bool is_extension_popup() const { return m_extension_view_type == WebExtensions::ExtensionViewType::Popup; }
 
-    // What the browser shows the page in, as the pages of an extension see it, and the ID of the tab, if it is one.
+    // What the browser shows the page in, as the pages of an extension see it, the ID of the tab, if it is one, and the
+    // ID of the window that it is in, or for a page in no tab, the window that it acts from, if there is one.
     WebExtensions::ExtensionViewType extension_view_type() const { return m_extension_view_type; }
     Optional<u64> extension_tab_id() const { return m_extension_tab_id; }
-    void set_extension_view(WebExtensions::ExtensionViewType type, Optional<u64> tab_id)
+    Optional<u64> extension_window_id() const { return m_extension_window_id; }
+    void set_extension_view(WebExtensions::ExtensionViewType type, Optional<u64> tab_id, Optional<u64> window_id)
     {
         m_extension_view_type = type;
         m_extension_tab_id = tab_id;
+        m_extension_window_id = window_id;
     }
 
     bool should_block_pop_ups() const { return m_should_block_pop_ups; }
@@ -586,7 +594,7 @@ public:
     void copy_context_menu_image();
 
     using MediaContextMenu = Web::MediaContextMenu;
-    void did_request_media_context_menu(UniqueNodeID media_id, HTML::CrossProcessId local_root_id, CSSPixelPoint, ByteString const& target, unsigned modifiers, MediaContextMenu const&, Optional<HTML::PreparedNavigationDescriptor>);
+    void did_request_media_context_menu(UniqueNodeID media_id, HTML::CrossProcessId local_root_id, HTML::CrossProcessId navigable_id, CSSPixelPoint, ByteString const& target, unsigned modifiers, MediaContextMenu const&, Optional<HTML::PreparedNavigationDescriptor>);
     void toggle_media_play_state();
     void toggle_media_mute_state();
     void toggle_media_loop_state();
@@ -739,8 +747,10 @@ private:
 
     bool m_is_scripting_enabled { true };
     bool m_top_level_traversable_is_closable_by_script { true };
+    bool m_is_never_rendered { false };
     WebExtensions::ExtensionViewType m_extension_view_type { WebExtensions::ExtensionViewType::None };
     Optional<u64> m_extension_tab_id;
+    Optional<u64> m_extension_window_id;
     bool m_should_block_pop_ups { true };
     bool m_enable_autoscroll { true };
     bool m_enable_primary_paste { true };
@@ -1042,10 +1052,10 @@ public:
     // The node an assistive technology should treat as focused: the focused element, or the document element once
     // nothing in the document is focused.
     virtual void page_did_change_accessibility_focus(Web::UniqueNodeID) { }
-    virtual void page_did_request_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, CSSPixelPoint, ContextMenuForInputEventsTarget, [[maybe_unused]] Optional<Utf16String> misspelled_word, [[maybe_unused]] GC::Ptr<DOM::Range> selected_text_range) { }
-    virtual void page_did_request_link_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, CSSPixelPoint, HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, [[maybe_unused]] GC::Ptr<DOM::Range> selected_text_range) { }
-    virtual void page_did_request_image_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, CSSPixelPoint, HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, [[maybe_unused]] bool image_can_be_copied, [[maybe_unused]] Optional<HTML::PreparedNavigationDescriptor> link_navigation, [[maybe_unused]] Optional<String> image_mime_type) { }
-    virtual void page_did_request_media_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, CSSPixelPoint, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, Page::MediaContextMenu const&, Optional<HTML::PreparedNavigationDescriptor>) { }
+    virtual void page_did_request_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, [[maybe_unused]] HTML::CrossProcessId navigable_id, CSSPixelPoint, ContextMenuForInputEventsTarget, [[maybe_unused]] Optional<Utf16String> misspelled_word, [[maybe_unused]] GC::Ptr<DOM::Range> selected_text_range) { }
+    virtual void page_did_request_link_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, [[maybe_unused]] HTML::CrossProcessId navigable_id, CSSPixelPoint, HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, [[maybe_unused]] GC::Ptr<DOM::Range> selected_text_range) { }
+    virtual void page_did_request_image_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, [[maybe_unused]] HTML::CrossProcessId navigable_id, CSSPixelPoint, HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, [[maybe_unused]] bool image_can_be_copied, [[maybe_unused]] Optional<HTML::PreparedNavigationDescriptor> link_navigation, [[maybe_unused]] Optional<String> image_mime_type) { }
+    virtual void page_did_request_media_context_menu([[maybe_unused]] HTML::CrossProcessId local_root_id, [[maybe_unused]] HTML::CrossProcessId navigable_id, CSSPixelPoint, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers, Page::MediaContextMenu const&, Optional<HTML::PreparedNavigationDescriptor>) { }
     virtual void page_did_click_link(HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers) { }
     virtual void page_did_middle_click_link(HTML::PreparedNavigationDescriptor, [[maybe_unused]] ByteString const& target, [[maybe_unused]] unsigned modifiers) { }
     virtual void page_did_enter_tooltip_area(ByteString const&) { }
@@ -1222,6 +1232,8 @@ public:
     virtual void page_did_insert_clipboard_item(Clipboard::SystemClipboardItem const&, [[maybe_unused]] StringView presentation_style, [[maybe_unused]] Optional<HTML::CrossProcessId> writing_document_id) { }
     virtual void page_did_request_clipboard_entries_for_paste([[maybe_unused]] u64 request_id) { }
     virtual void page_did_request_clipboard_entries([[maybe_unused]] u64 request_id, [[maybe_unused]] HTML::CrossProcessId reading_document_id) { }
+    virtual void page_did_request_copy_selection_for_testing() { }
+    virtual void page_did_request_cut_selection_for_testing() { }
     virtual void page_did_request_paste_from_clipboard_for_testing() { }
     virtual void page_did_set_disk_cache_enabled_for_navigations_for_testing(bool) { }
     virtual void page_did_set_site_compatibility_data_for_testing(JsonValue const&) { }

@@ -276,17 +276,14 @@ fn generate_yield_from(generator: &mut Generator<'_>, value: Operand, received: 
     emit_get_by_known_name(generator, done, inner_result, utf16!("done").into());
 
     // v. If _done_ is *true*, then return ? IteratorValue(_innerResult_).
-    let inner_result_done_block = generator.new_label();
     let inner_result_not_done_block = generator.new_label();
-    generator.emit_jump_if(done, inner_result_done_block, inner_result_not_done_block);
-
-    generator.bind_reachable_label(inner_result_done_block);
+    generator.jump_unless(done, inner_result_not_done_block);
     emit_get_by_known_name(generator, return_value, inner_result, utf16!("value").into());
     generator.put(op::Jump { target: loop_end_block });
 
     // vi. If _generatorKind_ is ~async~, set _received_ to Completion(AsyncGeneratorYield(? IteratorValue(_innerResult_))).
     // vii. Else, set _received_ to Completion(GeneratorYield(_innerResult_)).
-    generator.bind_reachable_label(inner_result_not_done_block);
+    generator.bind_label(inner_result_not_done_block);
     {
         let (yield_value, yield_behavior) = if is_async {
             let current_value = generator.held_register();
@@ -356,14 +353,12 @@ fn generate_yield_from(generator: &mut Generator<'_>, value: Operand, received: 
     // throw is undefined: close iterator, throw TypeError.
     generator.bind_reachable_label(throw_method_undefined_block);
 
-    let not_done = generator.add_constant_boolean(false);
     let outer_handler = generator.handler();
     let iterator_record = OpenIterator {
         object: iterator,
         next: next_method,
-        done: not_done,
+        done: None,
         outer_handler,
-        may_be_done: false,
         is_async,
     };
     let after_close = generator.new_label();
@@ -444,13 +439,10 @@ fn generate_yield_from(generator: &mut Generator<'_>, value: Operand, received: 
     emit_get_by_known_name(generator, done, inner_return_result, utf16!("done").into());
 
     // viii. If _done_ is *true*, then
-    let type_is_return_done_block = generator.new_label();
     // ix. If _generatorKind_ is ~async~, set _received_ to Completion(AsyncGeneratorYield(? IteratorValue(_innerReturnResult_))).
     // x. Else, set _received_ to Completion(GeneratorYield(_innerReturnResult_)).
     // NB: Steps ix and x are steps a.vi and a.vii.
-    generator.emit_jump_if(done, type_is_return_done_block, inner_result_not_done_block);
-
-    generator.bind_reachable_label(type_is_return_done_block);
+    generator.jump_unless(done, inner_result_not_done_block);
     let inner_return_result_value = generator.held_register();
     emit_get_by_known_name(
         generator,
@@ -585,12 +577,8 @@ pub(super) fn emit_dispose_resources(
             generator.emit_mov(awaited.value, undefined);
 
             let step_block = generator.new_label();
-            let await_block = generator.new_label();
-            let continuation_block = generator.new_label();
             let done_block = generator.new_label();
-            generator.put(op::Jump { target: step_block });
-
-            generator.bind_reachable_label(step_block);
+            generator.bind_label(step_block);
             generator.put(op::AsyncDisposeResourcesStep {
                 done,
                 awaited_value,
@@ -600,26 +588,11 @@ pub(super) fn emit_dispose_resources(
                 await_completion_type: awaited.completion_type,
                 await_completion_value: awaited.value,
             });
-            generator.emit_jump_if(done, done_block, await_block);
-
-            generator.bind_reachable_label(await_block);
-            generator.put(op::Await {
-                continuation_label: continuation_block,
-                argument: awaited_value,
-            });
-
-            generator.bind_reachable_label(continuation_block);
-            awaited.receive(generator);
+            generator.jump_if(done, done_block);
+            generate_await_completion(generator, awaited_value, awaited);
             generator.put(op::Jump { target: step_block });
 
-            generator.bind_reachable_label(done_block);
+            generator.bind_label(done_block);
         }
     }
 }
-
-// https://tc39.es/ecma262/#sec-let-and-const-declarations-runtime-semantics-evaluation
-// UsingDeclaration : `using` BindingList `;`
-// AwaitUsingDeclaration : CoverAwaitExpressionAndAwaitUsingDeclarationHead BindingList `;`
-
-// https://tc39.es/ecma262/#sec-bindingevaluation
-// LexicalBinding : BindingIdentifier Initializer

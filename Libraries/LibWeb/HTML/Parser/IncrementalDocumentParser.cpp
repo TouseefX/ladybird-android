@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
-#include <LibFetch/Fetch/Infrastructure/HTTP/MIME.h>
 #include <LibGC/Function.h>
 #include <LibGC/Heap.h>
 #include <LibTextCodec/Decoder.h>
@@ -15,6 +14,7 @@
 #include <LibWeb/HTML/HTMLLinkElement.h>
 #include <LibWeb/HTML/Parser/IncrementalDocumentParser.h>
 #include <LibWeb/HTML/Parser/RustUtf16View.h>
+#include <LibWebCommon/Fetch/Infrastructure/HTTP/MIME.h>
 
 namespace Web::HTML {
 
@@ -92,11 +92,11 @@ void IncrementalDocumentParser::set_allow_declarative_shadow_roots(HTMLParser::A
         m_parser->set_allow_declarative_shadow_roots(allow_declarative_shadow_roots);
 }
 
-Parser::HtmlParser const* IncrementalDocumentParser::create_html_parser()
+HTMLParser* IncrementalDocumentParser::create_html_parser()
 {
     m_parser = HTMLParser::create_with_open_input_stream(m_document, EncodingConfidence::Tentative);
     m_parser->set_allow_declarative_shadow_roots(m_allow_declarative_shadow_roots);
-    return m_parser->rust_parser();
+    return m_parser.ptr();
 }
 
 Parser::RustFfiEncodingSniffingInput IncrementalDocumentParser::document_facts()
@@ -155,19 +155,18 @@ void IncrementalDocumentParser::process_link_headers()
 extern "C" {
 
 // Called by Rust/src/incremental_document_parser.rs.
-Parser::HtmlParser const* web_html_incremental_document_parser_create_html_parser(IncrementalDocumentParser&);
+HTMLParser* web_html_incremental_document_parser_create_html_parser(IncrementalDocumentParser&);
 void web_html_incremental_document_parser_document_encoding(IncrementalDocumentParser&, ReadonlyBytes*);
 void web_html_incremental_document_parser_document_facts(IncrementalDocumentParser&, Parser::RustFfiEncodingSniffingInput*);
 void web_html_incremental_document_parser_set_document_encoding(IncrementalDocumentParser&, u8 const*, size_t);
 void web_html_incremental_document_parser_start_incremental_read(IncrementalDocumentParser&);
-bool web_html_incremental_document_parser_ready_to_run_scripts(IncrementalDocumentParser&);
 void web_html_incremental_document_parser_set_document_source(IncrementalDocumentParser&, RustFfiHtmlUtf16View);
 void web_html_incremental_document_parser_queue_task_to_feed_parser(IncrementalDocumentParser&);
 void web_html_incremental_document_parser_register_deferred_start(IncrementalDocumentParser&);
 void web_html_incremental_document_parser_did_exhaust_body(IncrementalDocumentParser&);
 void web_html_incremental_document_parser_process_link_headers(IncrementalDocumentParser&);
 
-Parser::HtmlParser const* web_html_incremental_document_parser_create_html_parser(IncrementalDocumentParser& parser)
+HTMLParser* web_html_incremental_document_parser_create_html_parser(IncrementalDocumentParser& parser)
 {
     return parser.create_html_parser();
 }
@@ -191,11 +190,6 @@ void web_html_incremental_document_parser_set_document_encoding(IncrementalDocum
 void web_html_incremental_document_parser_start_incremental_read(IncrementalDocumentParser& parser)
 {
     parser.start_incremental_read();
-}
-
-bool web_html_incremental_document_parser_ready_to_run_scripts(IncrementalDocumentParser& parser)
-{
-    return parser.document().ready_to_run_scripts();
 }
 
 void web_html_incremental_document_parser_set_document_source(IncrementalDocumentParser& parser, RustFfiHtmlUtf16View source)

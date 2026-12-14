@@ -17,7 +17,7 @@
 //
 // A process that hosts the pages of an extension gives each document of the extension's origin the extension's API,
 // in its main world. Before any script of the document runs, the API surface script (ExtensionAPI.js) builds the
-// `browser` and `chrome` objects there. It gets three native functions, which it keeps to itself:
+// `browser` and `chrome` objects there. It keeps the native functions that it gets to itself, among them:
 // - send(namespace, function, argumentsJSON): sends a request to the Hub, and returns the ID that its response has.
 // - reply(token, hasListeners, hasResponse, responseJSON, error): answers the event with the token, once.
 // - setHandler(handler): the function that gets what the Hub sends, as handler("response", requestId, error,
@@ -34,6 +34,9 @@ WEB_API void set_hosted_extension(String uuid, String bootstrap_json);
 // The extension that the process hosts the pages of was unloaded, and its documents that remain, such as its frames in
 // pages of other origins, get nothing more of its permissions.
 WEB_API void hosted_extension_did_unload();
+
+// Whether the process hosts the pages of an extension.
+WEB_API bool process_hosts_extension_pages();
 
 // The document has its Window and its ID, and no script of it ran yet.
 WEB_API void document_was_created(DOM::Document&);

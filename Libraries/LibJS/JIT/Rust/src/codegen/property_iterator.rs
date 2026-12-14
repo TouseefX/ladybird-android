@@ -19,7 +19,7 @@ use crate::asm::Scale;
 use crate::ir::NodeId;
 
 impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
-    /// Jumps to `yes` if the property iterator cache `keys` still holds the
+    /// Falls through or jumps to `yes` if the property iterator cache `keys` still holds the
     /// keys of the object `receiver`: the cache has a fast path, the
     /// receiver has the shape (and for dictionaries, its generation) the
     /// keys were taken from, as many packed indexed properties if the keys
@@ -38,14 +38,6 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
         let (object, temp) = (self.temp(node, 0), self.temp(node, 1));
 
         self.emit_unbox_cell(object, receiver);
-        self.masm
-            .load8(scratch, &Address::new(keys, layout.property_iterator_fast_path as i32));
-        self.masm.branch32_imm(
-            Condition::Equal,
-            scratch,
-            i32::from(layout.property_iterator_fast_path_none),
-            no,
-        );
 
         // The receiver's shape, and for dictionaries its generation.
         // OPTIMIZATION: Both shapes are compressed, so they compare before the receiver's decodes.
@@ -55,25 +47,32 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
             .load32(scratch, &Address::new(keys, layout.property_iterator_shape as i32));
         self.masm.branch32(Condition::NotEqual, temp, scratch, no);
         let not_dictionary = self.masm.new_label();
-        self.masm.load8(
-            scratch,
+        self.masm.branch_test8_memory(
+            Condition::Zero,
             &Address::new(keys, layout.property_iterator_shape_is_dictionary as i32),
+            not_dictionary,
         );
-        self.masm.branch_test32(Condition::Zero, scratch, 0xFF, not_dictionary);
         self.emit_decompress_cell(temp);
         let expected = Address::new(keys, layout.property_iterator_shape_dictionary_generation as i32);
         self.branch_unless_dictionary_generation_is(temp, expected, [temp, scratch], no);
         self.masm.bind(not_dictionary);
 
-        // Packed indexed properties, as many as when the keys were taken.
-        let not_indexed = self.masm.new_label();
+        // Read the kind once. Plain named properties need no further receiver checks.
+        // Otherwise only a packed snapshot with the original element count is usable.
+        let check_prototype = self.masm.new_label();
         self.masm
             .load8(scratch, &Address::new(keys, layout.property_iterator_fast_path as i32));
+        self.masm.branch32_imm(
+            Condition::Equal,
+            scratch,
+            i32::from(layout.property_iterator_fast_path_plain_named),
+            check_prototype,
+        );
         self.masm.branch32_imm(
             Condition::NotEqual,
             scratch,
             i32::from(layout.property_iterator_fast_path_packed_indexed),
-            not_indexed,
+            no,
         );
         self.masm.load8(
             scratch,
@@ -94,7 +93,7 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
             &Address::new(keys, layout.property_iterator_indexed_property_count as i32),
         );
         self.masm.branch32(Condition::NotEqual, temp, scratch, no);
-        self.masm.bind(not_indexed);
+        self.masm.bind(check_prototype);
 
         // The prototype chain, if the keys depend on it.
         self.emit_load_compressed_cell_or_branch(
@@ -103,24 +102,15 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
             yes,
         );
         self.branch_unless_prototype_chain_valid(scratch, no);
-        self.masm.jump(yes);
     }
 
-    /// `LoadPropertyIteratorKeyCount`: the number of keys of a property
-    /// iterator cache, at most `i32::MAX`.
+    /// `LoadPropertyIteratorKeyCount`: the unsigned number of keys of a property iterator cache.
     pub(in crate::codegen) fn emit_load_property_iterator_key_count(&mut self, node: NodeId) {
         let (keys, output) = (self.input(node, 0), self.output(node));
-        let scratch = self.pinned.scratch;
-        let layout = self.runtime.layout;
-        let small = self.masm.new_label();
         self.masm.load32(
             output,
-            &Address::new(keys, layout.property_iterator_property_value_count as i32),
+            &Address::new(keys, self.runtime.layout.property_iterator_property_value_count as i32),
         );
-        self.masm.move_imm64(scratch, i32::MAX as u64);
-        self.masm.branch64(Condition::BelowOrEqual, output, scratch, small);
-        self.masm.move64(output, scratch);
-        self.masm.bind(small);
     }
 
     /// `LoadPropertyIteratorKey`: the key of a property iterator cache at

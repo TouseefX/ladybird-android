@@ -253,32 +253,192 @@ impl GridFormattingContext<'_> {
         //     contributions of an auto-placed item can depend on the tracks it spans, so each copy of a virtual item
         //     takes the maximum of the contributions of its items placed at that position. Scroll containers form
         //     their own groups, since track sizing treats their contributions differently.
-        let mut groups: Vec<ItemGroup> = Vec::new();
+        // NB: An auto-placed item may land in any of the rows it could start in, so for track sizing it shares a
+        //     baseline with the items placed in each of them and with every other auto-placed item that could start
+        //     there too.
+        let baselines = if axis.is_column() {
+            Vec::new()
+        } else {
+            self.row_first_baselines_for_track_sizing()
+        };
+        let mut shared_baselines = self.shared_row_baselines(&baselines);
+        let last_baselines = if axis.is_column() {
+            Vec::new()
+        } else {
+            self.row_last_baselines_for_track_sizing()
+        };
+        // https://drafts.csswg.org/css-grid-2/#alignment
+        // The grid items of subgrids participate in alignment, including baseline alignment, together with their
+        // parent grid's items.
+        // NB: The items of a subgrid share baselines with the items placed where they are, so they're measured first.
+        //     The items of an auto-placed subgrid are placed into every position the subgrid could take.
+        let mut subgrid_contributions = Vec::new();
         for item in self.items.iter().copied() {
+            if !self.grid_item_is_subgridded(item, axis) {
+                continue;
+            }
             if !item.is_auto_placed_in_grid_lanes {
-                if self.grid_item_is_subgridded(item, axis) {
-                    result.extend(self.subgrid_item_contributions_to_track_sizing(item, axis));
-                } else {
-                    result.push(self.item_contribution(item, axis, track_count));
+                subgrid_contributions.extend(self.subgrid_item_contributions_to_track_sizing(item, axis));
+                continue;
+            }
+            // https://drafts.csswg.org/css-grid-3/#track-sizing-subgrid
+            // When sizing the tracks of a grid lanes container, a subgrid with an automatic grid position (whether a
+            // regular grid subgrid or grid lanes subgrid) also has special handling of its items:
+            // * Every item is placed into every possible parent grid track that could be spanned by the subgrid,
+            //   (ignoring any explicit placement of the item).
+            // FIXME: Ignore the explicit placement of the subgrid's items.
+            let span = item.span(axis);
+            for start in 0..track_count.saturating_sub(span).saturating_add(1) {
+                let mut placed = item;
+                placed.set_position(axis, start as i32, span);
+                subgrid_contributions.extend(self.subgrid_item_contributions_to_track_sizing(placed, axis));
+            }
+        }
+        let mut subgrid_last_baselines: Vec<Option<CssPixels>> = Vec::new();
+        for contribution in &subgrid_contributions {
+            let Some(row_baseline) = contribution.row_baseline else {
+                continue;
+            };
+            let (baselines, track) = match row_baseline.set {
+                formatting_context::BaselineSet::First => {
+                    (&mut shared_baselines, contribution.spanned_tracks.start / 2)
                 }
+                formatting_context::BaselineSet::Last => (
+                    &mut subgrid_last_baselines,
+                    contribution.spanned_tracks.end.saturating_sub(1) / 2,
+                ),
+            };
+            if baselines.len() <= track {
+                baselines.resize(track + 1, None);
+            }
+            baselines[track] = baselines[track].max(Some(row_baseline.baseline));
+        }
+        // NB: Items aligned by their last baselines share them with the items that end in the same row. An auto-placed
+        //     item spanning `span` rows can end at any row from `span - 1` on, so the largest last baseline of the
+        //     auto-placed items spanning at most each number of rows answers every end at once.
+        let mut shared_last_baselines: Vec<Option<CssPixels>> = vec![None; track_count.max(1)];
+        let mut auto_placed_last_baseline_by_span: Vec<Option<CssPixels>> = vec![None; track_count + 1];
+        for (item, baseline) in self.items.iter().zip(&last_baselines) {
+            let Some(baseline) = *baseline else {
+                continue;
+            };
+            if item.is_auto_placed_in_grid_lanes {
+                if let Some(slot) = auto_placed_last_baseline_by_span.get_mut(item.span(axis)) {
+                    *slot = (*slot).max(Some(baseline));
+                }
+                continue;
+            }
+            let track = self.item_row_baseline_track(*item);
+            if shared_last_baselines.len() <= track {
+                shared_last_baselines.resize(track + 1, None);
+            }
+            shared_last_baselines[track] = shared_last_baselines[track].max(Some(baseline));
+        }
+        if shared_last_baselines.len() < subgrid_last_baselines.len() {
+            shared_last_baselines.resize(subgrid_last_baselines.len(), None);
+        }
+        for (shared, baseline) in shared_last_baselines.iter_mut().zip(subgrid_last_baselines) {
+            *shared = (*shared).max(baseline);
+        }
+        for span in 1..auto_placed_last_baseline_by_span.len() {
+            auto_placed_last_baseline_by_span[span] =
+                auto_placed_last_baseline_by_span[span].max(auto_placed_last_baseline_by_span[span - 1]);
+        }
+        let auto_placed_last_baseline_at = |end: usize| {
+            auto_placed_last_baseline_by_span
+                .get((end + 1).min(track_count))
+                .copied()
+                .flatten()
+        };
+        // NB: An item spanning `span` rows can start at any row up to `track_count - span`, so the largest baseline
+        //     of the auto-placed items spanning at most each number of rows answers every start at once.
+        let mut auto_placed_baseline_by_span: Vec<Option<CssPixels>> = vec![None; track_count + 1];
+        for (item, baseline) in self.items.iter().zip(&baselines) {
+            if item.is_auto_placed_in_grid_lanes
+                && let Some(baseline) = *baseline
+                && let Some(slot) = auto_placed_baseline_by_span.get_mut(item.span(axis))
+            {
+                *slot = (*slot).max(Some(baseline));
+            }
+        }
+        for span in 1..auto_placed_baseline_by_span.len() {
+            auto_placed_baseline_by_span[span] =
+                auto_placed_baseline_by_span[span].max(auto_placed_baseline_by_span[span - 1]);
+        }
+        let auto_placed_baseline_at = |start: usize| {
+            auto_placed_baseline_by_span
+                .get(track_count.checked_sub(start)?)
+                .copied()
+                .flatten()
+        };
+        // NB: Whether an item takes part in baseline alignment can depend on the tracks it spans, so it is checked at
+        //     each start an auto-placed item could take.
+        let shim_at = |item_index: usize, placed: GridItem, start: usize| {
+            if !self.item_participates_in_row_baseline_alignment(placed) {
+                return None;
+            }
+            if let Some(last_baseline) = last_baselines.get(item_index).copied().flatten() {
+                let end = self.item_row_baseline_track(placed);
+                let placed_last_baseline = shared_last_baselines.get(end).copied().flatten();
+                let shared = placed_last_baseline.max(auto_placed_last_baseline_at(end))?;
+                return Some(shared - last_baseline);
+            }
+            let baseline = baselines.get(item_index).copied().flatten()?;
+            let placed_baseline = shared_baselines.get(start).copied().flatten();
+            let shared = placed_baseline.max(auto_placed_baseline_at(start))?;
+            Some(shared - baseline)
+        };
+        let shared_baseline_at = |set: formatting_context::BaselineSet, track: usize| match set {
+            formatting_context::BaselineSet::First => shared_baselines
+                .get(track)
+                .copied()
+                .flatten()
+                .max(auto_placed_baseline_at(track)),
+            formatting_context::BaselineSet::Last => shared_last_baselines
+                .get(track)
+                .copied()
+                .flatten()
+                .max(auto_placed_last_baseline_at(track)),
+        };
+        for contribution in &mut subgrid_contributions {
+            let Some(row_baseline) = contribution.row_baseline.take() else {
+                continue;
+            };
+            let track = match row_baseline.set {
+                formatting_context::BaselineSet::First => contribution.spanned_tracks.start / 2,
+                formatting_context::BaselineSet::Last => contribution.spanned_tracks.end.saturating_sub(1) / 2,
+            };
+            let Some(shared) = shared_baseline_at(row_baseline.set, track) else {
+                continue;
+            };
+            let shim = shared - row_baseline.baseline;
+            if row_baseline.takes_shim && shim > CssPixels::default() {
+                contribution.minimum += shim;
+                contribution.min_content += shim;
+                contribution.limited_min_content += shim;
+                contribution.max_content += shim;
+                contribution.limited_max_content += shim;
+            }
+        }
+        result.extend(subgrid_contributions);
+        let mut groups: Vec<ItemGroup> = Vec::new();
+        for (item_index, item) in self.items.iter().copied().enumerate() {
+            if self.grid_item_is_subgridded(item, axis) {
+                continue;
+            }
+            if !item.is_auto_placed_in_grid_lanes {
+                let mut contribution = self.item_contribution(item, axis, track_count);
+                self.add_baseline_shim(
+                    &mut contribution,
+                    item,
+                    axis,
+                    shim_at(item_index, item, item.row.max(0) as usize),
+                );
+                result.push(contribution);
                 continue;
             }
             let span = item.span(axis);
             let start_count = track_count.saturating_sub(span).saturating_add(1);
-            if self.grid_item_is_subgridded(item, axis) {
-                // https://drafts.csswg.org/css-grid-3/#track-sizing-subgrid
-                // When sizing the tracks of a grid lanes container, a subgrid with an automatic grid position (whether
-                // a regular grid subgrid or grid lanes subgrid) also has special handling of its items:
-                // * Every item is placed into every possible parent grid track that could be spanned by the subgrid,
-                //   (ignoring any explicit placement of the item).
-                // FIXME: Ignore the explicit placement of the subgrid's items.
-                for start in 0..start_count {
-                    let mut placed = item;
-                    placed.set_position(axis, start as i32, span);
-                    result.extend(self.subgrid_item_contributions_to_track_sizing(placed, axis));
-                }
-                continue;
-            }
             let is_scroll_container = self.item_facts(item).is_scroll_container();
             let group_index = match groups
                 .iter()
@@ -297,7 +457,8 @@ impl GridFormattingContext<'_> {
             for start in 0..start_count {
                 let mut placed = item;
                 placed.set_position(axis, start as i32, span);
-                let contribution = self.item_contribution(placed, axis, track_count);
+                let mut contribution = self.item_contribution(placed, axis, track_count);
+                self.add_baseline_shim(&mut contribution, placed, axis, shim_at(item_index, placed, start));
                 let virtual_items = &mut groups[group_index].virtual_items;
                 match virtual_items.get_mut(start) {
                     Some(virtual_item) => {
@@ -341,6 +502,39 @@ impl GridFormattingContext<'_> {
             self.run_track_sizing(Axis::Row);
         }
         self.run_grid_lanes_layout_and_placement_algorithm(lanes);
+        if !lanes.grid_axis.is_column() {
+            self.record_row_baselines_shared_with_subgrids();
+        }
+    }
+
+    /// Records the baselines that the items share in each row with the items of the subgrids placed there.
+    // NB: The rows were sized with every position an auto-placed item could take, but the items only share baselines
+    //     with the items that ended up in the same rows.
+    fn record_row_baselines_shared_with_subgrids(&self) {
+        let track_count = self.rows.len();
+        let row_baselines = self.row_baselines_for_track_sizing();
+        let mut contributions = Vec::new();
+        for (item_index, item) in self.items.iter().copied().enumerate() {
+            if self.grid_item_is_subgridded(item, Axis::Row) {
+                contributions.extend(self.subgrid_item_contributions_to_track_sizing(item, Axis::Row));
+                continue;
+            }
+            let Some(row_baseline) = row_baselines.get(item_index).copied().flatten() else {
+                continue;
+            };
+            contributions.push(ItemContribution {
+                spanned_tracks: Self::spanned_interleaved_range(item, Axis::Row, track_count),
+                span: item.span(Axis::Row),
+                minimum: CssPixels::default(),
+                min_content: CssPixels::default(),
+                limited_min_content: CssPixels::default(),
+                max_content: CssPixels::default(),
+                limited_max_content: CssPixels::default(),
+                row_baseline: Some(row_baseline),
+            });
+        }
+        *self.row_baselines_of_subgrid_items.borrow_mut() = SharedRowBaselines::of(&contributions, true);
+        *self.row_baselines_for_subgrids.borrow_mut() = SharedRowBaselines::of(&contributions, false);
     }
 
     // https://drafts.csswg.org/css-grid-3/#grid-lanes-layout-algorithm

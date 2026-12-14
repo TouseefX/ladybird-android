@@ -12,6 +12,7 @@ use crate::interpreter::vm::Vm;
 use crate::layout::cell::Gc;
 use crate::layout::object::Object;
 use crate::layout::value::Value;
+use crate::layout_forward::RawNativeFunctionPointer;
 use crate::runtime::abstract_operations::{
     PropertyKeyGroups, group_by, ordinary_create_from_constructor, require_object_coercible,
 };
@@ -45,6 +46,9 @@ define_native_function_class!(
     call: ObjectConstructor::call,
     construct: ObjectConstructor::construct
 );
+
+pub(crate) static IS_FUNCTION: RawNativeFunctionPointer = raw_native!(ObjectConstructor::is);
+pub(crate) static KEYS_FUNCTION: RawNativeFunctionPointer = raw_native!(ObjectConstructor::keys);
 
 impl ObjectConstructor {
     pub fn create(vm: &Vm, realm: Gc<Realm>) -> Gc<ObjectConstructor> {
@@ -84,7 +88,7 @@ impl ObjectConstructor {
             raw_native!(ObjectConstructor::define_properties),
             2,
         );
-        define_native_function(&names.is, raw_native!(ObjectConstructor::is), 2);
+        define_native_function(&names.is, IS_FUNCTION, 2);
         define_native_function(
             &names.getOwnPropertyDescriptor,
             raw_native!(ObjectConstructor::get_own_property_descriptor),
@@ -127,7 +131,7 @@ impl ObjectConstructor {
         define_native_function(&names.freeze, raw_native!(ObjectConstructor::freeze), 1);
         define_native_function(&names.fromEntries, raw_native!(ObjectConstructor::from_entries), 1);
         define_native_function(&names.seal, raw_native!(ObjectConstructor::seal), 1);
-        define_native_function(&names.keys, raw_native!(ObjectConstructor::keys), 1);
+        define_native_function(&names.keys, KEYS_FUNCTION, 1);
         define_native_function(&names.values, raw_native!(ObjectConstructor::values), 1);
         define_native_function(&names.entries, raw_native!(ObjectConstructor::entries), 1);
         define_native_function(&names.create, raw_native!(ObjectConstructor::object_create), 2);
@@ -567,14 +571,8 @@ impl ObjectConstructor {
         let object = vm.argument(0).to_object(vm)?;
 
         // 2. Let keyList be ? EnumerableOwnProperties(obj, key).
-        // OPTIMIZATION: The enumerable own keys of an object whose own keys are those of its shape are the enumerable
-        //               string keys of the shape, which the shape keeps as strings.
-        if object.own_property_keys_are_those_of_its_shape() {
-            let array = Array::create(vm, realm, 0, None).must();
-            object.shape().with_own_string_keys(vm, |_, enumerable_keys| {
-                array.set_indexed_property_elements(enumerable_keys);
-            });
-            return Ok(Value::from_object(array));
+        if let Some(keys) = try_keys_from_shape(vm, realm, object) {
+            return Ok(keys);
         }
         let name_list = object.enumerable_own_property_names(vm, PropertyKind::Key)?;
 
@@ -712,4 +710,17 @@ fn get_own_property_keys(
 
     // 5. Return nameList.
     Ok(name_list)
+}
+
+/// Returns a fresh array of enumerable string keys when the shape supplies all own keys.
+/// This path can also run without a native frame in JIT code since it never calls user code.
+pub(crate) fn try_keys_from_shape(vm: &Vm, realm: Gc<Realm>, object: Gc<Object>) -> Option<Value> {
+    if !object.own_property_keys_are_those_of_its_shape() {
+        return None;
+    }
+    let array = Array::create(vm, realm, 0, None).must();
+    object.shape().with_own_string_keys(vm, |_, enumerable_keys| {
+        array.set_indexed_property_elements(enumerable_keys);
+    });
+    Some(Value::from_object(array))
 }

@@ -10,7 +10,6 @@
 
 #include <AK/Debug.h>
 #include <AK/ScopeGuard.h>
-#include <LibFetch/Fetch/Infrastructure/HTTP/MIME.h>
 #include <LibFetch/ReferrerPolicy/AbstractOperations.h>
 #include <LibGC/Heap.h>
 #include <LibGC/Root.h>
@@ -26,6 +25,7 @@
 #include <LibWeb/DOM/DocumentLoadEventDelayer.h>
 #include <LibWeb/Fetch/Infrastructure/HTTP/ResponseView.h>
 #include <LibWeb/HTML/Window.h>
+#include <LibWebCommon/Fetch/Infrastructure/HTTP/MIME.h>
 
 namespace Web::CSS {
 
@@ -172,8 +172,8 @@ void StyleSheetImport::set_cssom_rule(CSSImportRule& rule)
 URL const& StyleSheetImport::url() const
 {
     if (!m_cached_url.has_value()) {
-        auto value = StyleValue::adopt_rust_style_value_data(StyleValueFFI::rust_style_value_retain(static_cast<StyleValueFFI::StyleValueData const*>(m_rule.url_data())));
-        m_cached_url = value->as_url().url();
+        auto const& url = *static_cast<StyleValueFFI::StyleValueData const*>(m_rule.url_data())->url._0;
+        m_cached_url = url_from_rust_data(url.url, url.url_type, url.modifiers);
     }
     return *m_cached_url;
 }

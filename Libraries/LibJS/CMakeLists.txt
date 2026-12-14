@@ -32,7 +32,6 @@ endif()
 set(SOURCES
     Console.cpp
     CyclicModule.cpp
-    Debugger.cpp
     Heap/Cell.cpp
     Module.cpp
     ParserError.cpp
@@ -84,7 +83,6 @@ set(SOURCES
     Runtime/Value.cpp
     Runtime/VM.cpp
     Script.cpp
-    ScriptCompilation.cpp
     SourceCode.cpp
     ToolEntryPoints.cpp
 )

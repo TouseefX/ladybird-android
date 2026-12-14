@@ -87,6 +87,7 @@ use crate::html::text_area;
 use crate::html::title;
 use crate::mathml::presentational_hints as mathml;
 use crate::stage::MainThread;
+use crate::svg;
 use crate::svg::conditional_processing::conditional_processing_attributes_evaluate_to_true;
 
 crate::stage::main_thread_ffi_entries!(without_host);
@@ -648,7 +649,13 @@ const LISTED_CLASSES: &[(NodeClassId, ElementSteps)] = &[
     ),
     (
         NodeClassId::HTMLScriptElement,
-        ElementSteps::NONE.with_attribute_change_steps(script::attribute_change_steps),
+        ElementSteps::NONE
+            .with_payload(&script::PAYLOAD)
+            .with_attribute_change_steps(script::attribute_change_steps)
+            .with_post_connection_steps(script::post_connection_steps)
+            .with_children_changed_steps(script::children_changed_steps)
+            .with_adopting_steps(script::adopting_steps)
+            .with_cloning_steps(script::cloning_steps),
     ),
     (
         NodeClassId::HTMLSelectElement,
@@ -703,9 +710,13 @@ const LISTED_CLASSES: &[(NodeClassId, ElementSteps)] = &[
         NodeClassId::HTMLTextAreaElement,
         html::TEXT_AREA
             .with_box_kind(BoxKindStep::Is(ElementBoxKind::TextArea))
+            .with_attribute_change_steps(text_area::attribute_change_steps)
+            .with_insertion_steps(text_area::insertion_steps)
+            .with_children_changed_steps(text_area::children_changed_steps)
             .with_reset_algorithm(text_area::reset_algorithm)
             .with_clear_algorithm(text_area::clear_algorithm)
-            .with_cloning_steps(text_area::cloning_steps),
+            .with_cloning_steps(text_area::cloning_steps)
+            .with_form_value(text_area::form_value),
     ),
     (
         NodeClassId::HTMLTitleElement,
@@ -735,11 +746,20 @@ const LISTED_CLASSES: &[(NodeClassId, ElementSteps)] = &[
     (NodeClassId::MathMLMiElement, mathml::MI),
     (NodeClassId::MathMLMspaceElement, mathml::MSPACE),
     (NodeClassId::SVGElement, ElementSteps::box_kind(ElementBoxKind::NoBox)),
+    (NodeClassId::SVGAnimateElement, SVG_ANIMATION_ELEMENT),
+    (NodeClassId::SVGAnimateMotionElement, SVG_ANIMATION_ELEMENT),
+    (NodeClassId::SVGSetElement, SVG_ANIMATION_ELEMENT),
     (
         NodeClassId::SVGAElement,
-        ElementSteps::NONE.with_activation_behavior(hyperlink::activation_behavior),
+        ElementSteps::NONE
+            .with_box_kind(BoxKindStep::Of(svg::box_kinds::a))
+            .with_attribute_change_steps(hyperlink::svg_a_attribute_change_steps)
+            .with_activation_behavior(hyperlink::activation_behavior),
     ),
-    (NodeClassId::SVGForeignObjectElement, ElementSteps::NONE),
+    (
+        NodeClassId::SVGForeignObjectElement,
+        ElementSteps::NONE.with_box_kind(BoxKindStep::Of(svg::box_kinds::foreign_object)),
+    ),
     (
         NodeClassId::SVGGElement,
         ElementSteps::box_kind(ElementBoxKind::SvgGraphics),
@@ -754,24 +774,64 @@ const LISTED_CLASSES: &[(NodeClassId, ElementSteps)] = &[
     ),
     (
         NodeClassId::SVGSVGElement,
-        ElementSteps::box_kind(ElementBoxKind::SvgSvg),
+        ElementSteps::box_kind(ElementBoxKind::SvgSvg)
+            .with_insertion_steps(svg::animation::svg_insertion_steps)
+            .with_moving_steps(svg::animation::svg_moving_steps)
+            .with_adopting_steps(svg::animation::svg_adopting_steps),
     ),
     (
         NodeClassId::SVGSwitchElement,
         ElementSteps::box_kind(ElementBoxKind::SvgGraphics),
     ),
-    (NodeClassId::SVGSymbolElement, ElementSteps::NONE),
+    (
+        NodeClassId::SVGSymbolElement,
+        ElementSteps::NONE.with_box_kind(BoxKindStep::Of(svg::box_kinds::symbol)),
+    ),
     (
         NodeClassId::SVGTextPathElement,
         ElementSteps::box_kind(ElementBoxKind::SvgTextPath),
     ),
-    (NodeClassId::SVGTSpanElement, ElementSteps::NONE),
-    (NodeClassId::SVGTextElement, ElementSteps::NONE),
+    (
+        NodeClassId::SVGTSpanElement,
+        ElementSteps::NONE.with_box_kind(BoxKindStep::Of(svg::box_kinds::tspan)),
+    ),
+    (
+        NodeClassId::SVGTextElement,
+        ElementSteps::NONE.with_box_kind(BoxKindStep::Of(svg::box_kinds::text)),
+    ),
     (
         NodeClassId::SVGUseElement,
         ElementSteps::box_kind(ElementBoxKind::SvgGraphics),
     ),
+    (
+        NodeClassId::SVGMPathElement,
+        ElementSteps::box_kind(ElementBoxKind::NoBox)
+            .with_insertion_steps(svg::animation::mpath_insertion_steps)
+            .with_removing_steps(svg::animation::mpath_removing_steps)
+            .with_moving_steps(svg::animation::mpath_moving_steps)
+            .with_attribute_change_steps(svg::animation::mpath_attribute_change_steps),
+    ),
+    (
+        NodeClassId::SVGScriptElement,
+        ElementSteps::box_kind(ElementBoxKind::NoBox)
+            .with_attribute_change_steps(script::svg_attribute_change_steps)
+            .with_post_connection_steps(script::post_connection_steps)
+            .with_children_changed_steps(script::children_changed_steps)
+            .with_adopting_steps(script::adopting_steps)
+            .with_cloning_steps(script::cloning_steps),
+    ),
+    (
+        NodeClassId::SVGTitleElement,
+        ElementSteps::box_kind(ElementBoxKind::NoBox)
+            .with_children_changed_steps(title::svg_title_children_changed_steps),
+    ),
 ];
+
+const SVG_ANIMATION_ELEMENT: ElementSteps = ElementSteps::box_kind(ElementBoxKind::NoBox)
+    .with_insertion_steps(svg::animation::animation_insertion_steps)
+    .with_removing_steps(svg::animation::animation_removing_steps)
+    .with_moving_steps(svg::animation::animation_moving_steps)
+    .with_attribute_change_steps(svg::animation::animation_attribute_change_steps);
 
 static ELEMENT_STEPS: [ElementSteps; NODE_CLASS_ID_COUNT] = ELEMENT_STEPS_BY_CLASS;
 
@@ -878,9 +938,17 @@ fn element_steps(class: NodeClassId) -> &'static ElementSteps {
 /// run, and that the C++ class of each class with forwarded steps in Rust forwards to them, and to no others.
 pub(super) fn verify_class_steps() {
     for index in 0..NODE_CLASS_ID_COUNT {
-        let cxx_steps = NodeClassId::from_index(index).cxx_steps();
+        let class = NodeClassId::from_index(index);
+        // NB: Every SVG element has the attribute change steps of SVG::SVGElement in C++, which run before those that
+        //     Rust has for its class.
+        let shared_cxx_steps = if class.is_a(NodeClassId::SVGElement) {
+            NODE_CLASS_HAS_ATTRIBUTE_CHANGE_STEPS
+        } else {
+            0
+        };
+        let cxx_steps = class.cxx_steps();
         assert!(
-            cxx_steps & RUST_CLASS_STEPS[index] == 0,
+            cxx_steps & RUST_CLASS_STEPS[index] & !shared_cxx_steps == 0,
             "a class has a step both in Rust and in C++"
         );
         assert!(
@@ -1265,10 +1333,14 @@ pub unsafe extern "C" fn rust_dom_element_is_presentational_hint(element: &NodeC
 pub unsafe extern "C" fn rust_dom_element_has_presentational_hint_attribute(element: &NodeCell) -> bool {
     // SAFETY: Guaranteed by the caller.
     let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+    has_presentational_hint_attribute(&mut main_thread, element)
+}
+
+pub(crate) fn has_presentational_hint_attribute(main_thread: &mut MainThread<'_>, element: NodeRef) -> bool {
     let class = element.class_id();
     if let Some(is_presentational_hint) = element_steps(class).is_presentational_hint {
         let element = element
-            .read(&main_thread)
+            .read(main_thread)
             .as_element()
             .expect("only an element has presentational hints");
         return element
@@ -1282,7 +1354,7 @@ pub unsafe extern "C" fn rust_dom_element_has_presentational_hint_attribute(elem
     // NB: C++ is asked of one attribute at a time, by the raw word of its name, which the element holds while it does
     //     not change.
     let names: SmallVec<[usize; 8]> = element
-        .read(&main_thread)
+        .read(main_thread)
         .as_element()
         .expect("only an element has presentational hints")
         .attributes()
@@ -1291,7 +1363,7 @@ pub unsafe extern "C" fn rust_dom_element_has_presentational_hint_attribute(elem
         .collect();
     names
         .into_iter()
-        .any(|name| hooks::is_presentational_hint(&mut main_thread, element, name))
+        .any(|name| hooks::is_presentational_hint(main_thread, element, name))
 }
 
 /// Appends the presentational hints of the attributes of `element` to `hints`, the C++ list that the
@@ -1335,6 +1407,10 @@ pub unsafe extern "C" fn rust_dom_element_append_presentational_hints(element: &
 pub unsafe extern "C" fn rust_dom_element_box_kind(element: &NodeCell) -> u8 {
     // SAFETY: Guaranteed by the caller.
     let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+    element_box_kind(&mut main_thread, element) as u8
+}
+
+pub(crate) fn element_box_kind(main_thread: &mut MainThread<'_>, element: NodeRef) -> ElementBoxKind {
     let class = element.class_id();
     // https://svgwg.org/svg2-draft/struct.html#ConditionalProcessing
     // NB: An element whose conditional processing attributes evaluate to false, and its children, are skipped and thus
@@ -1342,23 +1418,24 @@ pub unsafe extern "C" fn rust_dom_element_box_kind(element: &NodeCell) -> u8 {
     if class.is_a(NodeClassId::SVGGraphicsElement)
         && !conditional_processing_attributes_evaluate_to_true(
             element
-                .read(&main_thread)
+                .read(main_thread)
                 .as_element()
                 .expect("an SVG graphics element is an element"),
         )
     {
-        return ElementBoxKind::NoBox as u8;
+        return ElementBoxKind::NoBox;
     }
-    let box_kind = match element_steps(class).box_kind {
+    match element_steps(class).box_kind {
         Some(BoxKindStep::Is(box_kind)) => box_kind,
         Some(BoxKindStep::Of(box_kind)) => box_kind(
             element
-                .read(&main_thread)
+                .read(main_thread)
                 .as_element()
                 .expect("only an element asks for a box"),
         ),
-        None if class.steps() & NODE_CLASS_HAS_BOX_KIND != 0 => return hooks::box_kind(&mut main_thread, element),
+        None if class.steps() & NODE_CLASS_HAS_BOX_KIND != 0 => {
+            ElementBoxKind::from_raw(hooks::box_kind(main_thread, element))
+        }
         None => ElementBoxKind::FromDisplay,
-    };
-    box_kind as u8
+    }
 }

@@ -37,9 +37,7 @@ void RequestClient::die()
 
     m_websockets.clear();
 
-    auto host_lookups = move(m_host_lookups);
-    for (auto& [id, on_resolved] : host_lookups)
-        on_resolved({});
+    fail_host_lookups();
 
     for (auto& [id, websocket] : websockets) {
         auto ready_state = websocket->ready_state();
@@ -116,7 +114,7 @@ RefPtr<Request> RequestClient::import_request(ExportedRequest exported, Transfer
     return request;
 }
 
-bool RequestClient::stop_request(Badge<Request>, Request& request)
+bool RequestClient::stop_request(Badge<Request>, Request& request, StopReason reason)
 {
     auto stopped_request = m_requests.take(request.id());
     if (!stopped_request.has_value())
@@ -124,7 +122,7 @@ bool RequestClient::stop_request(Badge<Request>, Request& request)
 
     // This is sent asynchronously so that stopping a request whose RequestServer connection has been lost does not
     // crash on a synchronous send to a dead connection.
-    async_stop_request(request.id());
+    async_stop_request(request.id(), reason == StopReason::RedirectIsFollowed);
     return true;
 }
 
@@ -153,6 +151,13 @@ void RequestClient::resolve_host(ByteString const& host, Function<void(Vector<By
     auto lookup_id = m_next_host_lookup_id++;
     m_host_lookups.set(lookup_id, move(on_resolved));
     async_resolve_host(lookup_id, host);
+}
+
+void RequestClient::fail_host_lookups()
+{
+    auto host_lookups = move(m_host_lookups);
+    for (auto& [id, on_resolved] : host_lookups)
+        on_resolved({});
 }
 
 void RequestClient::host_resolved(u64 lookup_id, Vector<ByteString> addresses)

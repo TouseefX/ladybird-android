@@ -94,6 +94,13 @@ private:
     View& m_view;
 };
 
+// NB: The views of private windows may have a theme of their own, which is not that of the browser.
+static void take_browser_system_theme(View const& view, Core::AnonymousBuffer const& theme)
+{
+    if (view.is_private() == WebView::IsPrivate::No)
+        Application::the().set_browser_system_theme(theme);
+}
+
 View::View(InitialState initial_state)
     : ViewImplementation(initial_state.is_private)
     , m_system_theme(move(initial_state.system_theme))
@@ -115,6 +122,7 @@ View::View(InitialState initial_state)
             set_owner_view(*owner_view);
     }
     set_page_background_color_to_system_canvas(m_websites_prefer_dark);
+    take_browser_system_theme(*this, m_system_theme);
 }
 
 ErrorOr<void> View::initialize(Optional<WebView::CanonicalTraversable&> traversable)
@@ -156,6 +164,7 @@ void View::set_system_theme(Core::AnonymousBuffer theme)
 {
     m_system_theme = move(theme);
     update_system_theme(m_system_theme);
+    take_browser_system_theme(*this, m_system_theme);
 }
 
 void View::set_screen_rects(ScreenRects screen_rects)
@@ -403,6 +412,13 @@ void View::forward_callbacks_to_ui(bool is_tab)
         if (auto* ui = ConnectionFromUI::the()) {
             push_state_to_ui();
             ui->async_view_activate_tab(view_id());
+        }
+    };
+
+    on_activate_tab_and_window = [this] {
+        if (auto* ui = ConnectionFromUI::the()) {
+            push_state_to_ui();
+            ui->async_view_activate_tab_and_window(view_id());
         }
     };
 

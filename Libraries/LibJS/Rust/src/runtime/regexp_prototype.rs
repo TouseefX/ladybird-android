@@ -62,6 +62,8 @@ fn cache(vm: &Vm, site: CacheSite) -> &PropertyLookupCache {
     vm.static_property_lookup_cache(site)
 }
 
+pub(crate) static TEST_FUNCTION: RawNativeFunctionPointer = raw_native!(RegExpPrototype::test);
+
 /// The getter of RegExp.prototype.flags, which primordial_properties_are_unchanged() looks for.
 static FLAGS_GETTER: RawNativeFunctionPointer = raw_native!(RegExpPrototype::flags);
 
@@ -788,15 +790,7 @@ impl RegExpPrototype {
             attributes,
             None,
         );
-        object.define_native_function(
-            vm,
-            realm,
-            &names.test,
-            raw_native!(RegExpPrototype::test),
-            1,
-            attributes,
-            None,
-        );
+        object.define_native_function(vm, realm, &names.test, TEST_FUNCTION, 1, attributes, None);
         object.define_native_function(
             vm,
             realm,
@@ -984,8 +978,8 @@ impl RegExpPrototype {
     }
 
     // 22.2.6.16 RegExp.prototype.test goes thru RegExpExec, which reads exec, and on into RegExpBuiltinExec, which coerces
-    // lastIndex. Flags reach that algorithm from [[OriginalFlags]]. So an own flag property never touches it, and the fast
-    // path runs only on a pattern that's neither global nor sticky — which is exactly when lastIndex is never written back.
+    // lastIndex. Flags reach that algorithm from [[OriginalFlags]]. For global and sticky patterns the initial shape
+    // also guarantees that writing lastIndex cannot invoke user code.
     fn test_is_fast_and_non_observable(vm: &Vm, realm: Gc<Realm>, regexp_object: &Object) -> bool {
         Self::is_unmodified_regexp_instance(vm, realm, regexp_object)
             && Self::reading_last_index_is_unobservable(regexp_object)
@@ -2199,6 +2193,52 @@ impl RegExpPrototype {
 
         let need_legacy = typed_regexp.legacy_features_enabled() && realm == typed_regexp.realm();
 
+        // A complete split without captures can search once and reuse the regex VM across matches.
+        // find_all advances one code unit after an empty match, so Unicode patterns still use the loop
+        // below. Keep the scratch buffer bounded even when the separator matches at every position.
+        if limit == u32::MAX
+            && n_capture_groups == 0
+            && !unicode_matching
+            && size <= 2 * 1024 * 1024
+            && let Some(matches) = compiled_regex.find_all(utf16_view, 0)
+        {
+            let mut last_match = None;
+            for matched in matches.iter() {
+                // Split never searches at the end of the string. Other empty matches still affect
+                // legacy RegExp properties, even if they do not produce a field.
+                if matched.start() >= size {
+                    break;
+                }
+                last_match = Some(matched);
+                if matched.end() == last_match_end {
+                    continue;
+                }
+                array.indexed_put(
+                    array_length,
+                    substring(vm, string, last_match_end, matched.start() - last_match_end),
+                    DEFAULT_ATTRIBUTES,
+                );
+                array_length += 1;
+                last_match_end = matched.end();
+            }
+            if need_legacy && let Some(matched) = last_match {
+                update_legacy_regexp_static_properties_lazy(
+                    vm,
+                    realm.intrinsics().regexp_constructor(vm),
+                    string,
+                    matched.start(),
+                    matched.end(),
+                    &legacy_capture_slots(&compiled_regex, 0),
+                );
+            }
+            array.indexed_put(
+                array_length,
+                substring(vm, string, last_match_end, size - last_match_end),
+                DEFAULT_ATTRIBUTES,
+            );
+            return Ok(Some(Value::from_object(array)));
+        }
+
         while next_search_from < size {
             // The spec's split algorithm uses sticky semantics: match must
             // start at exactly next_search_from. We do a forward search and
@@ -2501,6 +2541,24 @@ impl RegExpPrototype {
         // 3. Let string be ? ToString(S).
         let string = vm.argument(0).to_primitive_string(vm)?;
 
+        if let Some(result) = Self::test_running_no_code(vm, regexp_object, string)? {
+            return Ok(result);
+        }
+
+        // 4. Let match be ? RegExpExec(R, string).
+        let match_ = regexp_exec(vm, &regexp_object, string)?;
+
+        // 5. If match is not null, return true; else return false.
+        Ok(Value::from_bool(!match_.is_null()))
+    }
+
+    /// Share the builtin fast path with the JIT. Decline before invoking a custom exec
+    /// or coercing lastIndex, so the caller can make the ordinary call exactly once.
+    pub(crate) fn test_running_no_code(
+        vm: &Vm,
+        regexp_object: Gc<Object>,
+        string: Gc<PrimitiveString>,
+    ) -> ThrowCompletionOr<Option<Value>> {
         // OPTIMIZATION: Fast path for test() on non-global, non-sticky RegExp objects.
         // Use the regex test() directly, avoiding result Array creation.
         let realm = vm.current_realm().expect("a builtin runs in a realm");
@@ -2528,7 +2586,7 @@ impl RegExpPrototype {
                     if test_result == MatchResult::Match && realm == typed_regexp.realm() {
                         invalidate_legacy_regexp_static_properties(realm.intrinsics().regexp_constructor(vm));
                     }
-                    return Ok(Value::from_bool(test_result == MatchResult::Match));
+                    return Ok(Some(Value::from_bool(test_result == MatchResult::Match)));
                 }
 
                 // Fast path with legacy property updates: use exec to
@@ -2556,20 +2614,16 @@ impl RegExpPrototype {
                         &legacy_captures,
                     );
                 }
-                return Ok(Value::from_bool(matched));
+                return Ok(Some(Value::from_bool(matched)));
             }
 
             // OPTIMIZATION: RegExpExec(R, string) is RegExpBuiltinExec here, whose match array nothing sees.
-            return Ok(Value::from_bool(
+            return Ok(Some(Value::from_bool(
                 regexp_builtin_match(vm, typed_regexp, string)?.is_some(),
-            ));
+            )));
         }
 
-        // 4. Let match be ? RegExpExec(R, string).
-        let match_ = regexp_exec(vm, &regexp_object, string)?;
-
-        // 5. If match is not null, return true; else return false.
-        Ok(Value::from_bool(!match_.is_null()))
+        Ok(None)
     }
 
     // 22.2.6.17 RegExp.prototype.toString ( ), https://tc39.es/ecma262/#sec-regexp.prototype.tostring

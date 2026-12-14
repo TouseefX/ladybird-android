@@ -78,12 +78,15 @@ use super::node::decompress;
 use super::node_class::NodeClassId;
 use super::node_core::DOCUMENT_IS_HTML_DOCUMENT;
 use super::node_core::DocumentCore;
+use super::node_core::DocumentLoadingFlag;
+use super::node_core::DocumentReadyState;
 use super::node_core::NodeCore;
 use super::node_core::NodeType;
 use super::node_interface::node_value as node_interface_node_value;
 use super::node_interface::set_node_value as node_interface_set_node_value;
 use super::node_interface::set_text_content as node_interface_set_text_content;
 use super::node_interface::string_or_empty;
+use super::node_interface::string_replace_all as node_interface_string_replace_all;
 use super::node_interface::text_content as node_interface_text_content;
 pub use super::node_mixins::NodeOrString;
 pub use super::node_mixins::NodeOrStringKind;
@@ -204,6 +207,7 @@ pub use crate::html::form_submission::EntryListOps;
 pub use crate::html::form_submission::EntryListSerialization;
 pub use crate::html::form_submission::FormDataError;
 pub use crate::html::form_submission::register_entry_list_ops;
+use crate::html::fragment_fast_path;
 use crate::html::gauges;
 use crate::html::html_element;
 pub use crate::html::html_element::HTMLElementBooleanMember;
@@ -216,6 +220,8 @@ use crate::html::inner_text;
 pub use crate::html::inner_text::OuterTextException;
 use crate::html::input;
 pub use crate::html::input::InputException;
+use crate::html::input_activation;
+use crate::html::input_shadow_tree;
 use crate::html::input_state;
 pub use crate::html::key_input::InputType;
 pub use crate::html::key_input::TargetRange;
@@ -230,11 +236,15 @@ use crate::html::options_collection;
 use crate::html::options_collection::AddBefore;
 pub use crate::html::options_collection::OptionsException;
 use crate::html::output;
+use crate::html::parser;
+use crate::html::parser::HtmlParser;
+pub use crate::html::parser::ParserScriptingMode;
 use crate::html::popover;
 pub use crate::html::popover::PopoverException;
 use crate::html::radio_button_group;
 use crate::html::radio_node_list;
 use crate::html::reflected_token_lists;
+use crate::html::sanitizer_configuration::SanitizerConfiguration;
 use crate::html::script;
 use crate::html::select;
 use crate::html::select_rendering;
@@ -245,6 +255,7 @@ use crate::html::template;
 use crate::html::text_area;
 use crate::html::text_control;
 pub use crate::html::text_control::SelectionMode;
+use crate::html::the_end;
 use crate::html::title;
 use crate::stage::MainThread;
 pub use crate::stage::OnMainThread;
@@ -1361,6 +1372,19 @@ pub fn input_step_up_or_down(
     input::step_up_or_down(&mut main_thread, input, is_down, n, false).map(|_| ())
 }
 
+/// https://html.spec.whatwg.org/multipage/input.html#dom-input-list
+///
+/// # Safety
+///
+/// The returned node is only guaranteed to stay alive until the caller next calls into C++, which any entry point that
+/// takes a call context may do, so the caller must root it, as wrapping it does, before then.
+pub unsafe fn input_list(cx: impl OnMainThread, this: &NodeCell) -> Option<&NodeCell> {
+    let (main_thread, input) = main_thread_and_node(cx, this);
+    // The list IDL attribute must return the current suggestions source element, if any, or null otherwise.
+    let data_list = input_shadow_tree::suggestions_source_element(&main_thread, input)?;
+    Some(cell_of(this, data_list))
+}
+
 /// https://html.spec.whatwg.org/multipage/input.html#dom-input-checked
 pub fn input_checked(cx: impl OnMainThread, this: &NodeCell) -> bool {
     let (_, input) = main_thread_and_node(cx, this);
@@ -2024,10 +2048,11 @@ pub unsafe fn set_radio_node_list_value(cx: impl OnMainThread, list: NonNull<c_v
 ///
 /// # Safety
 ///
-/// The node must be a live HTML script element.
+/// The node must be an HTML script element.
 #[inline(always)]
-pub unsafe fn script_element_force_async(this: &NodeCell) -> bool {
-    script::force_async(this)
+pub unsafe fn script_element_force_async(cx: impl OnMainThread, this: &NodeCell) -> bool {
+    let (mut main_thread, element) = main_thread_and_node(cx, this);
+    script::force_async(&mut main_thread, element)
 }
 
 /// Sets the force async of the HTML script element.
@@ -2035,10 +2060,210 @@ pub unsafe fn script_element_force_async(this: &NodeCell) -> bool {
 ///
 /// # Safety
 ///
-/// The node must be a live HTML script element.
+/// The node must be an HTML script element.
 #[inline(always)]
-pub unsafe fn set_script_element_force_async(this: &NodeCell, value: bool) {
-    script::set_force_async(this, value);
+pub unsafe fn set_script_element_force_async(cx: impl OnMainThread, this: &NodeCell, value: bool) {
+    let (mut main_thread, element) = main_thread_and_node(cx, this);
+    script::set_force_async(&mut main_thread, element, value);
+}
+
+/// Sets the script text of `this`, an HTML script element.
+/// https://www.w3.org/TR/trusted-types/#htmlscriptelement-script-text
+///
+/// # Safety
+///
+/// The node must be an HTML script element.
+#[inline(always)]
+pub unsafe fn set_script_element_script_text(cx: impl OnMainThread, this: &NodeCell, value: &ak::Utf16String) {
+    let (mut main_thread, element) = main_thread_and_node(cx, this);
+    script::set_script_text(&mut main_thread, element, value);
+}
+
+/// String replaces all with `value` within `this`.
+/// https://dom.spec.whatwg.org/#string-replace-all
+#[inline(always)]
+pub fn string_replace_all(cx: impl OnMainThread, this: &NodeCell, value: &ak::Utf16String) {
+    let (mut main_thread, parent) = main_thread_and_node(cx, this);
+    // SAFETY: `cx` proves the call runs on the main thread.
+    unsafe {
+        with_rooted_node_list(|list| {
+            node_interface_string_replace_all(&mut main_thread, parent, BorrowedString::of(value), list);
+        });
+    }
+}
+
+/// Whether the pending parsing-blocking script of `this`, a document, is non-null.
+/// https://html.spec.whatwg.org/multipage/scripting.html#pending-parsing-blocking-script
+#[inline(always)]
+pub fn document_has_pending_parsing_blocking_script(cx: impl OnMainThread, this: &NodeCell) -> bool {
+    script::pending_parsing_blocking_script(node(cx, this)).is_some()
+}
+
+/// Cancels "the end" of the parser of `this`, a document, as document.open() replaces the parser.
+#[inline(always)]
+pub fn document_cancel_parser_completion_for_open(_cx: impl OnMainThread, this: &NodeCell) {
+    the_end::cancel(this);
+    the_end::discard_speculative_preloads(this);
+}
+
+/// The HTML parser of a document, as the steps that run it hold it.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub struct DocumentParser(NonNull<HtmlParser>);
+
+impl DocumentParser {
+    fn parser(&self) -> &HtmlParser {
+        // SAFETY: Whoever the parser was given to keeps it alive.
+        unsafe { self.0.as_ref() }
+    }
+
+    /// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#script-created-parser
+    pub fn is_script_created(self) -> bool {
+        self.parser().is_script_created()
+    }
+
+    /// https://html.spec.whatwg.org/multipage/parsing.html#script-nesting-level
+    pub fn script_nesting_level(self) -> usize {
+        self.parser().script_nesting_level()
+    }
+
+    /// https://html.spec.whatwg.org/multipage/parsing.html#parser-pause-flag
+    pub fn is_paused(self) -> bool {
+        self.parser().is_paused()
+    }
+
+    pub fn is_input_stream_closed(self) -> bool {
+        self.parser().is_input_stream_closed()
+    }
+
+    /// https://html.spec.whatwg.org/multipage/parsing.html#insertion-point
+    pub fn is_insertion_point_defined(self) -> bool {
+        self.parser().is_insertion_point_defined()
+    }
+
+    pub fn update_insertion_point(self) {
+        self.parser().update_insertion_point();
+    }
+
+    pub fn insert_input_at_insertion_point(self, input: &ak::Utf16String) {
+        self.parser().insert_input_at_insertion_point(input.as_units().into());
+    }
+
+    pub fn insert_eof(self) {
+        self.parser().insert_eof();
+    }
+
+    /// Runs the parser until it has processed its input, or with `stop_at_insertion_point`, until the insertion point.
+    /// NB: Can run script.
+    pub fn run(self, stop_at_insertion_point: bool) {
+        self.parser().run(stop_at_insertion_point);
+    }
+
+    pub fn run_the_end_when_parsing_stops(self) {
+        self.parser().run_the_end_when_parsing_stops();
+    }
+
+    /// https://html.spec.whatwg.org/multipage/parsing.html#the-end
+    /// NB: Can run script.
+    pub fn run_the_end(self) {
+        the_end::run_the_end(self.parser().document().cell(), self.parser());
+    }
+
+    /// https://html.spec.whatwg.org/multipage/parsing.html#abort-a-parser
+    pub fn abort(self) {
+        self.parser().abort(false);
+    }
+}
+
+/// The HTML parser associated with `this`, a document.
+///
+/// # Safety
+///
+/// The document only keeps the parser until another is associated with it, so the caller must hold the parser on the
+/// stack for as long as it uses it.
+#[inline(always)]
+pub unsafe fn document_parser(cx: impl OnMainThread, this: &NodeCell) -> Option<DocumentParser> {
+    node(cx, this).document_core().parser().map(DocumentParser)
+}
+
+/// https://html.spec.whatwg.org/multipage/dom.html#active-parser
+///
+/// # Safety
+///
+/// As for document_parser().
+#[inline(always)]
+pub unsafe fn document_active_parser(cx: impl OnMainThread, this: &NodeCell) -> Option<DocumentParser> {
+    parser::active_parser(node(cx, this)).map(DocumentParser)
+}
+
+/// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#script-created-parser
+///
+/// # Safety
+///
+/// As for document_parser().
+pub unsafe fn document_create_script_created_parser(cx: impl OnMainThread, this: &NodeCell) -> DocumentParser {
+    let (mut main_thread, document) = main_thread_and_node(cx, this);
+    DocumentParser(parser::create_script_created_parser(&mut main_thread, document))
+}
+
+/// https://html.spec.whatwg.org/multipage/dom.html#update-the-current-document-readiness
+#[inline(always)]
+pub fn document_update_the_current_document_readiness(
+    _cx: impl OnMainThread,
+    this: &NodeCell,
+    readiness: DocumentReadyState,
+) {
+    the_end::update_the_current_document_readiness(this, readiness);
+}
+
+/// Discards the scripts that the parser of `this`, a document, left to execute, as document.open() replaces the parser.
+#[inline(always)]
+pub fn document_discard_pending_scripts_for_open(cx: impl OnMainThread, this: &NodeCell) {
+    let (mut main_thread, document) = main_thread_and_node(cx, this);
+    script::discard_pending_scripts_for_open(&mut main_thread, document);
+}
+
+/// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#ignore-destructive-writes-counter
+#[inline(always)]
+pub fn document_ignore_destructive_writes_counter(cx: impl OnMainThread, this: &NodeCell) -> u32 {
+    script::ignore_destructive_writes_counter(node(cx, this))
+}
+
+/// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#throw-on-dynamic-markup-insertion-counter
+#[inline(always)]
+pub fn document_throw_on_dynamic_markup_insertion_counter(cx: impl OnMainThread, this: &NodeCell) -> u32 {
+    node(cx, this)
+        .document_core()
+        .throw_on_dynamic_markup_insertion_counter()
+}
+
+/// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#active-parser-was-aborted
+#[inline(always)]
+pub fn document_active_parser_was_aborted(cx: impl OnMainThread, this: &NodeCell) -> bool {
+    node(cx, this)
+        .document_core()
+        .has_loading_flag(DocumentLoadingFlag::ActiveParserWasAborted)
+}
+
+/// https://html.spec.whatwg.org/multipage/dom.html#is-initial-about:blank
+#[inline(always)]
+pub fn document_is_initial_about_blank(cx: impl OnMainThread, this: &NodeCell) -> bool {
+    node(cx, this)
+        .document_core()
+        .has_loading_flag(DocumentLoadingFlag::IsInitialAboutBlank)
+}
+
+/// https://html.spec.whatwg.org/multipage/dom.html#is-initial-about:blank
+#[inline(always)]
+pub fn document_set_is_initial_about_blank(cx: impl OnMainThread, this: &NodeCell, value: bool) {
+    node(cx, this)
+        .document_core()
+        .set_loading_flag(DocumentLoadingFlag::IsInitialAboutBlank, value);
+}
+
+/// https://html.spec.whatwg.org/multipage/dom.html#dom-document-readystate
+#[inline(always)]
+pub fn document_ready_state(cx: impl OnMainThread, this: &NodeCell) -> DocumentReadyState {
+    node(cx, this).document_core().readiness()
 }
 
 /// https://dom.spec.whatwg.org/#concept-child-text-content
@@ -2075,6 +2300,13 @@ pub fn select_length(cx: impl OnMainThread, this: &NodeCell) -> u32 {
 pub fn set_select_length(cx: impl OnMainThread, this: &NodeCell, value: u32) -> Result<(), OptionsException> {
     let (mut main_thread, select) = main_thread_and_node(cx, this);
     options_collection::set_length(&mut main_thread, select, value)
+}
+
+/// https://html.spec.whatwg.org/multipage/input.html#dom-input-showpicker
+#[inline(always)]
+pub fn input_show_picker(cx: impl OnMainThread, this: &NodeCell) -> Result<(), ShowPickerException> {
+    let (mut main_thread, input) = main_thread_and_node(cx, this);
+    input_activation::show_picker(&mut main_thread, input)
 }
 
 /// https://html.spec.whatwg.org/multipage/input.html#dom-select-showpicker
@@ -2882,6 +3114,40 @@ pub fn node_name(cx: impl OnMainThread, this: &NodeCell) -> ak::Utf16String {
         NodeType::DOCUMENT_FRAGMENT_NODE => constant_node_name(&main_thread, ConstantNodeName::DocumentFragment),
         _ => unreachable!("a node has one of the types of the interfaces that inherit from Node"),
     }
+}
+
+/// https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
+///
+/// # Safety
+///
+/// The returned node is only guaranteed to stay alive until the caller next calls into C++, which any entry point that
+/// takes a call context may do, so the caller must root it, as wrapping it does, before then.
+pub unsafe fn parse_html_fragment<'a>(
+    cx: impl OnMainThread,
+    target: &'a NodeCell,
+    input: &ak::Utf16String,
+    allow_declarative_shadow_roots: bool,
+    scripting_mode: ParserScriptingMode,
+    allow_fast_path: bool,
+    configuration: Option<Box<SanitizerConfiguration>>,
+) -> &'a NodeCell {
+    let (mut main_thread, target_node) = main_thread_and_node(cx, target);
+    let fragment = parser::parse_html_fragment(
+        &mut main_thread,
+        target_node,
+        input.as_units().into(),
+        allow_declarative_shadow_roots,
+        scripting_mode,
+        allow_fast_path,
+        configuration,
+    );
+    cell_of(target, fragment)
+}
+
+/// See fragment_fast_path::try_replace_all_with_parsed_html().
+pub fn replace_all_with_fast_parsed_html(cx: impl OnMainThread, element: &NodeCell, markup: &ak::Utf16String) -> bool {
+    let (mut main_thread, element) = main_thread_and_node(cx, element);
+    fragment_fast_path::try_replace_all_with_parsed_html(&mut main_thread, element, markup.as_units().into())
 }
 
 /// The HTML fragment serialization of `node` given `serializable_shadow_roots` and `shadow_roots`, or with `outer`, the
@@ -4205,6 +4471,11 @@ pub fn custom_element_registry_of_element(cx: impl OnMainThread, element: &NodeC
     custom_element_registry::look_up_a_custom_element_registry(node(cx, element)).into()
 }
 
+/// The custom element definition of `element`, or null.
+pub fn custom_element_definition_of_element(cx: impl OnMainThread, element: &NodeCell) -> RawCustomElementDefinition {
+    custom_element_registry::custom_element_definition(node(cx, element)).into()
+}
+
 /// Step 9.2 of https://html.spec.whatwg.org/multipage/custom-elements.html#concept-upgrade-an-element
 pub fn precustomize_an_element(cx: impl OnMainThread, element: &NodeCell) {
     let (mut main_thread, element) = main_thread_and_node(cx, element);
@@ -4214,7 +4485,8 @@ pub fn precustomize_an_element(cx: impl OnMainThread, element: &NodeCell) {
 /// The steps of upgrading an element where the steps that construct it threw an exception, but for rethrowing it.
 /// https://html.spec.whatwg.org/multipage/custom-elements.html#concept-upgrade-an-element
 pub fn fail_to_upgrade_an_element(cx: impl OnMainThread, element: &NodeCell) {
-    custom_element_algorithms::fail_to_upgrade_an_element(node(cx, element));
+    let (mut main_thread, element) = main_thread_and_node(cx, element);
+    custom_element_algorithms::fail_to_upgrade_an_element(&mut main_thread, element);
 }
 
 /// Steps 10 and 11 of https://html.spec.whatwg.org/multipage/custom-elements.html#concept-upgrade-an-element

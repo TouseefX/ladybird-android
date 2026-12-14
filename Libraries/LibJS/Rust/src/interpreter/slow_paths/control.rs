@@ -8,6 +8,7 @@
 
 use ak::{Utf16FlyString, Utf16String};
 
+use super::throw_error;
 use crate::bytecode::codegen::DisposableResourceKind;
 use crate::bytecode::codegen::stream::Finally;
 use crate::bytecode::executable::StaticPropertyLookupCacheSite;
@@ -47,21 +48,7 @@ use crate::runtime::realm_watchpoints;
 use crate::runtime::regexp_object::RegExpObject;
 use crate::runtime::set::Set;
 use crate::runtime::set_iterator::set_iteration_is_unobservable;
-use crate::utf16::{Utf16Display, Utf16View};
-
-/// Throws a new error and hands it to the interpreter.
-fn throw_error(
-    vm: &Vm,
-    pc: u32,
-    kind: ErrorKind,
-    error_type: ErrorType,
-    arguments: &[&dyn Utf16Display],
-) -> SlowPathControl {
-    match vm.throw_completion::<()>(kind, error_type, arguments) {
-        Err(throw) => handle_asm_exception(vm, pc, throw.value()),
-        Ok(()) => unreachable!("throw_completion always throws"),
-    }
-}
+use crate::utf16::Utf16View;
 
 fn current_realm(vm: &Vm) -> Gc<Realm> {
     vm.current_realm().expect("slow paths run with a current realm")
@@ -79,19 +66,10 @@ fn create_reference_error(vm: &Vm, realm: Gc<Realm>, message: &Utf16FlyString) -
         .upcast()
 }
 
-/// The iterator record a slow path receives as the three registers the bytecode keeps it in, if they are not in fast
-/// array mode (see get_iterator()).
-fn iterator_record_from_registers(
-    iterator_object: Value,
-    iterator_next: Value,
-    iterator_done: Value,
-) -> IteratorRecordImpl {
+/// Reconstruct an iterator record outside fast array mode after the caller has ruled out exhaustion.
+fn iterator_record_from_registers(iterator_object: Value, iterator_next: Value) -> IteratorRecordImpl {
     assert!(iterator_object.is_object());
-    IteratorRecordImpl::new(
-        Some(iterator_object.as_object()),
-        iterator_next,
-        iterator_done.as_bool(),
-    )
+    IteratorRecordImpl::new(Some(iterator_object.as_object()), iterator_next, false)
 }
 
 pub fn debugger_check_breakpoint(vm: &Vm, pc: u32) {
@@ -379,9 +357,9 @@ pub fn new_type_error(
 
 // NB: In fast array mode, GetIterator makes no iterator for an array whose iteration nothing can observe. The
 //     iterator register holds the index of the next element as a number, and the next register holds the array.
-//     The done register tells when the iteration is done. IteratorNextUnpack, IteratorStep, IteratorClose and
-//     IteratorToArray step it like an array iterator. Other iterator records always hold an object in the iterator
-//     register.
+//     The done register tells when the iteration is done. IteratorNextUnpack, IteratorStep and
+//     IteratorToArray step it like an array iterator, and IteratorClose closes it like one. Other iterator records
+//     always hold an object in the iterator register.
 
 /// The index of the next element in fast array mode, if the iterator register is in that mode.
 fn fast_array_mode_index(iterator_object: Value) -> Option<f64> {
@@ -425,9 +403,7 @@ fn fast_array_mode_next(
     iterator_next: Value,
     iterator_done: &mut Value,
 ) -> ThrowCompletionOr<Option<Value>> {
-    if iterator_done.as_bool() {
-        return Ok(None);
-    }
+    debug_assert!(!iterator_done.as_bool());
     match fast_array_mode_step(vm, &iterator_next.as_object(), index) {
         Ok(Some((element, next_index))) => {
             *iterator_object = next_index;
@@ -500,18 +476,10 @@ pub fn iterator_close_slow_path(
         // A return method appeared during the iteration. It gets the array iterator that GetIterator would have
         // made, at the same position.
         let iterator = ArrayIterator::create(vm, realm, values.iterator_next, PropertyKind::Value);
-        if values.iterator_done.as_bool() {
-            iterator.array.set(Value::UNDEFINED);
-        } else {
-            iterator.index.set(index as u64);
-        }
-        IteratorRecordImpl::new(
-            Some(iterator.upcast()),
-            Value::UNDEFINED,
-            values.iterator_done.as_bool(),
-        )
+        iterator.index.set(index as u64);
+        IteratorRecordImpl::new(Some(iterator.upcast()), Value::UNDEFINED, false)
     } else {
-        iterator_record_from_registers(values.iterator_object, values.iterator_next, values.iterator_done)
+        iterator_record_from_registers(values.iterator_object, values.iterator_next)
     };
 
     asm_try!(
@@ -541,8 +509,7 @@ pub fn iterator_next_unpack(vm: &Vm, pc: u32, values: &mut op::IteratorNextUnpac
         return SlowPathControl::continue_at(pc + op::IteratorNextUnpack::LENGTH);
     }
 
-    let iterator_record =
-        iterator_record_from_registers(values.iterator_object, values.iterator_next, values.iterator_done);
+    let iterator_record = iterator_record_from_registers(values.iterator_object, values.iterator_next);
     let iteration_result_or_error = iterator_step_value(vm, &iterator_record);
     if iterator_record.done() {
         values.iterator_done = Value::TRUE;
@@ -554,6 +521,8 @@ pub fn iterator_next_unpack(vm: &Vm, pc: u32, values: &mut op::IteratorNextUnpac
 }
 
 pub fn iterator_step_slow_path(vm: &Vm, pc: u32, values: &mut op::IteratorStepValues) -> SlowPathControl {
+    // The generator skips elisions once the iterator is exhausted.
+    debug_assert!(!values.iterator_done.as_bool());
     if let Some(index) = fast_array_mode_index(values.iterator_object) {
         let element = fast_array_mode_next(
             vm,
@@ -566,8 +535,7 @@ pub fn iterator_step_slow_path(vm: &Vm, pc: u32, values: &mut op::IteratorStepVa
         return SlowPathControl::continue_at(pc + op::IteratorStep::LENGTH);
     }
 
-    let iterator_record =
-        iterator_record_from_registers(values.iterator_object, values.iterator_next, values.iterator_done);
+    let iterator_record = iterator_record_from_registers(values.iterator_object, values.iterator_next);
     let result = iterator_step(vm, &iterator_record);
     if iterator_record.done() {
         values.iterator_done = Value::TRUE;
@@ -601,11 +569,7 @@ pub fn iterator_to_array(vm: &Vm, pc: u32, values: &mut op::IteratorToArrayValue
         return SlowPathControl::continue_at(pc + op::IteratorToArray::LENGTH);
     }
 
-    let iterator_record = iterator_record_from_registers(
-        values.iterator_object,
-        values.iterator_next_method,
-        values.iterator_done_property,
-    );
+    let iterator_record = iterator_record_from_registers(values.iterator_object, values.iterator_next_method);
 
     loop {
         let Some(value) = asm_try!(vm, pc, iterator_step_value(vm, &iterator_record)) else {
@@ -820,7 +784,7 @@ pub fn r#await(vm: &Vm, instruction: &op::Await, values: &op::AwaitValues) -> Sl
     } else {
         values.argument
     };
-    let context = running_execution_context(vm);
+    let context = vm.running_execution_context_ref();
     context.yield_continuation.set(instruction.continuation_label.0);
     context.yield_is_await.set(true);
     context.yield_value_is_iterator_result.set(false);
@@ -834,7 +798,7 @@ pub fn r#yield(vm: &Vm, instruction: &op::Yield, values: &op::YieldValues) -> Sl
     } else {
         values.value
     };
-    let context = running_execution_context(vm);
+    let context = vm.running_execution_context_ref();
     match instruction.continuation_label.get() {
         Some(continuation_label) => context.yield_continuation.set(continuation_label.0),
         None => context.yield_continuation.set(ExecutionContext::NO_YIELD_CONTINUATION),
@@ -855,15 +819,10 @@ pub fn yield_iterator_result(
     } else {
         values.value
     };
-    let context = running_execution_context(vm);
+    let context = vm.running_execution_context_ref();
     context.yield_continuation.set(instruction.continuation_label.0);
     context.yield_is_await.set(false);
     context.yield_value_is_iterator_result.set(true);
     vm.do_return(yielded_value);
     SlowPathControl::EXIT
-}
-
-fn running_execution_context(vm: &Vm) -> &ExecutionContext {
-    vm.running_execution_context_if_any()
-        .expect("a generator's frame is running")
 }

@@ -47,13 +47,10 @@ public:
     [[nodiscard]] bool is_user_agent_internal() const { return m_user_agent_internal; }
     void set_user_agent_internal(bool user_agent_internal) { m_user_agent_internal = user_agent_internal; }
 
-    [[nodiscard]] bool uses_document_style_sheets() const { return m_uses_document_style_sheets; }
-    void set_uses_document_style_sheets(bool value) { m_uses_document_style_sheets = value; }
+    [[nodiscard]] bool uses_document_style_sheets() const { return has_shadow_root_flag(RustFFI::SHADOW_ROOT_USES_DOCUMENT_STYLE_SHEETS); }
+    void set_uses_document_style_sheets(bool value) { set_shadow_root_flag(RustFFI::SHADOW_ROOT_USES_DOCUMENT_STYLE_SHEETS, value); }
 
     GC::Ptr<Element> active_element();
-
-    Element const* element_from_point(double x, double y);
-    GC::RootVector<GC::Ref<Element>> elements_from_point(double x, double y);
 
     CSS::StyleSheetList& style_sheets();
     CSS::StyleSheetList const& style_sheets() const;
@@ -74,10 +71,10 @@ public:
     PartElementMap const& part_element_map() const;
 
     GC::Ptr<HTML::CustomElementRegistry> custom_element_registry() const;
-    void set_custom_element_registry(GC::Ptr<HTML::CustomElementRegistry> registry) { m_custom_element_registry = registry; }
+    void set_custom_element_registry(GC::Ptr<HTML::CustomElementRegistry> registry) { m_shadow_root_core.custom_element_registry = registry; }
 
-    bool keep_custom_element_registry_null() const { return m_keep_custom_element_registry_null; }
-    void set_keep_custom_element_registry_null(bool value) { m_keep_custom_element_registry_null = value; }
+    bool keep_custom_element_registry_null() const { return has_shadow_root_flag(RustFFI::SHADOW_ROOT_KEEP_CUSTOM_ELEMENT_REGISTRY_NULL); }
+    void set_keep_custom_element_registry_null(bool value) { set_shadow_root_flag(RustFFI::SHADOW_ROOT_KEEP_CUSTOM_ELEMENT_REGISTRY_NULL, value); }
 
     // NB: The buffers of the core are freed when the cell is swept, not when it is finalized, as the C++ members that
     //     held them were, so that the finalizer of another dead cell can still read them.
@@ -91,7 +88,6 @@ public:
     // tree: it is what a shadow-tree element's relations name, and it is what bounds the region a
     // `:host()` rule reaches. Without an identity of its own, that region has no name and every
     // route across the boundary widens to the document.
-    void set_style_node_id(CSS::StyleNodeID);
 
     // A shadow root is also a style scope, and that is a longer-lived thing than its place in the
     // style tree. The style node identity is minted when the root joins the tree and given up when
@@ -122,8 +118,9 @@ private:
         RustFFI::ShadowRootCore m_shadow_root_core;
     };
 
-    // NB: The delegates focus, available to element internals, declarative, clonable and serializable of the shadow
-    //     root are SHADOW_ROOT_* flags of its core, see Rust/src/dom/shadow_root.rs.
+    // NB: The delegates focus, available to element internals, declarative, clonable, serializable, keep custom
+    //     element registry null and uses document style sheets of the shadow root are SHADOW_ROOT_* flags of its core,
+    //     see Rust/src/dom/shadow_root.rs.
     bool has_shadow_root_flag(u8 flag) const { return m_shadow_root_core.flags & flag; }
     void set_shadow_root_flag(u8 flag, bool value)
     {
@@ -134,7 +131,6 @@ private:
     }
 
     bool m_user_agent_internal { false };
-    bool m_uses_document_style_sheets { false };
 
     AnchorNameMap m_anchor_name_map;
 
@@ -149,12 +145,6 @@ private:
 
     mutable PartElementMap m_part_element_map;
     mutable Optional<u64> m_dom_tree_version_when_calculated_part_element_map;
-
-    // https://dom.spec.whatwg.org/#shadowroot-custom-element-registry
-    GC::Member<HTML::CustomElementRegistry> m_custom_element_registry;
-
-    // https://dom.spec.whatwg.org/#shadowroot-keep-custom-element-registry-null
-    bool m_keep_custom_element_registry_null { false };
 
 public:
     using DocumentShadowRootList = IntrusiveList<&ShadowRoot::m_list_node>;

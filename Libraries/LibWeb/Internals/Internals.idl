@@ -41,7 +41,7 @@ interface Internals {
     // Collects garbage once the current task is over. With moveCells, the collection moves every cell it can.
     [CreatesPromise] Promise<undefined> gcAsync(optional boolean moveCells = false);
     // Discards every decoded image frame that can be decoded again, and returns how many were discarded.
-    unsigned long long discardDecodedImageFrames();
+    [ImplementedIn=Rust] unsigned long long discardDecodedImageFrames();
     // The size of the frame an image element is shown with, as "<width>x<height>", or the empty string if it has none.
     DOMString decodedImageFrameSize(Element image);
     // How long an image is drawn smaller than its frame before it is decoded smaller, where zero decodes it smaller
@@ -141,10 +141,14 @@ interface Internals {
     unsigned long long selectPickerRequestId();
     // Closes a select picker as the UI does once the user chooses an item in it, reporting the given request and item.
     undefined completeSelectPicker(unsigned long long requestId, unsigned long itemId);
-    // Presses the key at the position of the named key on a US keyboard, with a layout that types the given character.
-    undefined sendKeyAtPosition(HTMLElement target, DOMString positionKeyName, DOMString character, optional unsigned short modifiers = 0);
+    // Presses the key at the position of the named key on a US keyboard, with a layout that types the given character,
+    // and the unmodified character without modifiers, if one is given.
+    undefined sendKeyAtPosition(HTMLElement target, DOMString positionKeyName, DOMString character, optional unsigned short modifiers = 0, optional DOMString unmodifiedCharacter = "");
     undefined sendTextEditingCommand(HTMLElement target, DOMString commandName, optional boolean extendSelection = false);
     undefined paste(HTMLElement target, DOMString text);
+    // Copy, cut, and paste as the browser's Copy, Cut, and Paste commands do.
+    undefined copySelection();
+    undefined cutSelection();
     undefined pasteFromClipboard();
     undefined commitText();
 
@@ -264,13 +268,13 @@ interface Internals {
     // Traces the layout passes of the document until takeLayoutTrace(), and its layout tree builds where asked.
     undefined beginLayoutTrace(optional LayoutTraceOptions options = {});
     undefined updateLayoutForTesting();
-    DOMString takeLayoutTrace();
-    undefined beginDisplayListTrace();
-    DOMString takeDisplayListTrace();
+    [ImplementedIn=Rust] DOMString takeLayoutTrace();
+    [ImplementedIn=Rust] undefined beginDisplayListTrace();
+    [ImplementedIn=Rust] DOMString takeDisplayListTrace();
     // Traces what the updates of the visual context tree do until takeVisualContextTrace(), which answers one block per
     // update: its scope, then a line per node of a box it allocated, repurposed, updated or released, and whether it
     // gave the tree a new structural epoch or needs a new recording. Updates run by the render clock are not traced.
-    undefined beginVisualContextTrace();
+    [ImplementedIn=Rust] undefined beginVisualContextTrace();
     DOMString takeVisualContextTrace();
     // Lays out and brings the visual context tree up to date, as a read of paint properties does.
     undefined updateVisualContextsForTesting();
@@ -434,6 +438,25 @@ interface Internals {
     // Resolves with the empty string once the background page of the loaded extension with the ID has loaded, or with
     // why it will not.
     Promise<DOMString> extensionBackgroundPageLoaded(DOMString id);
+    // Sends the browser a report of a window, as a UI would, as JSON: {window, tabs, current, focused, closing, popup,
+    // state, moved, close}, where a window of null is a new one, a tab of "new" is a new tab and "this" the tab of this
+    // page, and close names tabs that close before the report. Resolves with the window and the tabs of the report as
+    // JSON, or with why it was not sent.
+    Promise<DOMString> reportWindowForTesting(DOMString report);
+    // Resolves with the JSON of the next request of extensions for the windows that this page reported, as the UI gets
+    // it: {id, kind, moves, tab, window, pinned, urls, focused, state, popup, left, top, width, height, drawAttention}.
+    Promise<DOMString> windowRequestForTesting();
+    // Answers a request as the UI does once it did it, from the JSON {id, error, window}, where window is the key of a
+    // window that the request opened. Resolves with the empty string, or with why the answer was not taken.
+    Promise<DOMString> answerWindowRequestForTesting(DOMString answer);
+    // Resolves with the JSON list of the items of extensions that a context menu of the tab of this page would show, for
+    // the context as JSON: {linkUrl, srcUrl, mediaType, selectionText, editable}, or of the last context menu of the tab
+    // for the empty string. Each item has {id, parentId, extension (its ID), type, title, enabled, checked}, and the IDs
+    // are those that extensionMenuItemClickForTesting() takes.
+    Promise<DOMString> extensionMenuItemsForTesting(DOMString context);
+    // Clicks the item with the ID of the last list of extensionMenuItemsForTesting(). Resolves with the empty string
+    // once the click is sent, or with why it was not.
+    Promise<DOMString> extensionMenuItemClickForTesting(unsigned long long id);
     // Resolves with "true" if a top-level page of the origin asked the browser for a prompt to unload, else "false".
     Promise<DOMString> beforeUnloadPromptRequested(DOMString origin);
 
@@ -558,11 +581,11 @@ interface Internals {
     // Makes the layout tree builds and layouts of the document split their work for the style and layout threads
     // however little of it there is, so that tests of a few dozen elements reach every parallel path. It lasts for the
     // life of the document.
-    undefined forceParallelLayout();
+    [ImplementedIn=Rust] undefined forceParallelLayout();
     // Makes the layouts of the document lay out and place again each clean box they would reuse the stored layout of,
     // and check that the reuse would have given the same, as debug builds always do. It lasts for the life of the
     // document.
-    undefined verifyReusedLayouts();
+    [ImplementedIn=Rust] undefined verifyReusedLayouts();
     // What the style engine and the style updates of the document counted and measured, for the style update capture
     // tools. Tests do not read it: traces and dumps say what the engine did.
     [ImplementedIn=Rust] object styleEngineCounters();
@@ -578,7 +601,7 @@ interface Internals {
     // once however many of them share it.
     unsigned long long styleMemoryOfFrames();
     // Makes the document's render state panic answering this call, which waits for it: the WebContent process crashes.
-    undefined panicRenderStateForTesting();
+    [ImplementedIn=Rust] undefined panicRenderStateForTesting();
     // Each way what live style holds for the document disagrees with a cold pass over the same inputs, or with the
     // records the host installed, one per element or pseudo-element. Empty where they agree.
     sequence<DOMString> styleSelfCheck();

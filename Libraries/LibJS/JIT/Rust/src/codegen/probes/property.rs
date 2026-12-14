@@ -303,11 +303,11 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
         } else {
             self.masm
                 .load64(shape, &Address::new(shape, layout.class_object_methods as i32));
-            self.masm.load8(
-                scratch,
+            self.masm.branch_test8_memory(
+                Condition::Zero,
                 &Address::new(shape, layout.object_methods_is_cacheable_for_property_absence as i32),
+                miss,
             );
-            self.masm.branch_test32(Condition::Zero, scratch, 0xff, miss);
         }
         self.masm.bind(cacheable);
     }
@@ -578,7 +578,6 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
         cache_index: u32,
         name_index: u32,
     ) -> Result<(), CompileFailure> {
-        let scratch = self.pinned.scratch;
         let layout = self.runtime.layout;
         let (base, source, output) = (self.input(node, 0), self.input(node, 1), self.output(node));
         let registers = self.cache_registers(node);
@@ -623,11 +622,11 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
             0,
             probe,
         );
-        self.masm.load8(
-            scratch,
+        self.masm.branch_test8_memory(
+            Condition::Zero,
             &Address::new(entry, layout.property_lookup_cache_entry_writes_data_property as i32),
+            no_data_write,
         );
-        self.masm.branch_test32(Condition::Zero, scratch, 0xFF, no_data_write);
         // NB: The address uses the scratch register, so the tag check must not.
         let property = self.cached_property_address(&registers, object);
         self.masm.load64(entry, &property);
@@ -752,17 +751,19 @@ impl<M: PortableMacroAssembler> Codegen<'_, '_, M> {
         self.masm
             .load32(scratch, &Address::new(storage, layout.named_properties_capacity));
         self.masm.bind(check_capacity);
-        self.masm
-            .load32(storage, &Address::new(shape, layout.shape_property_count as i32));
+        // Keep the storage pointer for the store. Only the growth path changes it.
         let has_room = self.masm.new_label();
-        let grow = self.storage_growth(node, registers, fields.new_shape, storage, has_room, miss);
-        self.masm.branch32(Condition::Above, storage, scratch, grow);
+        let grow = self.storage_growth(node, registers, storage, has_room, miss);
+        self.masm.branch32_memory(
+            Condition::Above,
+            &Address::new(shape, layout.shape_property_count as i32),
+            scratch,
+            grow,
+        );
 
         self.masm.bind(has_room);
         self.emit_store_compressed_cell(&Address::new(object, offsets.object_shape as i32), shape, shape);
         self.masm.load32(scratch, &Address::new(entry, fields.property_offset));
-        self.masm
-            .load64(storage, &Address::new(object, offsets.object_named_properties as i32));
         self.masm
             .store64(&Address::indexed(storage, scratch, Scale::Eight, 0), source);
     }

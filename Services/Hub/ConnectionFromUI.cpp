@@ -19,7 +19,9 @@
 #include <LibWebView/CrashReportStore.h>
 #include <LibWebView/DefaultBrowser.h>
 #include <LibWebView/ExtensionActions.h>
+#include <LibWebView/ExtensionMenus.h>
 #include <LibWebView/ExtensionPopup.h>
+#include <LibWebView/ExtensionTabs.h>
 #include <LibWebView/GamepadManager.h>
 #include <LibWebView/PageTranslation.h>
 #include <LibWebView/ProcessSnapshot.h>
@@ -39,6 +41,10 @@ ConnectionFromUI::ConnectionFromUI(NonnullOwnPtr<IPC::Transport> transport)
     : IPC::ConnectionFromClient<HubClientEndpoint, HubServerEndpoint>(*this, move(transport), 1)
 {
     s_the = this;
+
+    WebView::ExtensionTabs::set_ui_window_request_handler([this](WebView::WindowRequest const& request) {
+        async_window_request(request);
+    });
 
     // NB: The UI reads the gamepads.
     WebView::GamepadManager::the().set_source(make<GamepadSourceInUI>());
@@ -68,6 +74,7 @@ ConnectionFromUI::~ConnectionFromUI()
     auto& browser_process = Application::the().browser_process();
     browser_process.on_new_tab = nullptr;
     browser_process.on_new_window = nullptr;
+    WebView::ExtensionTabs::set_ui_window_request_handler({});
     s_the = nullptr;
 }
 
@@ -184,6 +191,16 @@ void ConnectionFromUI::view_answer_pin(u64 view_id, u64 answer_id, Optional<Stri
 void ConnectionFromUI::active_view_changed(Optional<u64> view_id)
 {
     Application::the().set_active_view(view_id);
+}
+
+void ConnectionFromUI::window_did_report(WebView::WindowReport report)
+{
+    (void)WebView::ExtensionTabs::window_did_report(report);
+}
+
+void ConnectionFromUI::window_request_done(u64 request_id, Optional<String> error, Optional<u64> window_key)
+{
+    WebView::ExtensionTabs::window_request_done(request_id, move(error), window_key);
 }
 
 void ConnectionFromUI::answer_clipboard_text(u64 request_id, Utf16String text)
@@ -1272,14 +1289,16 @@ void ConnectionFromUI::view_redo(u64 view_id)
         view->redo();
 }
 
+void ConnectionFromUI::view_copy_selection(u64 view_id)
+{
+    if (auto* view = find_view_accepting_input(view_id))
+        view->copy_selection();
+}
+
 void ConnectionFromUI::view_cut_selection(u64 view_id)
 {
-    if (auto* view = find_view_accepting_input(view_id)) {
-        view->cut_selected_text()->when_resolved([](auto& text) {
-            if (!text.is_empty())
-                Application::the().insert_clipboard_entry({ "text/plain"_string, text });
-        });
-    }
+    if (auto* view = find_view_accepting_input(view_id))
+        view->cut_selection();
 }
 
 void ConnectionFromUI::view_paste(u64 view_id, Web::Clipboard::PasteMode paste_mode)
@@ -1370,6 +1389,12 @@ void ConnectionFromUI::view_copy_context_menu_image(u64 view_id)
 {
     if (auto* view = find_view_accepting_input(view_id))
         view->copy_context_menu_image();
+}
+
+void ConnectionFromUI::view_click_extension_menu_item(u64 view_id, u64 item_id)
+{
+    if (auto* view = find_view_accepting_input(view_id))
+        WebView::ExtensionMenus::click(*view, item_id);
 }
 
 void ConnectionFromUI::view_set_context_menu_media_playback_rate(u64 view_id, double playback_rate)

@@ -2509,7 +2509,6 @@ handler CreateVariable(
     identifier: IdentifierTableIndex,
     mode: EnvironmentMode,
     is_immutable: bool,
-    is_global: bool,
     is_strict: bool
 ) @cold = call_slow_path(create_variable);
 
@@ -4429,7 +4428,6 @@ handler ObjectPropertyIteratorNext(
 handler IteratorClose(
     iterator_object: Operand,
     iterator_next: Operand,
-    iterator_done: Operand,
     completion_type: Completion::Type,
     completion_value: Operand,
     cache: PropertyLookupCacheIndex

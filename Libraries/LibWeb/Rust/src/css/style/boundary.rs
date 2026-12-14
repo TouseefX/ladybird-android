@@ -342,11 +342,6 @@ style_boundary! {
         set_fold_id_and_class_name_case => SetFoldIdAndClassNameCase { fold: bool };
         set_html_element_namespace => SetHtmlElementNamespace { namespace_atom: StyleAtomID };
         mark_relation_only_style_node => MarkRelationOnlyStyleNode { node: StyleNodeID };
-        unlink_style_node_from_dom_order => UnlinkStyleNodeFromDomOrder {
-            node: StyleNodeID, parent: Option<StyleNodeID>
-        };
-        set_top_layer_elements => SetTopLayerElements { members: Box<[StyleNodeID]> } =>
-            engine.set_top_layer_elements(&members);
         set_node_dom_paint_facts => SetNodeDomPaintFacts { node: StyleNodeID, facts: u8 };
         set_element_unique_node_id => SetElementUniqueNodeId { node: StyleNodeID, unique_node_id: i64 };
         record_environment_change => RecordEnvironmentChange { changes: u8 };
@@ -372,7 +367,6 @@ style_boundary! {
             family_name_lengths: Box<[u32]>, family_name_units: Box<[u16]>, font_lists: Box<[u64]>
         } => engine.record_font_input_changes(&family_name_lengths, &family_name_units, &font_lists);
         fill_loaded_font_faces => FillLoadedFontFaces { fills: LoadedFontFaceFills };
-        consume_element_style_input => ConsumeElementStyleInput { node: StyleNodeID };
         set_element_replaced_content_input => SetElementReplacedContentInput {
             node: StyleNodeID, kind: u8, present: u8, values: [u32; 4]
         } => engine.set_element_replaced_content_input(node, ReplacedContentInput::from_raw(kind, present, values));
@@ -383,7 +377,6 @@ style_boundary! {
         release_starting_style => ReleaseStartingStyle { node: StyleNodeID };
         begin_style_record_view_epoch => BeginStyleRecordViewEpoch;
         end_style_record_view_epoch => EndStyleRecordViewEpoch;
-        set_tree_scope_uses_document_sheets => SetTreeScopeUsesDocumentSheets { tree_scope: TreeScopeID };
         set_element_scroll_state => SetElementScrollState {
             node: StyleNodeID, stuck: u8, snapped: u8, scrollable: u8, scrolled: u8
         };
@@ -416,7 +409,13 @@ style_boundary! {
 
     // NB: The writes that only Rust makes, which the host has no entry for.
     rust_writes {
+        ConsumeElementStyleInput { node: StyleNodeID } => engine.consume_element_style_input(node);
         SetElementTableSpans { node: StyleNodeID, spans: TableSpans } => engine.set_element_table_spans(node, spans);
+        SetTopLayerElements { members: Box<[StyleNodeID]> } => engine.set_top_layer_elements(&members);
+        UnlinkStyleNodeFromDomOrder { node: StyleNodeID, parent: Option<StyleNodeID> } =>
+            engine.unlink_style_node_from_dom_order(node, parent);
+        SetTreeScopeUsesDocumentSheets { tree_scope: TreeScopeID } =>
+            engine.set_tree_scope_uses_document_sheets(tree_scope);
         SetElementFrameSetLayout {
             node: StyleNodeID,
             columns: Box<[FfiFrameSetDimension]>,
@@ -434,27 +433,11 @@ style_boundary! {
     // render owner takes at the host's next barrier (see `pipeline::projection::ProjectionWriter`).
     |host|
     host_writes {
-        set_shadow_root { shadow_host: StyleNodeID, shadow_root: StyleNodeID } => {
-            let attached = host.engine_memo().projection.borrow_mut().writes().set_shadow_root(shadow_host, shadow_root);
-            host.queue_change(ArenaChange::Engine(EngineWrite::ShadowRoot { host: shadow_host, attached }));
-        };
-        retire_text_style_nodes { nodes: Box<[StyleNodeID]> } => {
-            host.engine_memo().projection.borrow_mut().retire_texts(nodes.iter().copied());
-            host.queue_change(ArenaChange::Engine(EngineWrite::RetireTexts(nodes)));
-        };
         set_slot_assigned_nodes { slot: StyleNodeID, assigned: Box<[StyleNodeID]> } => {
             host.engine_memo().projection.borrow_mut().writes().set_slot_assigned_nodes(slot, &assigned);
             // NB: The hover's chain reads the slot's assigned nodes as the host wrote them.
             host.publish_element_writes();
             host.queue_change(ArenaChange::Engine(EngineWrite::SlotAssignedNodes));
-        };
-        set_tree_scope_root { tree_scope: TreeScopeID, root: StyleNodeID } => {
-            // NB: A shadow root is a node selectors reach and nothing publishes features for, so this is where it gets
-            //     a row of its own.
-            if tree_scope != TreeScopeID::DOCUMENT {
-                host.engine_memo().projection.borrow_mut().ensure_facts(root);
-            }
-            host.queue_change(ArenaChange::Engine(EngineWrite::TreeScopeRoot { tree_scope, root }));
         };
         set_element_part_exposure { node: StyleNodeID, exposure: StyleAtomID } =>
             host.engine_memo().projection.borrow_mut().writes().set_element_part_exposure(node, exposure);

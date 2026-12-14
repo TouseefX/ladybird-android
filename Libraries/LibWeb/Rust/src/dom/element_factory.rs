@@ -55,7 +55,7 @@ pub(crate) enum ElementRegistry {
 impl ElementRegistry {
     /// `registry`, to create an element in `document` with.
     pub(crate) fn new(document: NodeRef, registry: Option<CustomElementRegistry>) -> Self {
-        // NB: This is the test of Element::set_custom_element_registry().
+        // NB: This is the test of set_custom_element_registry().
         if registry.is_some()
             && document.document_core().custom_element_registry_is_global()
             && registry == CustomElementRegistry::of_document(document)
@@ -149,10 +149,10 @@ fn create_an_element_internal(
     };
     let element = create_element_of_class(main_thread, document, interface, name, flags, state);
     if let ElementRegistry::Other(Some(registry)) = registry {
-        set_custom_element_registry(element, Some(registry));
+        set_custom_element_registry(main_thread, element, Some(registry));
     }
     if is.is_some() {
-        set_is_value(element, is);
+        set_is_value(main_thread, element, is);
     }
 
     // 2. Assert: element's attribute list is empty.
@@ -340,7 +340,7 @@ pub(crate) fn create_an_element(
 /// The names of the elements that Rust creates through [`create_html_element`]: those that the methods of tables, table
 /// sections and rows create, the option elements that an HTMLOptionsCollection appends, the br elements of a rendered
 /// text fragment, the title elements, in the HTML namespace or the SVG one, that the title setter of a document creates,
-/// and the br and li elements that editing algorithms create.
+/// the br and li elements that editing algorithms create, and the elements of the internal shadow trees of form controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CreatedElementName {
     Caption,
@@ -362,6 +362,8 @@ pub(crate) enum CreatedElementName {
     SvgPath,
     Li,
     Span,
+    Button,
+    Label,
 }
 
 /// The result of creating an element given the node document `document`, and the local name and the namespace of `name`.
@@ -389,6 +391,8 @@ pub(crate) fn create_html_element(
         CreatedElementName::SvgPath => ("path", &namespace::SVG),
         CreatedElementName::Li => ("li", &namespace::HTML),
         CreatedElementName::Span => ("span", &namespace::HTML),
+        CreatedElementName::Button => ("button", &namespace::HTML),
+        CreatedElementName::Label => ("label", &namespace::HTML),
     };
     with_qualified_name(
         main_thread,

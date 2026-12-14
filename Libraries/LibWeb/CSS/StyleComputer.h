@@ -108,7 +108,7 @@ public:
     // `publications`.
     struct SampledAnimationOverlay {
         DOM::AbstractElement element;
-        ComputedStyleWorkingSet const& style;
+        ComputedValuesFFI::AnimationWorkingSet const* working_set;
 
         void visit_edges(GC::Cell::Visitor&) const;
     };
@@ -147,12 +147,12 @@ public:
     // environment the engine resolved them over. Nothing where `identity` is not an environment the engine resolved.
     [[nodiscard]] RefPtr<CustomPropertyData const> engine_custom_property_declarations_over(Layout::BegunRead const& read, u64 identity, RefPtr<CustomPropertyData const> const& inherited) const;
 
-    void collect_animations_into(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedStyleWorkingSet&) const;
+    void collect_animations_into(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedValuesFFI::AnimationWorkingSet&) const;
     // One element's animations, refreshed over the record it holds as `collect_animations_into()` refreshes them.
     struct AnimationRefreshRequest {
         DOM::AbstractElement abstract_element;
         ReadonlySpan<Animations::EffectRef> effects;
-        ComputedStyleWorkingSet& computed_properties;
+        ComputedValuesFFI::AnimationWorkingSet* working_set;
 
         void visit_edges(GC::Cell::Visitor&) const;
     };
@@ -169,14 +169,14 @@ public:
     void stop_publishing_animated_custom_properties(DOM::AbstractElement) const;
 
     static NonnullRefPtr<StyleValue const> compute_font_style(NonnullRefPtr<StyleValue const> const& absolutized_value);
+    // The font slope a computed font-style selects.
+    static int font_slope(StyleValue const& computed_font_style);
     static NonnullRefPtr<StyleValue const> compute_font_weight(NonnullRefPtr<StyleValue const> const& absolutized_value, Optional<DOM::AbstractElement> const& inheritance_parent);
     static NonnullRefPtr<StyleValue const> compute_font_width(NonnullRefPtr<StyleValue const> const& absolutized_value);
 
-    [[nodiscard]] NonnullRefPtr<ComputedStyleWorkingSet> reconstruct_computed_properties(ComputedValues const&) const;
-    void apply_animated_properties_to_reconstruction(ComputedStyleWorkingSet&, ComputedValues const&) const;
-    [[nodiscard]] NonnullRefPtr<ComputedStyleWorkingSet> reconstruct_computed_properties_for_animation(InstalledStyle const&) const;
+    [[nodiscard]] AnimationWorkingSet create_animation_working_set(InstalledStyle const&) const;
 
-    [[nodiscard]] NonnullRefPtr<ComputedStyleWorkingSet> compute_style_for_animation_commit(Layout::BegunRead const&, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>) const;
+    [[nodiscard]] AnimationWorkingSet compute_style_for_animation_commit(Layout::BegunRead const&, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>) const;
 
     // https://drafts.csswg.org/css-transitions-2/#defining-before-change-style
     // Keeps `before_change_style` as the style a later pass of the stabilization epoch decides the element's
@@ -203,24 +203,23 @@ private:
     [[nodiscard]] StyleRecordID install_computed_style_inputs(Layout::BegunRead const& read, Optional<DOM::AbstractElement>, ComputedValues const&) const;
 
 private:
-    // Samples over the record the element holds, which the working set was reconstructed from.
-    void collect_animation_effects_into(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedStyleWorkingSet&) const;
+    // Samples over the record the element holds, which the working set was created over.
+    ComputedValuesFFI::FfiHostAnimationSampleResult collect_animation_effects_into(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedValuesFFI::AnimationWorkingSet&) const;
     enum class AnimationSamplePurpose {
         Rendering,
         CommitStyles,
         KeyframeReflection,
     };
     struct AnimationSample;
-    [[nodiscard]] NonnullOwnPtr<AnimationSample> begin_animation_sample(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedStyleWorkingSet&, AnimationSamplePurpose = AnimationSamplePurpose::Rendering) const;
-    void finish_animation_sample(AnimationSample&, ComputedValuesFFI::FfiHostAnimationSampleResult const&) const;
-    void finish_animation_refresh(Layout::BegunRead const& read, DOM::AbstractElement, ComputedStyleWorkingSet&) const;
-    void publish_animated_custom_properties(ComputedStyleWorkingSet&, DOM::AbstractElement) const;
+    [[nodiscard]] NonnullOwnPtr<AnimationSample> begin_animation_sample(Layout::BegunRead const& read, DOM::AbstractElement, ReadonlySpan<Animations::EffectRef>, ComputedValuesFFI::AnimationWorkingSet&, AnimationSamplePurpose = AnimationSamplePurpose::Rendering) const;
+    void finish_animation_sample(Layout::BegunRead const&, AnimationSample&, ComputedValuesFFI::FfiHostAnimationSampleResult const&) const;
+    void finish_animation_refresh(Layout::BegunRead const& read, DOM::AbstractElement, ComputedValuesFFI::AnimationWorkingSet&, ComputedValuesFFI::FfiHostAnimationSampleResult const&) const;
+    void publish_animated_custom_properties(ComputedValuesFFI::AnimationWorkingSet const&, ComputedValuesFFI::FfiHostAnimationSampleResult const&, DOM::AbstractElement) const;
     [[nodiscard]] bool animated_custom_properties_may_move(DOM::AbstractElement, size_t animated_value_count) const;
     void invalidate_animated_custom_property_readers(DOM::AbstractElement, bool recompute_style) const;
-    RefPtr<ComputedStyleWorkingSet> start_needed_transitions(Layout::BegunRead const& read, DOM::AbstractElement, InstalledStyle const& before_change_style) const;
+    AnimationWorkingSet start_needed_transitions(Layout::BegunRead const& read, DOM::AbstractElement, InstalledStyle const& before_change_style) const;
     [[nodiscard]] bool has_provisional_transition_states(DOM::AbstractElement) const;
     [[nodiscard]] InstalledStyle starting_style(Layout::BegunRead const&, DOM::AbstractElement) const;
-    void finalize_animated_box_type(Layout::BegunRead const& read, ComputedStyleWorkingSet&, DOM::AbstractElement) const;
 
 public:
     // The document's StyleEngine.
@@ -255,62 +254,17 @@ public:
     // How many shared compiled sheets a document keeps after no tree scope holds them.
     static constexpr size_t max_detached_shared_compiled_style_sheets = 8;
 
-    // The reverse of a node's style node identity. StyleEngine plans in identities; turning a
-    // plan back into nodes needs this, and it is maintained at exactly the two points the
-    // identity itself is.
-    void register_style_node(StyleNodeID style_node_id, DOM::Node&);
-    void ensure_style_node_slot(StyleNodeID);
-    void unregister_style_node(StyleNodeID style_node_id);
-    [[nodiscard]] GC::Ptr<DOM::Element> element_for_style_node(StyleNodeID style_node_id) const;
-    // Every element holding a style node, in the order of the nodes.
-    template<typename Callback>
-    void for_each_element_with_style_node(Callback callback) const
-    {
-        for (auto const& node : m_element_style_nodes) {
-            if (auto* element = as_if<DOM::Element>(node.ptr()))
-                callback(*element);
-        }
-    }
-    [[nodiscard]] GC::Ptr<DOM::Node> node_for_style_node(StyleNodeID style_node_id) const;
-    // The node of each element StyleNodeID, by its value.
-    [[nodiscard]] ReadonlySpan<GC::Ptr<DOM::Node>> element_style_nodes() const { return m_element_style_nodes; }
-    // The node a style node id the render clock's lanes report names, or none where the id left its node since the
-    // rendering update the lanes follow took them in last: the id may name another node by now, which the lanes, on a
-    // fork of the render state from before, never saw.
-    [[nodiscard]] GC::Ptr<DOM::Node> node_for_lane_style_node(StyleNodeID style_node_id) const;
-    [[nodiscard]] GC::Ptr<DOM::Element> element_for_lane_style_node(StyleNodeID style_node_id) const;
-    // Forgets the style node ids that left their nodes, once a rendering update took in what the lanes reported.
-    void forget_style_nodes_retired_beside_lanes() { m_style_nodes_retired_beside_lanes.clear(); }
+    // The node a style node identity names, which the document's style engine host keeps.
+    [[nodiscard]] GC::Ptr<DOM::Node> node_for_style_node(StyleNodeID style_node_id) const { return StyleEngineFFI::style_engine_node_for_style_node(m_style_engine.host(), style_node_id.value()); }
+    [[nodiscard]] GC::Ptr<DOM::Element> element_for_style_node(StyleNodeID style_node_id) const { return as_if<DOM::Element>(node_for_style_node(style_node_id).ptr()); }
+    [[nodiscard]] GC::Ptr<DOM::Node> node_for_lane_style_node(StyleNodeID style_node_id) const { return StyleEngineFFI::style_engine_node_for_lane_style_node(m_style_engine.host(), style_node_id.value()); }
     void prepare_elements_for_style_computation();
 
-    // Style scopes are numbered per document, with zero naming the document's own scope. A scope is
-    // never reused, so a sheet detached with an identity that has been retired detaches nothing
-    // rather than something else.
-    [[nodiscard]] TreeScopeID allocate_tree_scope(DOM::ShadowRoot&);
-    // The shadow root a scope numbers, while it lives and still belongs to this document.
-    [[nodiscard]] DOM::ShadowRoot* shadow_root_for_tree_scope(TreeScopeID) const;
-    // Each shadow root a scope numbers, while it lives and still belongs to this document, in the order of the scopes.
-    template<typename Callback>
-    void for_each_shadow_root(Callback&& callback) const
-    {
-        // NB: A scope numbered during the walk is not visited, and the table may be pruned during it, so the walk goes
-        //     by scope and not by index.
-        if (m_numbered_tree_scopes.is_empty())
-            return;
-        auto const last_tree_scope = m_numbered_tree_scopes.last().tree_scope;
-        for (auto index = 0uz; index < m_numbered_tree_scopes.size();) {
-            auto const tree_scope = m_numbered_tree_scopes[index].tree_scope;
-            if (tree_scope.value() > last_tree_scope.value())
-                break;
-            if (auto* shadow_root = shadow_root_for_tree_scope(tree_scope))
-                callback(*shadow_root);
-            index = index_of_first_numbered_tree_scope_after(tree_scope, index);
-        }
-    }
+    // Each shadow root a tree scope numbers, while it lives and still belongs to this document, in the order of the
+    // scopes. A scope numbered during the walk is not visited.
+    void for_each_shadow_root(Function<void(DOM::ShadowRoot&)> const&) const;
 
 private:
-    [[nodiscard]] size_t index_of_first_numbered_tree_scope_after(TreeScopeID, size_t index_of_tree_scope) const;
-
     GC::Ref<DOM::Document> m_document;
 
     // The time of the style change event of a style update outside a rendering update, which all its transitions share.
@@ -339,13 +293,6 @@ private:
     mutable bool m_transition_baselines_recorded { false };
     mutable HashMap<u64, InstalledStyle> m_first_pass_transition_baselines;
 
-    // What a sampled element's lengths resolve against, by when in the cascade they compute.
-    enum class LengthResolutionPhase : u8 {
-        Font,
-        LineHeight,
-        Remaining,
-    };
-    Length::ResolutionContext make_length_resolution_context(LengthResolutionPhase, ComputedStyleWorkingSet const&, Optional<DOM::AbstractElement>) const;
     CSSPixelRect m_viewport_rect;
 
     mutable StyleEngine m_style_engine;
@@ -355,21 +302,6 @@ private:
     u64 m_subtree_style_generation { 0 };
     u64 m_installation_subtree_style_generation { 0 };
     mutable HashMap<u64, NonnullRefPtr<CustomPropertyData const>> m_custom_property_environments_noted_during_installation;
-    // Indexed by each kind's dense index; see style_node_is_text(). The element-kind table also
-    // holds shadow roots: a root gets no style, but it has a StyleNodeID of its own.
-    Vector<GC::Ptr<DOM::Node>> m_element_style_nodes;
-    Vector<GC::Ptr<DOM::Text>> m_text_style_nodes;
-    HashTable<StyleNodeID> m_style_nodes_retired_beside_lanes;
-    // The root each scope numbers, in the order of the scopes, which only grow. The entries of roots that died or moved
-    // to another document are dropped as more scopes are numbered, so that the table stays about as big as the set of
-    // numbered roots alive in it.
-    struct NumberedTreeScope {
-        TreeScopeID tree_scope;
-        GC::Weak<DOM::ShadowRoot> shadow_root;
-    };
-    Vector<NumberedTreeScope> m_numbered_tree_scopes;
-    TreeScopeID m_last_tree_scope;
-    size_t m_tree_scopes_after_last_prune { 0 };
     Vector<NonAuthorStyleSheet> m_non_author_style_sheets;
     Optional<NonAuthorStyleSheetsKey> m_non_author_style_sheets_key;
     HashMap<RefPtr<StyleSheetState const>, SheetID> m_constructed_sheet_ids;

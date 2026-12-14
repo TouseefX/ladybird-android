@@ -3,7 +3,6 @@ include(libweb_generators)
 set(SOURCES
     Animations/Animatable.cpp
     Animations/AnimationEffect.cpp
-    Animations/NamedTimelines.cpp
     Animations/RecordHandles.cpp
     ARIA/ARIAMixin.cpp
     ARIA/AttributeNames.cpp
@@ -42,33 +41,28 @@ set(SOURCES
     CSS/CountersSet.cpp
     CSS/CustomPropertyRegistration.cpp
     CSS/CSS.cpp
-    CSS/CSSDescriptors.cpp
     CSS/CSSFontFaceRule.cpp
     CSS/CSSFontFeatureValuesRule.cpp
     CSS/CSSGroupingRule.cpp
     CSS/CSSImportRule.cpp
     CSS/CSSKeyframesRule.cpp
     CSS/CSSNestedDeclarations.cpp
-    CSS/CSSPositionTryDescriptors.cpp
     CSS/CSSRule.cpp
     CSS/CSSRuleList.cpp
     CSS/CSSStyleDeclaration.cpp
     CSS/CSSStyleProperties.cpp
     CSS/CSSStyleRule.cpp
     CSS/CSSStyleSheet.cpp
-    CSS/ColorFunctionDescriptor.cpp
     CSS/CustomPropertyData.cpp
     CSS/Descriptor.cpp
     CSS/Display.cpp
     CSS/EasingFunction.cpp
     CSS/Fetch.cpp
-    CSS/Flex.cpp
     CSS/FontComputer.cpp
     CSS/FontFace.cpp
     CSS/FontLoading.cpp
     CSS/FontResolution.cpp
     CSS/FontFaceSet.cpp
-    CSS/Frequency.cpp
     CSS/HighlightRegistry.cpp
     CSS/Invalidation/AdoptedStyleSheetInvalidator.cpp
     CSS/Invalidation/AttributeInvalidator.cpp
@@ -82,7 +76,6 @@ set(SOURCES
     CSS/Invalidation/PartInvalidator.cpp
     CSS/Invalidation/PseudoClassInvalidator.cpp
     CSS/Length.cpp
-    CSS/LengthBox.cpp
     CSS/MediaList.cpp
     CSS/MediaQueryList.cpp
     CSS/NumericType.cpp
@@ -91,7 +84,6 @@ set(SOURCES
     CSS/Parser/Parser.cpp
     CSS/Parser/RustValueParsing.cpp
     CSS/Parser/RustSyntaxParsing.cpp
-    CSS/Parser/RuleContext.cpp
     CSS/Parser/SelectorParsing.cpp
     CSS/Resolution.cpp
     CSS/Screen.cpp
@@ -113,24 +105,14 @@ set(SOURCES
     CSS/StyleSheetImport.cpp
     CSS/StyleSheetInvalidation.cpp
     CSS/StyleSheetState.cpp
-    CSS/StyleValues/AngleStyleValue.cpp
     CSS/StyleValues/CalculatedStyleValue.cpp
-    CSS/StyleValues/ColorFunctionStyleValue.cpp
     CSS/StyleValues/ColorStyleValue.cpp
-    CSS/StyleValues/CounterDefinitionsStyleValue.cpp
     CSS/StyleValues/CursorStyleValue.cpp
-    CSS/StyleValues/FilterStyleValue.cpp
-    CSS/StyleValues/FontSourceStyleValue.cpp
-    CSS/StyleValues/FontStyleStyleValue.cpp
-    CSS/StyleValues/KeywordStyleValue.cpp
     CSS/StyleValues/LengthStyleValue.cpp
-    CSS/StyleValues/ShadowStyleValue.cpp
-    CSS/StyleValues/ShorthandStyleValue.cpp
     CSS/StyleValues/StyleValue.cpp
     CSS/StyleValues/StyleValueList.cpp
     CSS/Supports.cpp
     CSS/SyntaxHighlighter/SyntaxHighlighter.cpp
-    CSS/Time.cpp
     CSS/URL.cpp
     CSS/UpdateStyle.cpp
     CSS/VisualViewport.cpp
@@ -145,7 +127,6 @@ set(SOURCES
     DOM/Attr.cpp
     DOM/ElementData.cpp
     DOM/CDATASection.cpp
-    DOM/CaretPosition.cpp
     DOM/CharacterData.cpp
     DOM/ClassNames.cpp
     DOM/Comment.cpp
@@ -158,7 +139,6 @@ set(SOURCES
     DOM/DocumentLoadEventDelayer.cpp
     DOM/DocumentLoading.cpp
     DOM/DocumentObserver.cpp
-    DOM/DocumentOrShadowRoot.cpp
     DOM/DocumentType.cpp
     DOM/DOMEventListener.cpp
     DOM/DOMImplementation.cpp
@@ -306,7 +286,6 @@ set(SOURCES
     HTML/HTMLObjectElement.cpp
     HTML/HTMLOptionsCollection.cpp
     HTML/HTMLOrSVGOrMathMLElement.cpp
-    HTML/HTMLOrSVGScriptElement.cpp
     HTML/HTMLScriptElement.cpp
     HTML/HTMLStyleElement.cpp
     HTML/HTMLTextAreaElement.cpp
@@ -359,9 +338,6 @@ set(SOURCES
     HTML/Scripting/Environments.cpp
     HTML/Scripting/FetchClient.cpp
     HTML/Scripting/Fetching.cpp
-    HTML/Scripting/ImportMap.cpp
-    HTML/Scripting/ImportMapParseResult.cpp
-    HTML/Scripting/ModuleMap.cpp
     HTML/Scripting/ModuleScript.cpp
     HTML/Scripting/Script.cpp
     HTML/Scripting/ScriptAbortHandle.cpp
@@ -492,40 +468,23 @@ set(SOURCES
     StorageAPI/StorageManager.cpp
     Streams/ReadableStream.cpp
     SVG/AttributeNames.cpp
-    SVG/AttributeParsing.cpp
-    SVG/Path.cpp
-    SVG/SMILTimeContainer.cpp
-    SVG/SVGAElement.cpp
-    SVG/SVGAngle.cpp
-    SVG/SVGAnimateElement.cpp
-    SVG/SVGAnimateMotionElement.cpp
-    SVG/SVGAnimationElement.cpp
     SVG/SVGDecodedImageData.cpp
     SVG/SVGElement.cpp
     SVG/SVGFEImageElement.cpp
-    SVG/SVGForeignObjectElement.cpp
     SVG/SVGGeometryElement.cpp
     SVG/SVGGraphicsElement.cpp
     SVG/SVGImageElement.cpp
     SVG/SVGLength.cpp
     SVG/SVGLengthValue.cpp
-    SVG/SVGMPathElement.cpp
     SVG/SVGPatternElement.cpp
     SVG/SVGResourceDocument.cpp
-    SVG/SVGScriptElement.cpp
-    SVG/SVGSetElement.cpp
     SVG/SVGStyleElement.cpp
     SVG/SVGSVGElement.cpp
-    SVG/SVGSymbolElement.cpp
     SVG/SVGTextContentElement.cpp
-    SVG/SVGTextElement.cpp
     SVG/SVGTextPositioningElement.cpp
-    SVG/SVGTitleElement.cpp
-    SVG/SVGTSpanElement.cpp
     SVG/SVGUseElement.cpp
     SVG/SVGViewElement.cpp
     SVG/TagNames.cpp
-    SVG/TimeEvent.cpp
     Translation/DocumentTranslator.cpp
     TrustedTypes/InjectionSink.cpp
     TrustedTypes/RequireTrustedTypesForDirective.cpp
@@ -733,6 +692,7 @@ sync_rust_crate_ffi_headers(
         HTML/HTMLPreElement.h
         HTML/HTMLProgressElement.h
         HTML/HTMLQuoteElement.h
+        HTML/HTMLScriptElement.h
         HTML/HTMLSelectElement.h
         HTML/HTMLSelectedContentElement.h
         HTML/HTMLSlotElement.h
@@ -753,6 +713,9 @@ sync_rust_crate_ffi_headers(
         MathML/MathMLAnchorElement.h
         MathML/MathMLMiElement.h
         MathML/MathMLMspaceElement.h
+        SVG/SVGAElement.h
+        SVG/SVGAnimateElement.h
+        SVG/SVGAnimateMotionElement.h
         SVG/SVGDefsElement.h
         SVG/SVGCircleElement.h
         SVG/SVGClipPathElement.h
@@ -782,20 +745,28 @@ sync_rust_crate_ffi_headers(
         SVG/SVGFESpotLightElement.h
         SVG/SVGFETurbulenceElement.h
         SVG/SVGFilterElement.h
+        SVG/SVGForeignObjectElement.h
         SVG/SVGGElement.h
         SVG/SVGLinearGradientElement.h
         SVG/SVGLineElement.h
         SVG/SVGMarkerElement.h
         SVG/SVGMaskElement.h
         SVG/SVGMetadataElement.h
+        SVG/SVGMPathElement.h
         SVG/SVGPathElement.h
         SVG/SVGPolygonElement.h
         SVG/SVGPolylineElement.h
         SVG/SVGRadialGradientElement.h
         SVG/SVGRectElement.h
+        SVG/SVGScriptElement.h
+        SVG/SVGSetElement.h
         SVG/SVGStopElement.h
         SVG/SVGSwitchElement.h
+        SVG/SVGSymbolElement.h
+        SVG/SVGTSpanElement.h
+        SVG/SVGTextElement.h
         SVG/SVGTextPathElement.h
+        SVG/SVGTitleElement.h
 )
 add_dependencies(LibWeb libweb_rust-ffi-headers)
 target_link_libraries(libweb_bindings_rust INTERFACE LibGfx LibGC LibUnicode)
@@ -833,8 +804,6 @@ if(NOT BUILD_SHARED_LIBS)
     set_property(SOURCE Layout/LayoutRustBridge.cpp APPEND PROPERTY OBJECT_DEPENDS ${_libweb_rust_lib})
     set_property(SOURCE Layout/UpdateLayout.cpp APPEND PROPERTY OBJECT_DEPENDS ${_libweb_rust_lib})
     set_property(SOURCE Painting/PaintingRustBridge.cpp APPEND PROPERTY OBJECT_DEPENDS ${_libweb_rust_lib})
-    set_property(SOURCE SVG/AttributeParsing.cpp APPEND PROPERTY OBJECT_DEPENDS ${_libweb_rust_lib})
-    set_property(SOURCE SVG/Path.cpp APPEND PROPERTY OBJECT_DEPENDS ${_libweb_rust_lib})
 endif()
 
 if (HAS_FONTCONFIG)

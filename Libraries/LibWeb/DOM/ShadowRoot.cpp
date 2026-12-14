@@ -5,7 +5,9 @@
  */
 
 #include <LibGC/Heap.h>
+#include <LibWeb/CSS/Invalidation/AdoptedStyleSheetInvalidator.h>
 #include <LibWeb/CSS/StyleComputer.h>
+#include <LibWeb/CSS/StyleEngineInput.h>
 #include <LibWeb/CSS/StyleSheetList.h>
 #include <LibWeb/CSS/StyleSheetState.h>
 #include <LibWeb/DOM/AdoptedStyleSheets.h>
@@ -75,18 +77,9 @@ void ShadowRoot::adopted_from(Document& old_document)
     // again in the new one. Its sheets are re-adopted through the CSSOM, which is what attaches
     // them to the new identities. Attaching a sheet names even a disconnected root, so the old
     // document's node table may still hold it.
-    old_document.style_computer().unregister_style_node(style_node_id());
-    set_style_node_id(0);
+    CSS::StyleEngineFFI::style_engine_unregister_style_node(old_document.style_computer().style_engine().host(), style_node_id().value());
+    m_core.style_node_id = 0;
     set_style_engine_tree_scope(0);
-}
-
-void ShadowRoot::set_style_node_id(CSS::StyleNodeID style_node_id)
-{
-    m_core.style_node_id = style_node_id;
-    // The layout arena keys layout tree update marks by identity alone, so one handed to this root holds none, whatever
-    // the node that held it before left behind.
-    if (auto* arena = document().layout_node_arena_if_created(); arena && style_node_id != 0)
-        Layout::RustFFI::render_state_clear_layout_tree_update_marks(arena->host(), style_node_id.value());
 }
 
 // https://fullscreen.spec.whatwg.org/#dom-document-fullscreenelement
@@ -137,16 +130,6 @@ GC::Ptr<Element> ShadowRoot::active_element()
     return calculate_active_element(*this);
 }
 
-Element const* ShadowRoot::element_from_point(double x, double y)
-{
-    return calculate_element_from_point(*this, x, y);
-}
-
-GC::RootVector<GC::Ref<Element>> ShadowRoot::elements_from_point(double x, double y)
-{
-    return calculate_elements_from_point(*this, x, y);
-}
-
 CSS::StyleSheetList& ShadowRoot::style_sheets()
 {
     if (!m_style_sheets)
@@ -170,7 +153,6 @@ void ShadowRoot::visit_edges(Visitor& visitor)
         for (auto const& element : elements)
             element.visit(visitor);
     }
-    visitor.visit(m_custom_element_registry);
 }
 
 GC::Ref<GC::ForeignCell> ShadowRoot::adopted_style_sheets() const
@@ -283,17 +265,28 @@ GC::Ptr<HTML::CustomElementRegistry> ShadowRoot::custom_element_registry() const
 
     // 2. Assert: this is a ShadowRoot node.
     // 3. Return this’s custom element registry.
-    return m_custom_element_registry;
+    return m_shadow_root_core.custom_element_registry;
 }
 
-HTML::CustomElementRegistry* RustFFI::web_dom_shadow_root_custom_element_registry(Node* shadow_root)
+// NB: What adopting a shadow root does with its adopted style sheets, see Rust/src/dom/adopt.rs.
+void RustFFI::web_dom_shadow_root_clear_adopted_style_sheets(Node* shadow_root)
 {
-    return as<ShadowRoot>(*shadow_root).custom_element_registry().ptr();
+    clear_adopted_style_sheets(AdoptedStyleSheetsAccess::adopted_style_sheets(as<ShadowRoot>(*shadow_root)));
 }
 
-void RustFFI::web_dom_shadow_root_set_custom_element_registry(Node* shadow_root, HTML::CustomElementRegistry* registry)
+void RustFFI::web_dom_shadow_root_detach_adopted_style_sheets(Node* shadow_root)
 {
-    as<ShadowRoot>(*shadow_root).set_custom_element_registry(registry);
+    for_each_adopted_style_sheet(AdoptedStyleSheetsAccess::adopted_style_sheets(as<ShadowRoot>(*shadow_root)), [&](CSS::StyleSheetState& sheet) {
+        CSS::record_stylesheet_detached(sheet, *shadow_root);
+    });
+}
+
+void RustFFI::web_dom_shadow_root_attach_adopted_style_sheets(Node* shadow_root)
+{
+    for_each_adopted_style_sheet(AdoptedStyleSheetsAccess::adopted_style_sheets(as<ShadowRoot>(*shadow_root)), [&](CSS::StyleSheetState& sheet) {
+        CSS::record_stylesheet_attached(sheet, *shadow_root, nullptr);
+        CSS::Invalidation::invalidate_style_after_adopting_style_sheet(*shadow_root, sheet);
+    });
 }
 
 }

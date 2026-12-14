@@ -48,7 +48,6 @@ use super::stream::LoopKind;
 use super::stream::OpenIterator;
 use super::stream::ScopeEnvironment;
 use super::stream::TargetBinding;
-use super::stream::ValKind;
 use super::stream::operand_list_count;
 use super::sweep::declaration_kind_of_mark;
 use super::sweep::is_anonymous_function_definition;
@@ -101,11 +100,7 @@ enum LoopTarget {
         /// Whether the value is a resource that gets disposed of, and if so whether that is asynchronous.
         resource: Option<bool>,
     },
-    Expression {
-        target: NodeId,
-        first_row: usize,
-    },
-    Pattern {
+    Assignment {
         target: NodeId,
         first_row: usize,
     },
@@ -804,28 +799,35 @@ impl Generator<'_> {
         if first_function != 0 {
             self.instantiate_functions_of_block(NodeId(first_function));
         }
-        let end_label = self.new_label();
 
+        // The last failed test goes straight to the default clause, or to the end if there is none.
+        let fallback = self.new_label();
+        let mut end_label = fallback;
+        let last_test = cases.iter().rfind(|case| tree.node_a(*case) != 0);
         let mut labels = Vec::with_capacity(cases.len());
-        let mut default_label = None;
         let mut row = discriminant.index() + 1;
         for case in cases.iter() {
-            let label = self.new_label();
-            labels.push(label);
             let test = tree.node_a(case);
-            if test != 0 {
-                self.sweep_rows(row, test as usize + 1)?;
-                self.value_of_constant(register);
-                self.binary(BinaryOp::StrictlyEquals);
-                let (is_equal, _) = self.pop_operand();
-                self.jump_if(is_equal, label);
-                self.end_of_statement();
+            if test == 0 {
+                labels.push(fallback);
+                end_label = self.new_label();
             } else {
-                default_label = Some(label);
+                let label = self.new_label();
+                labels.push(label);
+                let value = self.sweep_value(row, NodeId(test))?;
+                let miss = if Some(case) == last_test {
+                    fallback
+                } else {
+                    self.new_label()
+                };
+                self.emit_comparison_jump(BinaryOp::StrictlyEquals, value, register, label, miss);
+                if miss != fallback {
+                    self.bind_label(miss);
+                }
+                self.end_of_statement();
             }
             row = case.index() + 1;
         }
-        self.jump(default_label.unwrap_or(end_label));
         // NB: Every test comes before the code of the cases, so nothing reads the discriminant from here on. The
         //     environment of the cases comes after it in the registers, though, so that it stays held if there is one.
         let held = match environment {
@@ -863,15 +865,6 @@ impl Generator<'_> {
 
     // --- try ---
 
-    /// The code of a `try` got to its end, and whatever comes next.
-    fn leave_try_part(&mut self, finally: Option<u32>, end_label: Label) {
-        let Some(finally) = finally else {
-            self.jump(end_label);
-            return;
-        };
-        self.leave_finally_part(finally);
-    }
-
     fn sweep_try(&mut self, statement: NodeId, first_row: usize, first_function: u32) -> Result<(), OutOfStack> {
         let tree = self.tree;
         let data = tree.try_data(statement);
@@ -898,10 +891,14 @@ impl Generator<'_> {
 
         self.set_handler(catch_handler.or(finally_handler).or(outer_handler));
         self.sweep_rows(first_row, data.block.index() + 1)?;
-        self.leave_try_part(finally, end_label);
         let mut row = data.block.index() + 1;
 
         if let (Some(handler), Some(body)) = (catch_handler, data.handler) {
+            if let Some(finally) = finally {
+                self.leave_finally_part(finally);
+            } else {
+                self.jump(end_label);
+            }
             self.set_handler(finally_handler.or(outer_handler));
             self.bind_reachable_label(handler.label);
             self.current_source_offset = SourceOffset(tree.node_pos(statement));
@@ -913,11 +910,11 @@ impl Generator<'_> {
                 entry_environment,
                 first_function,
             )?;
-            self.leave_try_part(finally, end_label);
             row = body.index() + 1;
         }
 
         if let (Some(handler), Some(finalizer), Some(finally)) = (finally_handler, data.finalizer, finally) {
+            self.leave_finally_part(finally);
             self.pop_control();
             self.set_handler(outer_handler);
             let finally = finally as usize;
@@ -927,8 +924,6 @@ impl Generator<'_> {
             self.sweep_rows(row, finalizer.index() + 1)?;
             self.restore_completion(saved_completion);
             self.finally_dispatch(finally, end_label, true);
-        } else {
-            self.set_handler(outer_handler);
         }
 
         self.bind_label(end_label);
@@ -1028,15 +1023,11 @@ impl Generator<'_> {
                 resource: resource_of_mark(u32::from(left_tag)),
             });
         }
-        if matches!(left_tag, tag::ARRAY_PATTERN | tag::OBJECT_PATTERN) {
-            return Ok(LoopTarget::Pattern {
-                target: left,
-                first_row: first_row + 1,
-            });
-        }
-        Ok(LoopTarget::Expression {
-            target: tree.skip_parens(left),
-            first_row,
+        // A destructuring pattern starts with its own subtree mark.
+        let is_pattern = matches!(left_tag, tag::ARRAY_PATTERN | tag::OBJECT_PATTERN);
+        Ok(LoopTarget::Assignment {
+            target: left,
+            first_row: first_row + usize::from(is_pattern),
         })
     }
 
@@ -1060,20 +1051,9 @@ impl Generator<'_> {
                 };
                 self.bind_target(target, first_row, value, mode)
             }
-            LoopTarget::Pattern { target, first_row } => {
+            LoopTarget::Assignment { target, first_row } => {
+                self.prepare_pattern_target(target, first_row, PatternMode::Assigns)?;
                 self.bind_target(target, first_row, value, PatternMode::Assigns)
-            }
-            LoopTarget::Expression { target, first_row } => {
-                let position = self.current_source_offset;
-                self.sweep_reference(target, first_row)?;
-                self.current_source_offset = position;
-                if self.tree.node_tag(target) == tag::IDENT {
-                    let ident = self.identifier_of(Name(self.tree.node_a(target)));
-                    self.check_target_is_initialized(&ident);
-                }
-                let target = self.pop_value();
-                self.store_to_target(target, value, false);
-                Ok(())
             }
         }
     }
@@ -1251,9 +1231,8 @@ impl Generator<'_> {
         let iterator = OpenIterator {
             object,
             next,
-            done: iterator_done,
+            done: None,
             outer_handler,
-            may_be_done: false,
             is_async: is_await,
         };
         let iterator_depth = self.control_depth();
@@ -1350,14 +1329,13 @@ impl Generator<'_> {
             self.put(op::Throw { src: error });
             return;
         }
-        if iterator.may_be_done {
-            self.jump_if(iterator.done, rethrow);
+        if let Some(done) = iterator.done {
+            self.jump_if(done, rethrow);
         }
         let cache = self.next_property_lookup_cache();
         self.put(op::IteratorClose {
             iterator_object: iterator.object,
             iterator_next: iterator.next,
-            iterator_done: iterator.done,
             completion_type: libjs_abi::CompletionType::Throw as u8,
             completion_value: error,
             cache,
@@ -1416,7 +1394,7 @@ impl Generator<'_> {
     pub(super) fn sweep_parameters(&mut self, function: NodeId) -> Result<(), OutOfStack> {
         let tree = self.tree;
         let parameters = parameters_of(tree, function);
-        if !self.checks_parameters() {
+        if self.context.scope.current_parameter.is_none() {
             self.end_of_parameters();
             return Ok(());
         }
@@ -1425,6 +1403,7 @@ impl Generator<'_> {
             let first_row = row;
             row = parameter.index() + 1;
             let index = u32_from_usize(index);
+            self.context.scope.current_parameter = Some(index);
             let argument = Operand::argument(index);
             self.current_source_offset = SourceOffset(tree.node_pos(parameter));
             let target = match tree.node_tag(parameter) {
@@ -1447,7 +1426,6 @@ impl Generator<'_> {
             if tree.node_tag(target) == tag::IDENT {
                 let ident = self.identifier_of(Name(tree.node_a(target)));
                 if ident.is_local() {
-                    self.mark_argument_initialized(index);
                     // NB: A generator leaves its frame, and with it the arguments that the frame was called with.
                     if tree.node_tag(parameter) == tag::REST && self.enclosing_function_kind == FunctionKind::Normal {
                         self.context.stream.rest_parameter = Some(index);
@@ -1458,7 +1436,6 @@ impl Generator<'_> {
                 }
             } else {
                 self.bind_target(target, first_row, argument, PatternMode::Declares(DeclarationKind::Let))?;
-                self.mark_argument_initialized(index);
             }
             self.end_of_statement();
         }
@@ -1619,10 +1596,7 @@ impl Generator<'_> {
             (tag::OBJECT_PATTERN, _) => self.bind_object_pattern(target, first_row, value, mode),
             (_, PatternMode::Assigns) => {
                 let reference = self.pop_value();
-                if reference.kind == ValKind::LocalTarget {
-                    let ident = self.identifier_of(Name(reference.name));
-                    self.check_target_is_initialized(&ident);
-                }
+                self.check_target_is_initialized(reference);
                 self.store_to_target(reference, value, false);
                 Ok(())
             }
@@ -1857,9 +1831,8 @@ impl Generator<'_> {
         let iterator = OpenIterator {
             object,
             next,
-            done,
+            done: (!items.is_empty()).then_some(done),
             outer_handler,
-            may_be_done: !items.is_empty(),
             is_async: false,
         };
         self.push_control(Control::Iterator(iterator));

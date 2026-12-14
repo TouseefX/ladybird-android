@@ -219,11 +219,6 @@ Utf16String FormAssociatedTextControlElement::relevant_value() const
     return Utf16String::adopt_raw(DOM::RustFFI::rust_html_text_control_relevant_value(&text_control_to_html_element()));
 }
 
-void FormAssociatedTextControlElement::relevant_value_was_changed()
-{
-    DOM::RustFFI::rust_html_text_control_relevant_value_was_changed(&text_control_to_html_element());
-}
-
 void FormAssociatedTextControlElement::visit_edges(GC::Cell::Visitor& visitor)
 {
     visitor.visit(m_text_node);
@@ -265,7 +260,9 @@ void FormAssociatedTextControlElement::run_text_control_step(DOM::RustFFI::TextC
     auto& html_element = text_control_to_html_element();
     switch (step) {
     case DOM::RustFFI::TextControlStep::ScrollCursorIntoView:
-        scroll_cursor_into_view();
+        // NB: This flushes the cursor reveal an earlier edit left pending, so it brings the cursor into view around the
+        //     text control too.
+        reveal_cursor_if_pending();
         return;
     case DOM::RustFFI::TextControlStep::SelectionWasChanged:
         if (flag) {
@@ -291,40 +288,14 @@ void FormAssociatedTextControlElement::run_text_control_step(DOM::RustFFI::TextC
     case DOM::RustFFI::TextControlStep::FocusWithoutScrolling:
         html_element.focus({ .prevent_scroll = true });
         return;
-    case DOM::RustFFI::TextControlStep::UserInteractedWithWebAuthenticationField:
-        user_interacted_with_web_authentication_field();
+    case DOM::RustFFI::TextControlStep::DidFocusWebAuthenticationField:
+        html_element.document().page().client().page_did_focus_web_authentication_field(html_element.document().id());
         return;
     case DOM::RustFFI::TextControlStep::SelectAll:
         select_all();
         return;
     }
     VERIFY_NOT_REACHED();
-}
-
-void FormAssociatedTextControlElement::user_interacted_with_web_authentication_field()
-{
-    set_text_control_flag(DOM::RustFFI::TEXT_CONTROL_USER_INTERACTED_SINCE_FOCUS, true);
-    if (!DOM::RustFFI::rust_html_autocomplete_credential_type_is_webauthn(&text_control_to_html_element()))
-        return;
-    auto& document = text_control_to_html_element().document();
-    document.page().client().page_did_focus_web_authentication_field(document.id());
-}
-
-void FormAssociatedTextControlElement::web_authentication_field_received_focus(FocusTrigger trigger)
-{
-    set_text_control_flag(DOM::RustFFI::TEXT_CONTROL_USER_INTERACTED_SINCE_FOCUS, false);
-    // NB: Only on focus that the user gave with the pointer or the keyboard. A page can focus a control in many ways
-    //     without the user, such as with autofocus, with a fragment or with the activation of a label.
-    if (trigger == FocusTrigger::Click || trigger == FocusTrigger::Key)
-        user_interacted_with_web_authentication_field();
-}
-
-void FormAssociatedTextControlElement::conditional_web_authentication_request_started()
-{
-    // NB: A page can start its request when the user is already in the control, such as from the focus event. The
-    //     browser process heard of the focus before it had a request to offer credentials for, so it hears again.
-    if (has_text_control_flag(DOM::RustFFI::TEXT_CONTROL_USER_INTERACTED_SINCE_FOCUS))
-        user_interacted_with_web_authentication_field();
 }
 
 Optional<CSSPixels> FormAssociatedTextControlElement::line_move_inline_coordinate() const
@@ -379,9 +350,6 @@ void FormAssociatedTextControlElement::will_fire_user_edit_input_event(DOM::Node
 void FormAssociatedTextControlElement::did_fire_user_edit_input_event(DOM::Node* node)
 {
     auto& html_element = as<HTMLElement>(*node);
-    if (auto* text_area = as_if<HTMLTextAreaElement>(html_element))
-        text_area->update_placeholder_visibility();
-
     Editing::did_user_edit_text_control(html_element);
     html_element.fast_as<FormAssociatedTextControlElement>()->reveal_cursor_after_edit();
 }
@@ -412,6 +380,31 @@ void FormAssociatedTextControlElement::move_cursor(DOM::RustFFI::TextControlCare
         selection_was_changed(SelectionSource::UI);
 }
 
+// INTEROP: Other engines also bring the cursor into view in the scrolling boxes around the text control when the user
+//          edits it, as near as it takes and respecting their scroll padding.
+static void reveal_cursor_in_scrolling_boxes(HTMLElement& element, DOM::Text* text_node, WebIDL::UnsignedLong selection_end)
+{
+    // NB: A control that lost focus during the edit leaves the scrolling boxes to the control that took it.
+    if (!element.is_focused())
+        return;
+    if (!text_node || !text_node->is_connected())
+        return;
+    auto& document = text_node->document();
+    Layout::ForcedReadScope read { document };
+    auto offset = min<WebIDL::UnsignedLong>(selection_end, text_node->length());
+    // OPTIMIZATION: A live range would stay registered with the document until it is garbage collected, and every change
+    //               to the DOM would have to adjust it until then.
+    auto cursor = text_node->heap().allocate<DOM::StaticRange>(*text_node, offset, *text_node, offset);
+    // NB: A cursor on an empty line has no client rect to bring into view, and the text control already shows it.
+    bool cursor_has_rect = false;
+    DOM::RustFFI::rust_dom_range_client_rects(cursor.ptr(), &cursor_has_rect, [](void* has_rect, DOM::RustFFI::ClientRect) {
+        *static_cast<bool*>(has_rect) = true;
+    });
+    if (!cursor_has_rect)
+        return;
+    DOM::scroll_a_target_into_view(read, DOM::ScrollIntoViewTarget { static_cast<DOM::AbstractRange*>(cursor.ptr()) }, DOM::Element::ScrollBehavior::Instant, DOM::Element::ScrollLogicalPosition::Nearest, DOM::Element::ScrollLogicalPosition::Nearest);
+}
+
 void FormAssociatedTextControlElement::reveal_cursor_after_edit()
 {
     // NB: Only the focused text control reveals its cursor in the rendering update, so a control that lost focus during
@@ -421,10 +414,22 @@ void FormAssociatedTextControlElement::reveal_cursor_after_edit()
         return;
     }
     scroll_cursor_into_view();
+    reveal_cursor_in_scrolling_boxes(text_control_to_html_element(), form_associated_element_to_text_node().ptr(), m_text_control_core.selection_end);
 }
 
 void FormAssociatedTextControlElement::reveal_cursor_if_pending()
 {
+    // NB: Only an edit leaves a cursor reveal pending.
+    if (!has_text_control_flag(DOM::RustFFI::TEXT_CONTROL_HAS_PENDING_CURSOR_REVEAL))
+        return;
+    scroll_cursor_into_view();
+    reveal_cursor_in_scrolling_boxes(text_control_to_html_element(), form_associated_element_to_text_node().ptr(), m_text_control_core.selection_end);
+}
+
+void FormAssociatedTextControlElement::reveal_cursor_in_control_if_pending()
+{
+    // NB: A control losing focus is still the focused area while it does, so it reveals its cursor in itself only and
+    //     leaves the scrolling boxes around it to the control taking focus.
     if (has_text_control_flag(DOM::RustFFI::TEXT_CONTROL_HAS_PENDING_CURSOR_REVEAL))
         scroll_cursor_into_view();
 }
@@ -685,6 +690,32 @@ GC::Ptr<DOM::Position> FormAssociatedTextControlElement::cursor_position() const
 GC::Ref<GC::Cell> FormAssociatedTextControlElement::as_cell()
 {
     return text_control_to_html_element();
+}
+
+void set_associated_shadow_host_pseudo_element(DOM::Node* element, DOM::RustFFI::ShadowHostPseudoElement pseudo_element)
+{
+    auto pseudo = [&] {
+        switch (pseudo_element) {
+        case DOM::RustFFI::ShadowHostPseudoElement::Placeholder:
+            return CSS::PseudoElement::Placeholder;
+        case DOM::RustFFI::ShadowHostPseudoElement::WebkitSearchCancelButton:
+            return CSS::PseudoElement::WebkitSearchCancelButton;
+        case DOM::RustFFI::ShadowHostPseudoElement::WebkitColorSwatchWrapper:
+            return CSS::PseudoElement::WebkitColorSwatchWrapper;
+        case DOM::RustFFI::ShadowHostPseudoElement::ColorSwatch:
+            return CSS::PseudoElement::ColorSwatch;
+        case DOM::RustFFI::ShadowHostPseudoElement::SliderTrack:
+            return CSS::PseudoElement::SliderTrack;
+        case DOM::RustFFI::ShadowHostPseudoElement::SliderFill:
+            return CSS::PseudoElement::SliderFill;
+        case DOM::RustFFI::ShadowHostPseudoElement::SliderThumb:
+            return CSS::PseudoElement::SliderThumb;
+        case DOM::RustFFI::ShadowHostPseudoElement::FileSelectorButton:
+            return CSS::PseudoElement::FileSelectorButton;
+        }
+        VERIFY_NOT_REACHED();
+    }();
+    as<DOM::Element>(*element).set_associated_shadow_host_pseudo_element(pseudo);
 }
 
 }

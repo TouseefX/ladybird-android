@@ -463,8 +463,6 @@ public:
     CSS::StyleScope& style_scope();
     CSS::StyleScope const& style_scope() const { return const_cast<Node*>(this)->style_scope(); }
 
-    void set_document(Badge<Document, NamedNodeMap>, Document&);
-
     // Whether the node is of class T, or of a class that descends from it, which its class id tells. See
     // DOM/NodeClassId.h.
     template<typename T>
@@ -508,7 +506,6 @@ public:
     Optional<Utf16String> serialize_fragment(HTML::RequireWellFormed, FragmentSerializationMode = FragmentSerializationMode::Inner) const;
 
     void replace_all(GC::Ptr<Node>);
-    void replace_all(GC::RootVector<GC::Ref<Node>>);
 
     void string_replace_all(Utf16View);
     void string_replace_all(Utf16String);
@@ -609,8 +606,6 @@ protected:
 
     explicit Node(VtableProbe);
     explicit Node(RustMadePrefix);
-
-    void set_document(Document&);
 
     virtual OwnPtr<RareData> create_rare_data() const;
     RareData& ensure_rare_data() const;

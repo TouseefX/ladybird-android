@@ -15,7 +15,6 @@
 #include <LibWeb/CSS/Invalidation/FormControlInvalidator.h>
 #include <LibWeb/CSS/PseudoClass.h>
 #include <LibWeb/CSS/SelectorMatching.h>
-#include <LibWeb/CSS/StyleValues/DisplayStyleValue.h>
 #include <LibWeb/CSS/Zoom.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/DOM/EditingHostManager.h>
@@ -207,16 +206,6 @@ bool HTMLElement::is_focusable() const
     };
     return (Base::is_focusable() || is_editing_host() || is_anchor_with_href() || is_summary_for_its_parent_details())
         && meets_focusable_area_rendering_requirements();
-}
-
-// https://html.spec.whatwg.org/multipage/dom.html#set-the-inner-text-steps
-// NB: libweb_rust runs the steps, see Rust/src/html/inner_text.rs.
-void HTMLElement::set_inner_text(Utf16View const& text)
-{
-    if (text.has_latin1_storage())
-        DOM::RustFFI::rust_html_set_the_inner_text_steps(this, text.latin1_span().data(), nullptr, text.length_in_code_units());
-    else
-        DOM::RustFFI::rust_html_set_the_inner_text_steps(this, nullptr, reinterpret_cast<u16 const*>(text.utf16_span().data()), text.length_in_code_units());
 }
 
 static bool is_table_row_box(Layout::Node const& node)
@@ -779,6 +768,11 @@ bool HTMLElement::input_element_is_devolvable_widget() const
     case TypeAttributeState::LocalDateAndTime:
     case TypeAttributeState::Number:
         return true;
+    // https://html.spec.whatwg.org/multipage/rendering.html#the-input-element-as-a-file-upload-control
+    // NB: Only the button of a file upload control uses button layout, so the control itself is not a devolvable
+    //     widget.
+    case TypeAttributeState::FileUpload:
+        return false;
     default:
         // https://html.spec.whatwg.org/multipage/rendering.html#button-layout
         // When an element uses button layout, it is a devolvable widget [...]
@@ -932,7 +926,7 @@ WebIDL::ExceptionOr<GC::Ref<ElementInternals>> HTMLElement::attach_internals()
 
     // 2. Let definition be the result of looking up a custom element definition given this's custom element registry,
     //    this's namespace, this's local name, and null.
-    auto definition = look_up_a_custom_element_definition(*this, {});
+    auto definition = look_up_a_custom_element_definition(*this);
 
     // 3. If definition is null, then throw an "NotSupportedError" DOMException.
     if (!definition)

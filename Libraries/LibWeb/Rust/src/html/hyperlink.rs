@@ -68,7 +68,7 @@ const HREF: usize = ak::utf16_short_string_raw("href").expect("href is a short s
 /// The xlink prefix, a short string, which is its own interned string.
 const XLINK: usize = ak::utf16_short_string_raw("xlink").expect("xlink is a short string");
 /// https://infra.spec.whatwg.org/#xlink-namespace
-const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
+pub(crate) const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
 
 /// The url of an element that creates hyperlinks, and whether setting it invalidates style.
 pub(crate) struct HyperlinkUrl {
@@ -248,7 +248,7 @@ fn as_element<'a>(main_thread: &'a MainThread<'_>, element: NodeRef) -> Element<
 }
 
 /// The value of the xlink:href attribute of `element`, its href attribute in the XLink namespace.
-fn xlink_href_value(element: Element<'_>) -> Option<&StringField> {
+pub(crate) fn xlink_href_value(element: Element<'_>) -> Option<&StringField> {
     element
         .attributes()
         .iter()
@@ -776,6 +776,23 @@ pub(crate) fn set_text(main_thread: &mut MainThread<'_>, anchor: NodeRef, value:
     unsafe { with_rooted_node_list(|list| string_replace_all(main_thread, anchor, value, list)) };
 }
 
+/// The attribute change steps of an SVG a element.
+pub(crate) fn svg_a_attribute_change_steps(
+    main_thread: &mut MainThread<'_>,
+    element: NodeRef,
+    name: &QualifiedNameImpl,
+    _old_value: Option<BorrowedString>,
+    _value_changed: bool,
+) {
+    if units_equal_ascii(name.local_name().units(), "href")
+        && name
+            .namespace()
+            .is_none_or(|namespace| units_equal_ascii(namespace.units(), XLINK_NAMESPACE))
+    {
+        href_attribute_changed(main_thread, element);
+    }
+}
+
 /// The attribute change steps of an a or area element.
 pub(crate) fn attribute_change_steps(
     main_thread: &mut MainThread<'_>,
@@ -1036,8 +1053,18 @@ pub unsafe extern "C" fn rust_html_publish_image_map_areas_if_needed(
     let main_thread = unsafe { main_thread() };
     // SAFETY: Guaranteed by the caller.
     let document = unsafe { NodeRef::from_cell(document, &main_thread) };
+    publish_image_map_areas_if_needed(&main_thread, document, host, read);
+}
+
+/// See [`rust_html_publish_image_map_areas_if_needed`].
+pub(crate) fn publish_image_map_areas_if_needed(
+    main_thread: &MainThread<'_>,
+    document: NodeRef,
+    host: &DocumentHost,
+    read: &BegunRead,
+) {
     if !document
-        .read(&main_thread)
+        .read(main_thread)
         .document_core()
         .take_image_map_areas_need_publication()
     {
@@ -1049,9 +1076,9 @@ pub unsafe extern "C" fn rust_html_publish_image_map_areas_if_needed(
             return;
         }
         // NB: Any box an image has answers for its map, including the one it takes when it renders as its alt text.
-        if let Some(row) = row_of_box(&main_thread, &identities, node) {
-            let map = crate::html::image::associated_map_element(&main_thread, node);
-            publish_image_map_areas_of_map(&main_thread, host, row, map);
+        if let Some(row) = row_of_box(main_thread, &identities, node) {
+            let map = crate::html::image::associated_map_element(main_thread, node);
+            publish_image_map_areas_of_map(main_thread, host, row, map);
         }
     });
 }

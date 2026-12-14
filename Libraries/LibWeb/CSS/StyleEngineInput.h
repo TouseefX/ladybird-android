@@ -19,6 +19,12 @@ struct DocumentHost;
 
 }
 
+namespace Web::Animations::RustFFI {
+
+struct KeyframeSet;
+
+}
+
 namespace Web::CSS::StyleEngineFFI {
 
 enum class FfiElementDeclarationKind : u8;
@@ -51,64 +57,7 @@ WEB_API void record_document_tree_tracked(DOM::Document&);
 // The hover moves to the element `node` is, or is inside of, or off the document for none.
 void move_style_hover(DOM::Document&, GC::Ptr<DOM::Node> node);
 
-// Called once a subtree has been linked into a connected tree. Marks it as waiting to arrive: the
-// elements, text nodes and shadow roots in it that have no style node identity yet take one, and
-// the elements record their arrival, only once something observes the style engine.
-WEB_API void record_subtree_connecting(DOM::Node& root);
-
-// Called once a node has been linked into a connected tree. Marks the element as waiting to arrive
-// if it has no style node identity yet and no subtree waiting to arrive covers it.
-WEB_API void record_element_connected(DOM::Element&);
-
-// Called once a text node has been linked into a connected tree. Marks it as waiting to arrive if it
-// has no style node identity yet and no subtree waiting to arrive covers it.
-WEB_API void record_text_connected(DOM::Text&);
-
-// Gives every node waiting to arrive its style node identity and records its arrival, in tree
-// order. Whatever reads the style engine, or a connected node's identity, calls this first.
-//
-// The children of an element in a display:none subtree have no boxes, and their styles serve only a
-// read of them or the subtree's reveal. Where nothing outside the subtree can observe them either,
-// the element may arrive alone and leave its children waiting, until the subtree is revealed, a
-// `:has()` argument could reach them, or the caller is one that names them.
-enum class HiddenChildArrivals {
-    TakeIn,
-    MayWait,
-};
-WEB_API void take_in_pending_style_arrivals(DOM::Document&, HiddenChildArrivals = HiddenChildArrivals::TakeIn);
-// The same, with the features of the elements that arrive published as they do, in one write of each element's row.
-WEB_API void take_in_and_publish_pending_style_arrivals(DOM::Document&, HiddenChildArrivals, Layout::BegunRead const&);
-
-// Called once an element whose children, or some descendant's, wait to arrive in a display:none
-// subtree takes a style that is not display:none, or an animation, either of which may reveal them.
-WEB_API void record_waiting_children_may_be_revealed(DOM::Element&);
-
-// Called once an element is associated with an animation, which can hold a display:none element visible and keeps the
-// style of an element even while it is hidden.
-WEB_API void record_element_associated_with_animation(DOM::Element&);
-
-// Called once the classes of a connected element without a style node identity change.
-WEB_API void record_waiting_element_classes_changed(DOM::Element&);
-
-WEB_API void publish_pending_element_features(StyleEngine&, StyleComputer&, Layout::BegunRead const&);
 WEB_API void publish_withheld_element_features(StyleEngine&, StyleComputer&, Layout::BegunRead const&);
-
-// Called while the subtree is still linked, so its old relations are still readable.
-WEB_API void record_subtree_disconnecting(DOM::Node&);
-// The same, given the subtree's shadow-including inclusive descendants in shadow-including tree order.
-WEB_API void record_subtree_disconnecting(DOM::Node&, ReadonlySpan<GC::Ref<DOM::Node>>);
-// The same for the first children of the node, which leave together in tree order while each is still linked to the
-// node and to its siblings, given the shadow-including inclusive descendants of those children in shadow-including tree
-// order.
-WEB_API void record_first_children_disconnecting(DOM::Node&, ReadonlySpan<GC::Ref<DOM::Node>>);
-
-// Report that an element moved without leaving the tree. `moveBefore()` keeps the element's state
-// and its identity, so nothing disconnects and nothing connects, and only its relations move.
-WEB_API void record_element_moved(DOM::Element&, DOM::Node* old_parent, DOM::Element* old_previous_sibling, DOM::Element* old_next_sibling, DOM::Element* old_assigned_slot);
-
-// Report that an element or text node moved without leaving the tree, which moves its place in the
-// DOM child sequence even where its element relations stay the same.
-WEB_API void record_node_moved_in_dom_order(DOM::Node&, DOM::Node const& old_parent);
 
 // A slottable's assigned slot is its parent in the flat tree, and a slot's name changing reassigns
 // it there without any DOM mutation. Nothing else says so: the element did not move, so no tree
@@ -125,15 +74,9 @@ WEB_API void record_element_assigned_slot_changed(DOM::Element&, DOM::Element* o
 // arrival republishes the list it is now a member of.
 WEB_API void record_slot_assignment_changed(HTML::HTMLSlotElement&);
 
-// The document's top layer, published whole whenever its list changes: the order is the order the
-// members' boxes are built in, and no per-element fact can carry it.
-WEB_API void record_top_layer_changed(DOM::Document&);
-
 // Called once every element of a shadow tree has recorded its own removal, so nothing still names
 // the root as a parent. A shadow root's identity follows its host's lifetime: keeping it across a
 // move to another document would name an identity that document's engine never minted.
-WEB_API void record_shadow_root_disconnecting(DOM::ShadowRoot&);
-WEB_API void record_shadow_root_connected(DOM::ShadowRoot&);
 
 // Report the shadow parts an element exposes. A part is a fact about the element like a class is.
 WEB_API void record_element_parts_changed(DOM::Element&);
@@ -165,7 +108,7 @@ WEB_API bool record_element_presentational_hint_properties(DOM::Element&, Readon
 WEB_API void republish_presentational_hints(DOM::Element&);
 // Called where an effect takes keyframes or a target: ahead of the read that samples it, as an attr() in the keyframes
 // needs the attributes it names handed over before then.
-WEB_API void record_attr_names_read_by_keyframes(DOM::Element&, Animations::KeyframeSetView const&);
+WEB_API void record_attr_names_read_by_keyframes(DOM::Element&, Animations::RustFFI::KeyframeSet const*);
 
 // Report that a child of an element arrived, left, or changed in a way that can move whether the
 // element is empty. `counted_before` and `counts_after` say whether that child is one `:empty` counts:

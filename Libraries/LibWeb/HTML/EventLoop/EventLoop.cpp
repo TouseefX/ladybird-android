@@ -13,7 +13,6 @@
 #include <LibCore/ThreadEventQueue.h>
 #include <LibGC/Heap.h>
 #include <LibGC/HeapAccess.h>
-#include <LibWeb/Animations/NamedTimelines.h>
 #include <LibWeb/Animations/RecordHandles.h>
 #include <LibWeb/Bindings/MainThreadVM.h>
 #include <LibWeb/CSS/FontComputer.h>
@@ -631,9 +630,9 @@ void EventLoop::process_input_events() const
                 [&](Web::KeyEvent const& key_event) {
                     switch (key_event.type) {
                     case Web::KeyEvent::Type::KeyDown:
-                        return page.handle_keydown(key_event.key, key_event.modifiers, key_event.code_point, key_event.repeat, key_event.should_insert_text, key_event.async_scroll_performed_default_action, key_event.editing_commands, key_event.native_editing_binding_resolved, key_event.user_input_scroll_count_with_nothing_to_scroll, key_event.physical_key);
+                        return page.handle_keydown(key_event.key, key_event.modifiers, key_event.code_point, key_event.repeat, key_event.should_insert_text, key_event.async_scroll_performed_default_action, key_event.editing_commands, key_event.native_editing_binding_resolved, key_event.user_input_scroll_count_with_nothing_to_scroll, key_event.physical_key, key_event.unmodified_key);
                     case Web::KeyEvent::Type::KeyUp:
-                        return page.handle_keyup(key_event.key, key_event.modifiers, key_event.code_point, key_event.repeat, key_event.physical_key);
+                        return page.handle_keyup(key_event.key, key_event.modifiers, key_event.code_point, key_event.repeat, key_event.physical_key, key_event.unmodified_key);
                     }
                     VERIFY_NOT_REACHED();
                 },
@@ -1020,7 +1019,7 @@ Vector<GC::Root<DOM::Document>> EventLoop::take_clock_lanes_and_input_events_in(
         // NB: Lanes that tick on beside a task may still name them, and report that later.
         bool const lanes_stopped = update_serial.has_value() && any_of(documents_with_lanes, [&](auto const& taken_in) { return taken_in.ptr() == document.ptr(); });
         if (lanes_stopped || !arena || !Layout::RustFFI::document_host_may_have_lanes(arena->host()))
-            style_computer->forget_style_nodes_retired_beside_lanes();
+            CSS::StyleEngineFFI::style_engine_forget_style_nodes_retired_beside_lanes(style_computer->style_engine().host());
     }
     return documents_with_lanes;
 }
@@ -1113,7 +1112,7 @@ void EventLoop::update_the_rendering()
     for (auto& document : docs) {
         auto navigable = document->navigable();
         if (navigable && navigable->is_top_level_traversable())
-            document->flush_autofocus_candidates();
+            DOM::RustFFI::rust_html_flush_autofocus_candidates(document.ptr());
     }
 
     // 8. For each doc of docs, run the resize steps for doc. [CSSOMVIEW]
@@ -1392,8 +1391,18 @@ static void update_style_and_layout_for_rendering(DOM::Document& document, u64 u
     //     animation that moved to another timeline takes its time from it in this frame, so the timelines update their
     //     current time and style and layout run again.
     bool animations_changed_timeline = false;
-    if (document.has_named_timelines())
-        animations_changed_timeline = document.named_timelines().update_tracked_animations();
+    {
+        // NB: The animations stay alive while their timelines are looked up, which can run script.
+        GC::RootVector<Animations::AnimationRef> animations;
+        Animations::RustFFI::FfiNamedTimelinesHost host {
+            .context = &animations,
+            .timeline_declarations_generation = document.timeline_declarations_generation(),
+            .keep_alive = Animations::keep_animation_alive_in,
+            .in_execution_context = Animations::in_execution_context_of_animation,
+            .perform = Animations::web_animation_perform_host_effect,
+        };
+        animations_changed_timeline = Animations::RustFFI::animations_document_update_named_timelines(&document, &host);
+    }
     if (animations_changed_timeline)
         requires_style_and_layout_update = true;
 
@@ -1595,9 +1604,6 @@ Layout::RustFFI::FfiFlightBlocker EventLoop::style_flight_blocker(DOM::Document&
     if (document.has_boxes_with_auto_content_visibility())
         return Blocker::ContentVisibilityAuto;
     if (Animations::RustFFI::animations_document_animations_query(&document.document_animations(), Animations::RustFFI::DocumentAnimationsQuery::AnyScrollTimeline))
-        return Blocker::ScrollTimeline;
-    // The animations that name their timeline look it up again after style and layout.
-    if (document.has_named_timelines())
         return Blocker::ScrollTimeline;
     return Blocker::None;
 }

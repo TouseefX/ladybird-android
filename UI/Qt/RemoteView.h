@@ -173,7 +173,7 @@ public:
     void update_system_theme(Core::AnonymousBuffer const& theme) { HubConnection::the().async_view_set_system_theme(view_id(), theme); }
 
     NonnullRefPtr<Core::Promise<ByteString>> selected_text();
-    void copy_selection();
+    void copy_selection() const { HubConnection::the().async_view_copy_selection(view_id()); }
     void cut_selection() const { HubConnection::the().async_view_cut_selection(view_id()); }
     void paste(Web::Clipboard::PasteMode mode) const { HubConnection::the().async_view_paste(view_id(), mode); }
     void select_all() const { HubConnection::the().async_view_select_all(view_id()); }
@@ -409,6 +409,7 @@ public:
     decltype(Hub::View::on_compositor_layers_change) on_compositor_layers_change;
     Function<void(Web::HTML::ActivateTab, Web::HTML::WebViewHints, u64 view_id)> on_open_new_view;
     decltype(Hub::View::on_activate_tab) on_activate_tab;
+    decltype(Hub::View::on_activate_tab_and_window) on_activate_tab_and_window;
     decltype(Hub::View::on_close) on_close;
     // The Hub asks to discard the tab of the view, which the tab may decline.
     Function<void()> on_discard;

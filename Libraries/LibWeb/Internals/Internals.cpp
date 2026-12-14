@@ -453,11 +453,6 @@ static void collect_garbage_from_the_outermost_event_loop_turn(MoveCells move_ce
     });
 }
 
-WebIDL::UnsignedLongLong Internals::discard_decoded_image_frames()
-{
-    return DOM::RustFFI::rust_bitmap_images_discard_all_discardable_frames();
-}
-
 void Internals::set_delay_before_decoding_images_smaller(WebIDL::UnsignedLong milliseconds)
 {
     DOM::RustFFI::rust_bitmap_images_set_delay_before_decoding_smaller_for_testing(true, milliseconds);
@@ -1007,7 +1002,7 @@ void Internals::complete_select_picker(WebIDL::UnsignedLongLong request_id, WebI
     page().select_dropdown_closed(request_id, item_id);
 }
 
-void Internals::send_key_at_position(HTML::HTMLElement& target, Utf16String const& position_key_name, Utf16String const& character, WebIDL::UnsignedShort modifiers)
+void Internals::send_key_at_position(HTML::HTMLElement& target, Utf16String const& position_key_name, Utf16String const& character, WebIDL::UnsignedShort modifiers, Utf16String const& unmodified_character)
 {
     auto physical_key = UIEvents::key_code_from_string(position_key_name.utf16_view());
     u32 code_point = 0;
@@ -1016,13 +1011,14 @@ void Internals::send_key_at_position(HTML::HTMLElement& target, Utf16String cons
         break;
     }
     auto key_code = UIEvents::code_point_to_key_code(code_point);
+    auto unmodified_key = unmodified_character.is_empty() ? UIEvents::KeyCode::Key_Invalid : UIEvents::code_point_to_key_code(unmodified_character.code_unit_at(0));
     // With Ctrl, a letter key types the control character for that letter, as the UI reports it.
     if ((modifiers & UIEvents::Mod_Ctrl) && is_ascii_alpha(code_point))
         code_point = to_ascii_uppercase(code_point) - '@';
     target.focus();
 
-    page().handle_keydown(key_code, modifiers, code_point, false, false, false, {}, false, {}, physical_key);
-    page().handle_keyup(key_code, modifiers, code_point, false, physical_key);
+    page().handle_keydown(key_code, modifiers, code_point, false, false, false, {}, false, {}, physical_key, unmodified_key);
+    page().handle_keyup(key_code, modifiers, code_point, false, physical_key, unmodified_key);
 }
 
 void Internals::paste(HTML::HTMLElement& target, Utf16String const& text)
@@ -1032,6 +1028,16 @@ void Internals::paste(HTML::HTMLElement& target, Utf16String const& text)
 
     if (auto navigable = page.hosted_focused_navigable())
         navigable->paste(text);
+}
+
+void Internals::copy_selection()
+{
+    page().client().page_did_request_copy_selection_for_testing();
+}
+
+void Internals::cut_selection()
+{
+    page().client().page_did_request_cut_selection_for_testing();
 }
 
 void Internals::paste_from_clipboard()
@@ -1664,40 +1670,6 @@ void Internals::begin_layout_trace(Bindings::LayoutTraceOptions const& options)
 void Internals::update_layout_for_testing()
 {
     window().associated_document().update_layout(DOM::UpdateLayoutReason::InternalsLayoutTest);
-}
-
-Utf16String Internals::take_layout_trace()
-{
-    // A script reads the render state, which waits for a frame in flight.
-    Layout::ForcedReadScope read { window().associated_document() };
-    StringBuilder builder;
-    Layout::RustFFI::render_state_take_layout_trace(window().associated_document().layout_node_arena().host(), read, &builder,
-        [](void* context, u8 const* bytes, size_t length) {
-            static_cast<StringBuilder*>(context)->append(StringView { bytes, length });
-        });
-    return Utf16String::from_utf8_without_validation(builder.string_view());
-}
-
-void Internals::begin_display_list_trace()
-{
-    auto& document = window().associated_document();
-    Layout::RustFFI::render_state_set_recording_trace_enabled(document.layout_node_arena().host(), true);
-}
-
-Utf16String Internals::take_display_list_trace()
-{
-    auto& document = window().associated_document();
-    Layout::RustFFI::render_state_set_recording_trace_enabled(document.layout_node_arena().host(), false);
-    Utf16String traces;
-    Layout::RustFFI::render_state_take_recording_traces(document.layout_node_arena().host(), &traces, [](void* traces, u8 const* bytes, size_t byte_count) {
-        *static_cast<Utf16String*>(traces) = Utf16String::from_utf8_without_validation(StringView { bytes, byte_count });
-    });
-    return traces;
-}
-
-void Internals::begin_visual_context_trace()
-{
-    Layout::RustFFI::render_state_begin_visual_context_trace(window().associated_document().layout_node_arena().host());
 }
 
 Utf16String Internals::take_visual_context_trace()
@@ -2943,6 +2915,41 @@ GC::Ref<WebIDL::Promise> Internals::extension_background_page_loaded(Utf16String
     });
 }
 
+GC::Ref<WebIDL::Promise> Internals::report_window_for_testing(Utf16String const& report)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("window-report"_string, report.to_utf8(), on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::window_request_for_testing()
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("window-request"_string, {}, on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::answer_window_request_for_testing(Utf16String const& answer)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("window-request-done"_string, answer.to_utf8(), on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::extension_menu_items_for_testing(Utf16String const& context)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("menu-items"_string, context.to_utf8(), on_answer);
+    });
+}
+
+GC::Ref<WebIDL::Promise> Internals::extension_menu_item_click_for_testing(u64 id)
+{
+    return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
+        page().client().page_did_request_extension_change_for_testing("menu-click"_string, String::number(id), on_answer);
+    });
+}
+
 GC::Ref<WebIDL::Promise> Internals::before_unload_prompt_requested(Utf16String const& origin)
 {
     return promise_for_extension_popup_answer(window(), [&](auto on_answer) {
@@ -3556,16 +3563,6 @@ void Internals::request_full_layout_tree_update()
     window().associated_document().set_needs_full_layout_tree_update();
 }
 
-void Internals::force_parallel_layout()
-{
-    Layout::RustFFI::render_state_force_parallel_layout(window().associated_document().layout_node_arena().host());
-}
-
-void Internals::verify_reused_layouts()
-{
-    Layout::RustFFI::render_state_verify_reused_layouts(window().associated_document().layout_node_arena().host());
-}
-
 // The bytes of the objects script sees of an animation and of its associated effect, beside their records. Defined in
 // Bindings/Rust/src/animations/animation.rs.
 extern "C" size_t web_animation_object_memory_size(Animations::RustFFI::AnimationCell const*);
@@ -3725,11 +3722,6 @@ JsonObject Internals::style_engine_counters()
          })
         object.set(key, value);
     return object;
-}
-
-void Internals::panic_render_state_for_testing()
-{
-    Layout::RustFFI::render_state_panic_for_testing(window().associated_document().layout_node_arena().host());
 }
 
 Vector<String> Internals::style_self_check()

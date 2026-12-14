@@ -241,7 +241,11 @@ void Application::send_extension_actions_to_ui()
             auto state = extension->action_state(tab_id);
             if (!state.has_value())
                 return {};
-            auto color_of = [](Array<u8, 4> const& rgba) { return Gfx::Color(rgba[0], rgba[1], rgba[2], rgba[3]); };
+            auto color_of = [](Optional<Array<u8, 4>> const& rgba) -> Optional<Gfx::Color> {
+                if (!rgba.has_value())
+                    return {};
+                return Gfx::Color((*rgba)[0], (*rgba)[1], (*rgba)[2], (*rgba)[3]);
+            };
             return ExtensionActionState {
                 .title = move(state->title),
                 .icon = extension_action_icon(*extension, *state, action_icons),
@@ -287,6 +291,11 @@ void Application::set_extension_pinned(StringView extension_id, bool pinned)
 void Application::set_active_view(Optional<u64> view_id)
 {
     m_active_view_id = view_id;
+}
+
+bool Application::ui_places_tabs_in_windows() const
+{
+    return ConnectionFromUI::the() != nullptr;
 }
 
 Optional<WebView::ViewImplementation&> Application::active_web_view() const

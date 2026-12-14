@@ -68,6 +68,8 @@ pub(crate) mod canvas_text_drawing_styles;
 #[cfg(not(test))]
 pub(crate) mod canvas_transform;
 #[cfg(not(test))]
+pub(crate) mod chrome_object;
+#[cfg(not(test))]
 pub(crate) mod close_event;
 #[cfg(not(test))]
 pub(crate) mod close_watcher;
@@ -131,6 +133,10 @@ pub(crate) mod exception_reporting;
 pub(crate) mod exports;
 #[cfg(not(test))]
 pub(crate) mod external;
+#[cfg(not(test))]
+pub(crate) mod fetch_client;
+#[cfg(not(test))]
+pub(crate) mod fetching;
 #[cfg(not(test))]
 pub(crate) mod finalization_registry_cleanup;
 #[cfg(not(test))]
@@ -276,6 +282,8 @@ pub(crate) mod mime_type_array;
 #[cfg(not(test))]
 pub(crate) mod module_loading;
 #[cfg(not(test))]
+pub(crate) mod module_map;
+#[cfg(not(test))]
 pub(crate) mod named_items;
 #[cfg(not(test))]
 pub(crate) mod navigable;
@@ -343,6 +351,8 @@ pub(crate) mod sanitizer_configuration;
 pub(crate) mod script_compilation;
 #[cfg(not(test))]
 pub(crate) mod script_debugger;
+#[cfg(not(test))]
+pub(crate) mod script_fetch_options;
 #[cfg(not(test))]
 pub(crate) mod script_interrupter;
 #[cfg(not(test))]

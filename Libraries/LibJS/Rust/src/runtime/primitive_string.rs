@@ -20,6 +20,7 @@ use crate::layout::primitive_string::{DEFERRED_KIND_MASK, INTERNED_FLAG};
 pub use crate::layout::primitive_string::{DeferredKind, INLINE_STRING_CAPACITY, InlineString, PrimitiveString};
 use crate::layout::value::Value;
 use crate::layout_forward::Utf16StringSlot;
+use crate::runtime::abstract_operations::max_js_string_length;
 use crate::runtime::completion::ThrowCompletionOr;
 use crate::runtime::error::ErrorKind;
 use crate::runtime::error_types::ErrorType;
@@ -192,6 +193,14 @@ impl PrimitiveString {
         vm.heap().allocate(|_| Self::new(string))
     }
 
+    /// The string, or a RangeError if it is longer than a string can be.
+    pub fn try_create(vm: &Vm, string: Utf16String) -> ThrowCompletionOr<Gc<PrimitiveString>> {
+        if Utf16View::of_string(&string).length_in_code_units() > max_js_string_length() {
+            return vm.throw_completion(ErrorKind::RangeError, ErrorType::InvalidLength, &[&"string"]);
+        }
+        Ok(Self::create(vm, string))
+    }
+
     /// Creates a string of ASCII characters.
     pub fn create_from_ascii(vm: &Vm, characters: &[u8]) -> Gc<PrimitiveString> {
         debug_assert!(characters.is_ascii());
@@ -315,6 +324,14 @@ impl PrimitiveString {
         new_string
     }
 
+    /// The string of `string`, or a RangeError if it is longer than a string can be.
+    pub fn try_create_from_fly_string(vm: &Vm, string: &Utf16FlyString) -> ThrowCompletionOr<Gc<PrimitiveString>> {
+        if Utf16View::of_fly_string(string).length_in_code_units() > max_js_string_length() {
+            return vm.throw_completion(ErrorKind::RangeError, ErrorType::InvalidLength, &[&"string"]);
+        }
+        Ok(Self::create_from_fly_string(vm, string))
+    }
+
     /// The interned string with these contents, see is_interned().
     pub fn create_interned(vm: &Vm, string: &Utf16FlyString) -> Gc<PrimitiveString> {
         let view = Utf16View::of_fly_string(string);
@@ -401,7 +418,7 @@ impl PrimitiveString {
         lhs: Gc<PrimitiveString>,
         rhs: Gc<PrimitiveString>,
     ) -> ThrowCompletionOr<Gc<PrimitiveString>> {
-        if rhs.length_in_utf16_code_units() >= u32::MAX as usize - lhs.length_in_utf16_code_units() {
+        if lhs.length_in_utf16_code_units() + rhs.length_in_utf16_code_units() > max_js_string_length() {
             return vm.throw_completion(ErrorKind::RangeError, ErrorType::InvalidLength, &[&"string"]);
         }
 
@@ -424,7 +441,7 @@ impl PrimitiveString {
         Ok(Self::concatenate_non_empty(vm, lhs, rhs))
     }
 
-    /// The concatenation of non-empty strings whose lengths add up to less than `u32::MAX`.
+    /// The concatenation of non-empty strings whose lengths add up to at most `MAX_JS_STRING_LENGTH`.
     pub(crate) fn concatenate_non_empty(
         vm: &Vm,
         lhs: Gc<PrimitiveString>,
@@ -497,7 +514,7 @@ impl PrimitiveString {
     }
 
     fn new_deferred(class: &'static Class, deferred_kind: DeferredKind, length_in_utf16_code_units: usize) -> Self {
-        assert!(length_in_utf16_code_units < u32::MAX as usize);
+        assert!(length_in_utf16_code_units <= max_js_string_length());
         Self {
             header: CellHeader::for_class(class),
             deferred_kind_and_flags: Cell::new(deferred_kind as u8),
@@ -507,7 +524,10 @@ impl PrimitiveString {
     }
 
     pub(crate) fn new(string: Utf16String) -> Self {
-        let length_in_utf16_code_units = Utf16View::of_string(&string).length_in_code_units() as u32;
+        let length_in_utf16_code_units = Utf16View::of_string(&string).length_in_code_units();
+        // NB: Callers that need to throw a RangeError must check the length before reaching this constructor.
+        assert!(length_in_utf16_code_units <= max_js_string_length());
+        let length_in_utf16_code_units = length_in_utf16_code_units as u32;
         Self {
             header: CellHeader::for_class(Self::CLASS),
             deferred_kind_and_flags: Cell::new(DeferredKind::None as u8),

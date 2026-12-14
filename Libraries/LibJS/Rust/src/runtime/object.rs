@@ -174,6 +174,38 @@ pub enum PropertyLookupPhase {
     PrototypeChain,
 }
 
+/// Keep visited objects rooted so that running a getter or proxy trap cannot recycle their addresses.
+pub(crate) struct SeenObjects<'vm> {
+    objects: MarkedVec<'vm, Gc<Object>>,
+    addresses: HashSet<usize>,
+}
+
+impl<'vm> SeenObjects<'vm> {
+    pub(crate) fn new(vm: &'vm Vm) -> Self {
+        Self {
+            objects: MarkedVec::new(vm),
+            addresses: HashSet::new(),
+        }
+    }
+
+    pub(crate) fn insert(&mut self, object: Gc<Object>) -> bool {
+        if !self.addresses.insert(object.as_ptr().addr()) {
+            return false;
+        }
+        self.objects.push(object);
+        true
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.addresses.len()
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.addresses.clear();
+        self.objects.clear();
+    }
+}
+
 /// What FunctionObject::get_stack_frame_info reports: the frame a call to the function needs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StackFrameInfo {
@@ -256,7 +288,8 @@ pub struct ObjectMethods {
     pub is_cacheable_for_absence_of: fn(&Object, &Vm, &PropertyKey) -> bool,
     pub is_cacheable_for_inherited_property: fn(&Object) -> bool,
     pub is_cacheable_across_realms: fn(&Object) -> bool,
-    pub eligible_for_own_property_enumeration_fast_path: fn(&Object) -> bool,
+    /// None when the class always supports enumerating its own properties directly.
+    pub eligible_for_own_property_enumeration_fast_path: Option<fn(&Object) -> bool>,
     /// The step of a built-in iterator whose next method is the original one, which IteratorStep takes without calling
     /// it; given the iterator and the next method of its iterator record.
     pub as_builtin_iterator_if_next_is_not_redefined: fn(&Object, Value) -> Option<BuiltinIteratorNext>,
@@ -300,7 +333,7 @@ pub static ORDINARY_OBJECT_METHODS: ObjectMethods = ObjectMethods {
     is_cacheable_for_absence_of: |object, _, _| object.is_cacheable_for_property_absence(),
     is_cacheable_for_inherited_property: |_| true,
     is_cacheable_across_realms: |_| true,
-    eligible_for_own_property_enumeration_fast_path: |_| true,
+    eligible_for_own_property_enumeration_fast_path: None,
     as_builtin_iterator_if_next_is_not_redefined: |_, _| None,
     error_data: error_data_of_error,
     has_internal_slots: None,
@@ -2274,8 +2307,12 @@ impl Object {
         (self.methods().is_cacheable_across_realms)(self)
     }
 
+    pub(crate) fn own_property_enumeration_check(&self) -> Option<fn(&Object) -> bool> {
+        self.methods().eligible_for_own_property_enumeration_fast_path
+    }
+
     pub fn eligible_for_own_property_enumeration_fast_path(&self) -> bool {
-        (self.methods().eligible_for_own_property_enumeration_fast_path)(self)
+        self.own_property_enumeration_check().is_none_or(|check| check(self))
     }
 
     /// Whether this object's own string-keyed properties are exactly the properties of its shape, in the shape's
@@ -4752,7 +4789,23 @@ impl Object {
     }
 
     pub fn indexed_append(&self, value: Value, attributes: PropertyAttributes) {
-        self.indexed_put(self.indexed_array_like_size(), value, attributes);
+        let index = self.indexed_array_like_size();
+        // Appending a value to packed elements cannot create a gap or fill a hole.
+        // An empty object can start packed too, unless it needs dictionary storage.
+        let packed = match self.indexed_storage_kind() {
+            IndexedStorageKind::Packed => true,
+            IndexedStorageKind::None => index == 0 && !self.is_ecmascript_function_object(),
+            _ => false,
+        };
+        if !packed || attributes != DEFAULT_ATTRIBUTES || value.is_empty() {
+            self.indexed_put(index, value, attributes);
+            return;
+        }
+        let new_size = index.checked_add(1).expect("the new length fits in u32");
+        self.indexed_storage_kind.set(IndexedStorageKind::Packed);
+        self.ensure_indexed_elements(new_size);
+        self.set_indexed_element(index, value);
+        self.set_indexed_array_like_size_field(new_size);
     }
 
     pub fn indexed_append_packed_elements_of(&self, source: &Object) {

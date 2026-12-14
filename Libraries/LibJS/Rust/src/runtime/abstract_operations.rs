@@ -7,6 +7,7 @@
 //! The abstract operations that the runtime's objects, environments and built-ins share.
 
 use core::cell::Cell;
+use core::ptr::NonNull;
 use std::collections::{HashMap, HashSet};
 
 use ak::{ScopeGuard, Utf16FlyString, Utf16String};
@@ -79,8 +80,10 @@ pub fn function_object_as_object(function: Gc<FunctionObject>) -> Gc<Object> {
     function.upcast()
 }
 
+pub const MAX_JS_STRING_LENGTH: u32 = crate::utf16::MAX_STRING_LENGTH as u32;
+
 pub fn max_js_string_length() -> usize {
-    u32::MAX as usize - 1
+    MAX_JS_STRING_LENGTH as usize
 }
 
 pub fn checked_js_string_length_sum(
@@ -120,20 +123,24 @@ pub fn is_constructor(argument: Value) -> bool {
     argument.is_constructor()
 }
 
-/// Allocates the callee's frame on the interpreter stack, as call_impl and construct_impl do, and runs `body` with
-/// it. The frame is freed when `body` returns.
+fn frame_info_for_call(vm: &Vm, function: &Object, arguments_list: &[Value]) -> ThrowCompletionOr<StackFrameInfo> {
+    let mut info = StackFrameInfo {
+        argument_count: u32::try_from(arguments_list.len()).expect("the argument count fits in u32"),
+        ..Default::default()
+    };
+    function.get_stack_frame_info(vm, &mut info)?;
+    Ok(info)
+}
+
+/// Allocates the callee's frame on the interpreter stack and frees it when `body` returns.
+#[inline]
 fn with_callee_context<T>(
     vm: &Vm,
     function: &Object,
     arguments_list: &[Value],
+    stack_frame_info: StackFrameInfo,
     body: impl FnOnce(&crate::layout::execution_context::ExecutionContext) -> ThrowCompletionOr<T>,
 ) -> ThrowCompletionOr<T> {
-    let mut stack_frame_info = StackFrameInfo {
-        argument_count: u32::try_from(arguments_list.len()).expect("the argument count fits in u32"),
-        ..Default::default()
-    };
-    function.get_stack_frame_info(vm, &mut stack_frame_info)?;
-
     let stack = vm.interpreter_stack();
     let stack_mark = stack.top.get();
     let (registers_and_locals_count, constant_count, argument_count) = (
@@ -196,11 +203,28 @@ pub fn call_function_object(
 
     // 3. Return ? F.[[Call]](V, argumentsList).
     let function = function_object_as_object(function);
-    let Some(internal_call) = function.internal_call_method() else {
-        unimplemented_runtime_function(&format!("[[Call]] of a {}", function.class().name), 0);
+    // OPTIMIZATION: For an already compiled ordinary function that needs neither a new environment nor a
+    //               this binding, the same executable sizes the frame and runs it. Nothing between those
+    //               steps can collect and flush its code. Keep the native caller's execution context boundary.
+    let direct = function
+        .downcast::<EcmascriptFunctionObject>()
+        .filter(|callee| callee.can_inline_call() && !callee.function_environment_needed() && !callee.uses_this())
+        .map(|callee| (callee, callee.inline_call_executable()));
+    let info = match direct {
+        Some((callee, executable)) => callee.frame_info_for_executable(&executable, arguments_list.len()),
+        None => frame_info_for_call(vm, &function, arguments_list)?,
     };
-    with_callee_context(vm, &function, arguments_list, |callee_context| {
-        internal_call(&function, vm, callee_context, this_value)
+    with_callee_context(vm, &function, arguments_list, info, |context| {
+        if let Some((callee, executable)) = direct {
+            callee.prepare_for_ordinary_call(vm, context, None);
+            let result = vm.run_executable(NonNull::from(context), executable, 0);
+            vm.pop_execution_context();
+            return result.map_err(Throw::new);
+        }
+        let Some(internal_call) = function.internal_call_method() else {
+            unimplemented_runtime_function(&format!("[[Call]] of a {}", function.class().name), 0);
+        };
+        internal_call(&function, vm, context, this_value)
     })
 }
 
@@ -221,7 +245,8 @@ pub fn construct(
     let Some(internal_construct) = function.internal_construct_method() else {
         unimplemented_runtime_function(&format!("[[Construct]] of a {}", function.class().name), 0);
     };
-    with_callee_context(vm, &function, arguments_list, |callee_context| {
+    let info = frame_info_for_call(vm, &function, arguments_list)?;
+    with_callee_context(vm, &function, arguments_list, info, |callee_context| {
         internal_construct(&function, vm, callee_context, new_target)
     })
 }
@@ -1314,8 +1339,6 @@ pub struct EvalDeclarationData<'vm> {
     pub functions_to_initialize: MarkedVec<'vm, Gc<SharedFunctionInstanceData>>,
     pub declared_function_names: HashSet<Utf16FlyString>,
 
-    pub var_scoped_names: Vec<Utf16FlyString>,
-
     pub annex_b_candidate_names: Vec<Utf16FlyString>,
 
     pub lexical_bindings: Vec<LexicalBinding>,
@@ -1371,12 +1394,8 @@ fn compile_eval(
     let functions_to_initialize = MarkedVec::with_capacity(vm, declarations.functions_to_initialize.len());
     let mut declared_function_names = HashSet::new();
     for function in declarations.functions_to_initialize {
-        let shared_data = SharedFunctionInstanceData::create_from_owned_pending_shared_function_data(
-            vm,
-            function,
-            is_strict,
-            Some(&source_code),
-        );
+        let shared_data =
+            SharedFunctionInstanceData::create_from_owned_description(vm, function, is_strict, Some(&source_code));
         declared_function_names.insert(shared_data.name());
         functions_to_initialize.push(shared_data);
     }
@@ -1385,7 +1404,6 @@ fn compile_eval(
         var_names: declarations.var_names,
         functions_to_initialize,
         declared_function_names,
-        var_scoped_names: declarations.var_scoped_names,
         annex_b_candidate_names: declarations.annex_b_candidate_names,
         lexical_bindings: declarations.lexical_bindings,
         referenced_private_names: private_names,
@@ -1515,7 +1533,7 @@ pub fn eval_declaration_instantiation(
     // 12. For each element variableDecl of variableDecls, do
     //     a. If variableDecl is either a VariableDeclaration, a ForBinding, or a BindingIdentifier, then
     //         i. For each String name of the BoundNames of variableDecl, do
-    for name in &data.var_scoped_names {
+    for name in &data.var_names {
         // 1. If declaredFuncNames does not contain name, then
         if !data.declared_function_names.contains(name) {
             // a. If variableEnv is a Global Environment Record, then

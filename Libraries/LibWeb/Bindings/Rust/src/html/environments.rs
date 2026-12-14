@@ -15,17 +15,21 @@ use core::ptr::NonNull;
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 
-use ak::Utf16FlyString;
+use ak::{Utf16FlyString, Utf16String};
 
 use libjs_rust::api::{
     EmbedderCell, EmbedderClass, EmbedderValue, ExecutionContext, Gc, GcRefCell, Must, Object, OwnedExecutionContext,
     Realm, ScriptOrModule, SharedArrayBufferBinding, Trace, Vm, wrappable_of,
 };
+use liburl_rust::Url;
 
 use crate::bindings::cpp_cell::{LentCppCell, cpp_class};
 use crate::bindings::environment_settings_object::{
     CppEnvironmentSettingsObject, current_settings_object, settings_object_of_realm,
 };
+use crate::bindings::global_object::global_object_is_window;
+use crate::bindings::intrinsics::css_style_sheet_is_exposed;
+use crate::bindings::realm_data::realm_data;
 use crate::bindings::world_realms::register_realm_of_world;
 use crate::bindings::wrapper::{create_wrapper, remember_global_object_wrapper};
 use crate::html::microtask_queue::{EventLoopOfAgent, Microtask, perform_a_microtask_checkpoint};
@@ -35,6 +39,8 @@ unsafe extern "C" {
     /// The offset of the realm execution context of an HTML::EnvironmentSettingsObject, a RealmExecutionContext cell
     /// that the settings object keeps alive and holds in a pointer at that offset.
     static web_html_environment_settings_object_realm_execution_context_offset: usize;
+
+    fn web_html_is_scripting_disabled(settings_object: *mut c_void) -> bool;
 }
 
 /// https://html.spec.whatwg.org/multipage/webappapis.html#realm-execution-context
@@ -341,6 +347,68 @@ fn entry_realm(vm: &Vm) -> Gc<Realm> {
         .expect("a realm execution context has a realm")
 }
 
+/// https://html.spec.whatwg.org/multipage/webappapis.html#specifier-resolution-record
+pub(crate) struct SpecifierResolution {
+    /// https://html.spec.whatwg.org/multipage/webappapis.html#specifier-resolution-record-serialized-base-url
+    pub(crate) serialized_base_url: Utf16String,
+    /// https://html.spec.whatwg.org/multipage/webappapis.html#specifier-resolution-record-specifier
+    pub(crate) specifier: Utf16String,
+    /// https://html.spec.whatwg.org/multipage/webappapis.html#specifier-resolution-record-as-url
+    // NOTE: Implementations can replace specifier as a URL with a boolean that indicates that the specifier is either
+    //       bare or URL-like that is special.
+    pub(crate) specifier_is_bare_or_url_like_that_is_special: bool,
+}
+
+/// https://html.spec.whatwg.org/multipage/webappapis.html#add-module-to-resolved-module-set
+pub(crate) fn add_module_to_resolved_module_set(
+    vm: &Vm,
+    settings_object: &CppEnvironmentSettingsObject,
+    serialized_base_url: Utf16String,
+    normalized_specifier: Utf16String,
+    as_url: Option<&Url>,
+) {
+    // 1. Let global be settingsObject's global object.
+    let realm = settings_object.realm();
+
+    // 2. If global does not implement Window, then return.
+    if !global_object_is_window(realm.global_object()) {
+        return;
+    }
+
+    // 3. Let record be a new specifier resolution record, with serialized base URL set to serializedBaseURL, specifier
+    //    set to normalizedSpecifier, and specifier as a URL set to asURL.
+    let record = SpecifierResolution {
+        serialized_base_url,
+        specifier: normalized_specifier,
+        specifier_is_bare_or_url_like_that_is_special: as_url.is_none_or(Url::is_special),
+    };
+
+    // 4. Append record to global's resolved module set.
+    realm_data(vm, realm).resolved_module_set.borrow_mut().push(record);
+}
+
+/// https://html.spec.whatwg.org/multipage/webappapis.html#concept-environment-noscript
+pub(crate) fn is_scripting_disabled(settings: &CppEnvironmentSettingsObject) -> bool {
+    // SAFETY: The settings object is live.
+    unsafe { web_html_is_scripting_disabled(settings.as_ptr()) }
+}
+
+/// https://html.spec.whatwg.org/multipage/webappapis.html#module-type-allowed
+pub(crate) fn module_type_allowed(module_type: &Utf16String, realm: Gc<Realm>) -> bool {
+    // 1. If moduleType is not "javascript-or-wasm", "css", "json", or "text", then return false.
+    if module_type != "javascript-or-wasm" && module_type != "css" && module_type != "json" && module_type != "text" {
+        return false;
+    }
+
+    // 2. If moduleType is "css" and the CSSStyleSheet interface is not exposed in settings's realm, then return false.
+    if module_type == "css" && !css_style_sheet_is_exposed(realm) {
+        return false;
+    }
+
+    // 3. Return true.
+    true
+}
+
 /// prepare_to_run_script(), for C++.
 #[unsafe(no_mangle)]
 pub extern "C" fn web_html_prepare_to_run_script(settings: &LentCppCell<cpp_class::EnvironmentSettingsObject>) {
@@ -524,7 +592,8 @@ pub unsafe extern "C" fn web_html_global_of_realm_execution_context(
 
 /// Sets up the web interfaces of a window in the realm of the realm execution context, a RealmExecutionContext cell
 /// from create_a_new_javascript_realm(), whose global object is a wrapper of the window, and gives the global object
-/// the internals property if C++ created an Internals object for the window.
+/// the internals property if C++ created an Internals object for the window, and the chrome property in the Chrome
+/// navigator compatibility mode, in the main world of a process that hosts no pages of an extension.
 ///
 /// # Safety
 ///
@@ -534,10 +603,20 @@ pub unsafe extern "C" fn web_html_global_of_realm_execution_context(
 pub unsafe extern "C" fn web_html_initialize_window_web_interfaces(
     realm_execution_context: NonNull<c_void>,
     internals: Option<NonNull<c_void>>,
+    process_hosts_extension_pages: bool,
 ) {
     // SAFETY: Guaranteed by the caller.
     let realm = unsafe { realm_of_cell(realm_execution_context) };
     crate::bindings::intrinsics::initialize_window_global_object(Vm::of_this_thread(), realm);
+    // The pages of an extension and its content scripts get the extension API's chrome object instead.
+    if !process_hosts_extension_pages
+        && crate::bindings::realm_data::wrapper_world_of(Vm::of_this_thread(), realm).is_main_world()
+        && crate::bindings::interface::navigator_compatibility_mode_is(
+            crate::bindings::interface::NavigatorCompatibilityMode::Chrome,
+        )
+    {
+        crate::html::chrome_object::define_chrome_property(realm);
+    }
     if let Some(internals) = internals {
         // SAFETY: Guaranteed by the caller.
         unsafe { crate::internals::internals::define_internals_property(realm, internals) };

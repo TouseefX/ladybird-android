@@ -40,15 +40,16 @@ struct ContentScriptsOfExtension {
     u64 extension_load_serial;
     // What the API of the scripts needs from its start, as JSON.
     String api_bootstrap_json;
-    // The style sheets, which go in before any DOM is built.
+    // The style sheets of the author and of the user origin, which go in before any DOM is built.
     Vector<ContentScriptFile> style_sheets;
+    Vector<ContentScriptFile> user_style_sheets;
     // The scripts of each value of run_at.
     Vector<ContentScriptFile> document_start_scripts;
     Vector<ContentScriptFile> document_end_scripts;
     Vector<ContentScriptFile> document_idle_scripts;
 };
 
-// What tabs.executeScript(), tabs.insertCSS() and tabs.removeCSS() do in a document.
+// What tabs.executeScript(), scripting.executeScript() and the like do in a document.
 // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/executeScript
 enum class ContentInjectionKind : u8 {
     Script,
@@ -67,7 +68,7 @@ enum class ContentInjectionTime : u8 {
 // What an injection did in a document.
 enum class ContentInjectionOutcome : u8 {
     Done,
-    // The script threw.
+    // A script threw, or the promise that it gave was rejected.
     Threw,
     // The document went away or stopped being active before the injection.
     DocumentWentAway,
@@ -80,9 +81,8 @@ struct ContentInjection {
     String extension_uuid;
     u64 extension_load_serial;
     String api_bootstrap_json;
-    // The extension URL that names the script in its errors.
-    String url;
-    String source;
+    // The scripts, which run in order, or the style sheets. The URL of each names it in its errors.
+    Vector<ContentScriptFile> files;
     ContentInjectionTime run_at { ContentInjectionTime::DocumentIdle };
     // Whether the style sheet is of the user origin rather than the author origin.
     bool is_user_style_sheet { false };

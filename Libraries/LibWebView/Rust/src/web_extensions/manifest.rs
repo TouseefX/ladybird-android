@@ -77,14 +77,6 @@ pub enum Background {
     },
 }
 
-impl Background {
-    pub fn is_persistent(&self) -> bool {
-        match self {
-            Self::Page { persistent, .. } | Self::Scripts { persistent, .. } => *persistent,
-        }
-    }
-}
-
 /// The toolbar button of an extension: browser_action in Manifest V2, and action in Manifest V3. A page_action of
 /// Manifest V2 without a browser_action is the toolbar button too, which shows for the tabs that the extension shows it
 /// for.
@@ -165,6 +157,13 @@ pub struct OptionsUi {
 pub struct Permissions {
     pub api: Vec<String>,
     pub hosts: Vec<String>,
+}
+
+impl Permissions {
+    /// Whether the manifest asks for the API permission, such as "storage".
+    pub fn has(&self, permission: &str) -> bool {
+        self.api.iter().any(|name| name == permission)
+    }
 }
 
 /// https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings
@@ -1032,9 +1031,8 @@ fn read_content_scripts(reader: &Reader<'_>, warnings: &mut Vec<String>) -> Resu
     Ok(content_scripts)
 }
 
-// NB: options_page names the page only if options_ui does not.
-// FIXME: Check that the path of the page names a file of the extension, as the path of the popup is, once there is an
-//        options page to open.
+// NB: options_page names the page only if options_ui does not. The Hub checks that the page is a file of the extension
+//     as it loads it, as it does for the popup.
 fn read_options_ui(reader: &Reader<'_>) -> Result<Option<OptionsUi>> {
     let options_page = reader.string("options_page")?;
     let Some(options) = reader.object("options_ui")? else {

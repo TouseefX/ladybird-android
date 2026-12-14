@@ -4,8 +4,10 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/HashTable.h>
 #include <AK/JsonArray.h>
 #include <AK/JsonObject.h>
+#include <AK/NeverDestroyed.h>
 #include <LibCore/EventLoop.h>
 #include <LibWebView/Application.h>
 #include <LibWebView/Extension.h>
@@ -81,10 +83,50 @@ void handle_request(WebContentPage& page, Extension& extension, Web::HTML::Cross
 }
 
 // The user invoked the extension in the tab, with a click on its toolbar button.
-static void extension_was_invoked(Extension&, ViewImplementation&)
+static void extension_was_invoked(Extension& extension, ViewImplementation& tab)
 {
-    // FIXME: Grant the extension the host of the tab for activeTab, and let a call of permissions.request() that the
-    //        click handles ask the user.
+    extension.grant_active_tab(tab);
+    // FIXME: Let a call of permissions.request() that the click handles ask the user.
+}
+
+// The last click on the toolbar button of each extension that fired onClicked, until a document of the extension says it
+// listens, or all say they do not, which the terminal notes for the developer.
+// NB: A document that goes away never answers, so only the last click of each extension waits for answers.
+struct ClickAwaitingListeners {
+    u64 token { 0 };
+    String event_name;
+    HashMap<Web::HTML::CrossProcessId, WebContentPage const*> awaited_documents;
+};
+
+static HashMap<String, ClickAwaitingListeners>& clicks_awaiting_listeners()
+{
+    static NeverDestroyed<HashMap<String, ClickAwaitingListeners>> clicks;
+    return *clicks;
+}
+
+static void note_unheard_click(StringView extension_id, StringView event_name)
+{
+    warnln("The toolbar button of the extension {} has no popup, and no page of the extension listens for {}", extension_id, event_name);
+}
+
+bool did_reply_to_click(WebContentPage& page, Web::HTML::CrossProcessId document_id, u64 token, bool has_listeners)
+{
+    auto& clicks = clicks_awaiting_listeners();
+    auto it = clicks.begin();
+    while (it != clicks.end() && it->value.token != token)
+        ++it;
+    if (it == clicks.end())
+        return false;
+    auto& click = it->value;
+    if (auto receiver = click.awaited_documents.get(document_id); !receiver.has_value() || *receiver != &page)
+        return true;
+    click.awaited_documents.remove(document_id);
+    if (!has_listeners && !click.awaited_documents.is_empty())
+        return true;
+    if (!has_listeners)
+        note_unheard_click(it->key, click.event_name);
+    clicks.remove(it);
+    return true;
 }
 
 static RefPtr<Extension> loaded_extension(StringView extension_id)
@@ -103,6 +145,8 @@ ErrorOr<void, String> click(ViewImplementation& tab, StringView extension_id)
         return "No extension has this ID"_string;
     if (!ExtensionTabs::is_tab(tab))
         return "Only a tab has the toolbar buttons of extensions"_string;
+    if (!ExtensionTabs::tab_json(*extension, tab).has_value())
+        return "The tab is in no window yet"_string;
     auto state = extension->action_state(tab.view_id());
     if (!state.has_value())
         return "The extension has no toolbar button"_string;
@@ -110,6 +154,10 @@ ErrorOr<void, String> click(ViewImplementation& tab, StringView extension_id)
     if (!state->enabled)
         return {};
     extension_was_invoked(*extension, tab);
+    // NB: The click granted activeTab, so the tab of the event may tell more.
+    auto tab_json = ExtensionTabs::tab_json(*extension, tab);
+    if (!tab_json.has_value())
+        return "The tab is in no window yet"_string;
     if (state->popup_url_path.has_value())
         return Application::the().open_extension_popup(tab, extension_id);
 
@@ -117,8 +165,17 @@ ErrorOr<void, String> click(ViewImplementation& tab, StringView extension_id)
     // NB: The click is a left click with no modifier keys, as the UI tells of no other. A document that has yet to commit
     //     may listen already, as its scripts run before it commits.
     auto event_name = MUST(String::formatted("{}.onClicked", *extension->action_namespace()));
-    auto arguments = MUST(String::formatted("[{},{{\"modifiers\":[],\"button\":0}}]", ExtensionTabs::tab_json(*extension, tab)));
-    WebContentPage::for_each_extension_document(*extension, IsPrivate::No, [&](WebContentPage& page, Web::HTML::CrossProcessId document_id) { page.async_deliver_extension_event(document_id, {}, 0, event_name, arguments); }, WebContentPage::IncludeDocumentsToCommit::Yes);
+    auto arguments = MUST(String::formatted("[{},{{\"modifiers\":[],\"button\":0}}]", *tab_json));
+    ClickAwaitingListeners click { .token = Extension::allocate_event_token(), .event_name = event_name, .awaited_documents = {} };
+    WebContentPage::for_each_extension_document(*extension, IsPrivate::No, [&](WebContentPage& page, Web::HTML::CrossProcessId document_id) {
+        click.awaited_documents.set(document_id, &page);
+        page.async_deliver_extension_event(document_id, {}, click.token, event_name, arguments); }, WebContentPage::IncludeDocumentsToCommit::Yes);
+    if (click.awaited_documents.is_empty()) {
+        clicks_awaiting_listeners().remove(extension->id());
+        note_unheard_click(extension->id(), event_name);
+    } else {
+        clicks_awaiting_listeners().set(extension->id(), move(click));
+    }
     return {};
 }
 
@@ -134,9 +191,11 @@ String state_for_testing(ViewImplementation const& tab, StringView extension_id)
     auto state = extension ? extension->action_state(tab.view_id()) : Optional<ExtensionActionState> {};
     if (!state.has_value())
         return "null"_string;
-    auto color = [](Array<u8, 4> const& rgba) {
+    auto color = [](Optional<Array<u8, 4>> const& rgba) -> JsonValue {
+        if (!rgba.has_value())
+            return {};
         JsonArray array;
-        for (auto component : rgba)
+        for (auto component : *rgba)
             array.must_append(component);
         return array;
     };
@@ -159,18 +218,38 @@ String state_for_testing(ViewImplementation const& tab, StringView extension_id)
     return json.serialized();
 }
 
-void tab_did_change_document(u64 tab_id)
+// NB: The UI may still have the values that extensions set for these tabs, which they cleared while no window showed them.
+static HashTable<u64>& tabs_cleared_while_hidden()
+{
+    static NeverDestroyed<HashTable<u64>> tabs;
+    return *tabs;
+}
+
+static bool clear_tab(u64 tab_id)
 {
     bool changed = false;
     for (auto const& extension : Application::extension_registry().extensions())
         changed |= extension->clear_action_tab(tab_id);
-    if (changed && is_shown(tab_id))
+    return changed;
+}
+
+void tab_did_change_document(u64 tab_id)
+{
+    if (!clear_tab(tab_id))
+        return;
+    if (is_shown(tab_id))
         Application::the().extensions_did_change();
+    else
+        tabs_cleared_while_hidden().set(tab_id);
 }
 
 void tab_did_become_shown(u64 tab_id)
 {
     // NB: The UI has the values of only the tabs that windows show, so it needs those of a tab that one shows now.
+    if (tabs_cleared_while_hidden().remove(tab_id)) {
+        Application::the().extensions_did_change();
+        return;
+    }
     for (auto const& extension : Application::extension_registry().extensions()) {
         if (extension->is_loaded() && extension->action_tabs().contains_slow(tab_id)) {
             Application::the().extensions_did_change();
@@ -185,7 +264,8 @@ void view_will_close(ViewImplementation const& view)
         return;
     // NB: The view is on its way out, and the browser may be too, so the values go once the event loop runs.
     Core::deferred_invoke([tab_id = view.view_id()] {
-        tab_did_change_document(tab_id);
+        clear_tab(tab_id);
+        tabs_cleared_while_hidden().remove(tab_id);
     });
 }
 

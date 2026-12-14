@@ -13,7 +13,7 @@ use ak::Utf16FlyString;
 use libjs_abi::PutKind;
 use libjs_abi::value as nan_box;
 
-use super::strict_at;
+use super::{strict_at, throw_error};
 use crate::bytecode::executable::{
     KeyedPropertyLookup, KeyedPropertyLookupCache, ObjectPropertyIteratorCache, ObjectPropertyIteratorCacheData,
     ObjectPropertyIteratorFastPath, PropertyLookupCache, PropertyLookupCacheEntryType,
@@ -28,7 +28,7 @@ use crate::bytecode::property_access::{
 use crate::gc::class::GcCell;
 use crate::gc::class::class_of;
 use crate::gc::root::MarkedVec;
-use crate::interpreter::runtime_functions::{SlowPathControl, asm_try, handle_asm_exception};
+use crate::interpreter::runtime_functions::{SlowPathControl, asm_try};
 use crate::interpreter::vm::Vm;
 use crate::layout::cell::Gc;
 use crate::layout::shape::{Shape, WatchpointSet};
@@ -41,7 +41,7 @@ use crate::runtime::completion::ThrowCompletionOr;
 use crate::runtime::ecmascript_function_object::as_ecmascript_function_object;
 use crate::runtime::error::ErrorKind;
 use crate::runtime::error_types::ErrorType;
-use crate::runtime::object::{IndexedStorageKind, Object, WantedAccessorParts};
+use crate::runtime::object::{IndexedStorageKind, Object, SeenObjects, WantedAccessorParts};
 use crate::runtime::private_environment::{PrivateEnvironment, PrivateName};
 use crate::runtime::property_attributes::{Attribute, DEFAULT_ATTRIBUTES, PropertyAttributes};
 use crate::runtime::property_key::{NonSymbolPropertyKey, PropertyKey};
@@ -79,10 +79,7 @@ fn running_private_environment(vm: &Vm) -> Gc<PrivateEnvironment> {
 
 #[cold]
 fn throw_type_error(vm: &Vm, pc: u32, error_type: ErrorType) -> SlowPathControl {
-    match vm.throw_completion::<()>(ErrorKind::TypeError, error_type, &[]) {
-        Err(throw) => handle_asm_exception(vm, pc, throw.value()),
-        Ok(()) => unreachable!("throw_completion always throws"),
-    }
+    throw_error(vm, pc, ErrorKind::TypeError, error_type, &[])
 }
 
 // 6.2.4.9 MakePrivateReference ( baseValue, privateIdentifier ), https://tc39.es/ecma262/#sec-makeprivatereference
@@ -936,9 +933,9 @@ pub fn put_private_by_id(
 /// What a fast for-in snapshot is built from.
 struct FastPropertyNameIteratorData<'vm> {
     properties: MarkedVec<'vm, PropertyKey>,
-    fast_path: ObjectPropertyIteratorFastPath,
     indexed_property_count: u32,
     receiver_has_magical_length_property: bool,
+    prototype_chain_needs_enumeration_check: bool,
     shape: Gc<Shape>,
     prototype_chain_validity: Option<Gc<WatchpointSet>>,
 }
@@ -957,39 +954,38 @@ fn shape_has_enumerable_string_property(shape: &Shape) -> bool {
 
 fn property_name_iterator_fast_path_is_still_eligible(
     object: Gc<Object>,
-    fast_path: ObjectPropertyIteratorFastPath,
-    indexed_property_count: u32,
+    cache: &ObjectPropertyIteratorCacheData,
 ) -> bool {
-    let mut object_to_check = Some(object);
-    let mut is_receiver = true;
-
-    while let Some(current) = object_to_check {
-        if !current.eligible_for_own_property_enumeration_fast_path() {
+    if !object.eligible_for_own_property_enumeration_fast_path() {
+        return false;
+    }
+    if cache.fast_path() == ObjectPropertyIteratorFastPath::PackedIndexed {
+        if object.indexed_storage_kind() != IndexedStorageKind::Packed
+            || object.indexed_array_like_size() != cache.indexed_property_count()
+        {
             return false;
         }
-
-        if is_receiver {
-            if fast_path == ObjectPropertyIteratorFastPath::PackedIndexed {
-                if current.indexed_storage_kind() != IndexedStorageKind::Packed {
-                    return false;
-                }
-                if current.indexed_array_like_size() != indexed_property_count {
-                    return false;
-                }
-            } else if current.indexed_array_like_size() != 0 {
-                return false;
-            }
-        } else if current.indexed_array_like_size() != 0 {
-            return false;
-        }
-
-        object_to_check = current.prototype();
-        is_receiver = false;
+    } else if object.indexed_array_like_size() != 0 {
+        return false;
     }
 
+    // A valid chain still has the same prototype objects, so their classes
+    // still have the same enumeration hooks. Indexed properties can change
+    // independently of the shape, even on objects without hooks.
+    let mut prototype = object.prototype();
+    while let Some(current) = prototype {
+        if current.indexed_array_like_size() != 0
+            || (cache.prototype_chain_needs_enumeration_check
+                && !current.eligible_for_own_property_enumeration_fast_path())
+        {
+            return false;
+        }
+        prototype = current.prototype();
+    }
     true
 }
 
+#[inline]
 fn object_property_iterator_cache_matches(object: Gc<Object>, cache: &ObjectPropertyIteratorCacheData) -> bool {
     // A cache entry represents the fully flattened key snapshot for one bytecode
     // site. Reusing it is only valid while the receiver still has the same local
@@ -1010,37 +1006,7 @@ fn object_property_iterator_cache_matches(object: Gc<Object>, cache: &ObjectProp
         return false;
     }
 
-    property_name_iterator_fast_path_is_still_eligible(object, cache.fast_path(), cache.indexed_property_count())
-}
-
-/// The objects a walk up a prototype chain has visited, kept alive so that their addresses stay theirs.
-struct SeenObjects<'vm> {
-    objects: MarkedVec<'vm, Gc<Object>>,
-    addresses: HashSet<usize>,
-}
-
-impl<'vm> SeenObjects<'vm> {
-    fn new(vm: &'vm Vm) -> Self {
-        Self {
-            objects: MarkedVec::new(vm),
-            addresses: HashSet::new(),
-        }
-    }
-
-    fn contains(&self, object: Gc<Object>) -> bool {
-        self.addresses.contains(&object.as_ptr().addr())
-    }
-
-    fn set(&mut self, object: Gc<Object>) {
-        if self.addresses.insert(object.as_ptr().addr()) {
-            self.objects.push(object);
-        }
-    }
-
-    fn clear(&mut self) {
-        self.addresses.clear();
-        while self.objects.pop().is_some() {}
-    }
+    property_name_iterator_fast_path_is_still_eligible(object, cache)
 }
 
 /// The keys a for-in has already decided about while it walks up the prototype chain.
@@ -1109,7 +1075,6 @@ fn try_get_fast_property_name_iterator_data(
     vm: &Vm,
     object: Gc<Object>,
 ) -> ThrowCompletionOr<Option<FastPropertyNameIteratorData<'_>>> {
-    let mut fast_path = ObjectPropertyIteratorFastPath::PlainNamed;
     let mut indexed_property_count = 0;
     let receiver_has_magical_length_property = object.has_magical_length_property();
     let shape = object.shape();
@@ -1117,23 +1082,23 @@ fn try_get_fast_property_name_iterator_data(
     let mut seen_objects = SeenObjects::new(vm);
     let mut estimated_properties_count = 0usize;
     let mut prototype_chain_has_enumerable_named_properties = false;
+    let mut prototype_chain_needs_enumeration_check = false;
     let mut object_to_check = Some(object);
     while let Some(current) = object_to_check
-        && !seen_objects.contains(current)
+        && seen_objects.insert(current)
     {
-        seen_objects.set(current);
-        if !current.eligible_for_own_property_enumeration_fast_path() {
-            return Ok(None);
+        if let Some(check) = current.own_property_enumeration_check() {
+            if !check(&current) {
+                return Ok(None);
+            }
+            prototype_chain_needs_enumeration_check |= current != object;
         }
         if current == object {
             if current.indexed_array_like_size() != 0 {
                 if current.indexed_storage_kind() != IndexedStorageKind::Packed {
                     return Ok(None);
                 }
-                fast_path = ObjectPropertyIteratorFastPath::PackedIndexed;
                 indexed_property_count = current.indexed_array_like_size();
-            } else {
-                fast_path = ObjectPropertyIteratorFastPath::PlainNamed;
             }
         } else if current.indexed_array_like_size() != 0 {
             // The fast path only knows how to synthesize a packed indexed prefix
@@ -1158,9 +1123,9 @@ fn try_get_fast_property_name_iterator_data(
 
     let make_result = |properties| FastPropertyNameIteratorData {
         properties,
-        fast_path,
         indexed_property_count,
         receiver_has_magical_length_property,
+        prototype_chain_needs_enumeration_check,
         shape,
         prototype_chain_validity,
     };
@@ -1186,10 +1151,8 @@ fn try_get_fast_property_name_iterator_data(
     let mut in_prototype_chain = false;
     let mut object_to_check = Some(object);
     while let Some(current) = object_to_check
-        && !seen_objects.contains(current)
+        && seen_objects.insert(current)
     {
-        seen_objects.set(current);
-
         // Arrays keep a non-enumerable magical `length` property outside the shape
         // table, but it still shadows enumerable `length` properties higher up the
         // prototype chain during for-in.
@@ -1272,9 +1235,9 @@ fn get_object_property_iterator_impl(
         let cache_data = ObjectPropertyIteratorCacheData::create_with_fast_path(
             vm,
             &fast_iterator_data.properties,
-            fast_iterator_data.fast_path,
             fast_iterator_data.indexed_property_count,
             fast_iterator_data.receiver_has_magical_length_property,
+            fast_iterator_data.prototype_chain_needs_enumeration_check,
             fast_iterator_data.shape,
             fast_iterator_data.prototype_chain_validity,
         );
@@ -1289,9 +1252,8 @@ fn get_object_property_iterator_impl(
     let mut seen_objects = SeenObjects::new(vm);
     let mut object_to_check = Some(object);
     while let Some(current) = object_to_check
-        && !seen_objects.contains(current)
+        && seen_objects.insert(current)
     {
-        seen_objects.set(current);
         estimated_properties_count += current.own_properties_count();
         object_to_check = current.internal_get_prototype_of(vm)?;
     }
@@ -1304,9 +1266,8 @@ fn get_object_property_iterator_impl(
     let mut in_prototype_chain = false;
     let mut object_to_check = Some(object);
     while let Some(current) = object_to_check
-        && !seen_objects.contains(current)
+        && seen_objects.insert(current)
     {
-        seen_objects.set(current);
         current.for_each_own_property_with_enumerability(vm, |property_key, enumerable| {
             shadowing.visit(&properties, property_key, enumerable, in_prototype_chain);
             Ok(())
@@ -1366,10 +1327,9 @@ fn object_property_iterator_next_step(
             // A prototype cycle passes through an object with its own [[GetPrototypeOf]].
             if !current.has_ordinary_get_prototype_of() {
                 let visited = visited.get_or_insert_with(|| SeenObjects::new(vm));
-                if visited.contains(current) {
+                if !visited.insert(current) {
                     break false;
                 }
-                visited.set(current);
             }
             if let Some(descriptor) =
                 current.internal_get_own_property_with_parts(vm, &entry, WantedAccessorParts::Neither)?

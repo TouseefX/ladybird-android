@@ -33,7 +33,7 @@ use super::code::{
     CompileState, EXIT_COUNT_BEFORE_DISCARD, FRUITLESS_LOOP_CHECKS_AFTER_EXIT, FrameState, InlinedFunction, JitCode,
     Site,
 };
-use super::{executable_of, frame_of, frames_above};
+use super::{executable_of, frame_of, visit_frames_above};
 use crate::bytecode::executable::Executable;
 use crate::bytecode::instruction::{OpCode, instruction_length_from_bytes};
 use crate::bytecode::instruction_at;
@@ -803,10 +803,13 @@ pub(super) fn exit(vm: &Vm, root: NonNull<ExecutionContext>, code: &JitCode, ind
         index >= code.snapshot_executable(0).known_builtin_exit_sites
     } else {
         // NB: Sites in inlined callees are their executables', but the compiled code learns from them too.
-        let new_site = executable.add_jit_exit_site((frame_state.pc(), kind)) >= snapshot_executable.known_exit_sites;
-        let learned_shapes = kind == libjs_jit::code::ExitKind::BadShape
-            && executable.note_jit_shape_exit(frame_state.pc(), &snapshot_executable.property_cache_sizes);
-        new_site || learned_shapes
+        let failed_size = if kind == libjs_jit::code::ExitKind::BadShape {
+            executable.note_jit_shape_exit(frame_state.pc(), &snapshot_executable.property_cache_sizes)
+        } else {
+            None
+        };
+        let index = executable.add_jit_exit_site((frame_state.pc(), kind), failed_size);
+        index >= snapshot_executable.known_exit_sites || failed_size.is_some()
     };
     if learned && is_installed_code(vm, &compiled_executable, code) {
         compiled_executable.note_learned_jit_exit_site();
@@ -830,7 +833,8 @@ pub(super) fn leave(vm: &Vm, root: NonNull<ExecutionContext>, code: &JitCode, in
     let site = code.site(index);
     assert_eq!(site.kind(), SiteKind::Leave);
     // NB: The pushed frames are right above the compiled function's, outermost first.
-    let Some(frames) = frames_above(vm, root) else {
+    let mut frames = Vec::new();
+    if visit_frames_above(vm, root, |frame| frames.push(frame)).is_none() {
         code.forget_materialized_objects(root.as_ptr());
         return;
     };
@@ -1177,7 +1181,7 @@ fn note_legacy_arguments_read(vm: &Vm, root: &ExecutionContext, code: &JitCode, 
     let snapshot_executable = code.snapshot_executable(frame_state.executable());
     let executable = snapshot_executable.executable;
     let site = (frame_state.pc(), libjs_jit::code::ExitKind::LegacyArgumentsRead);
-    let learned = executable.add_jit_exit_site(site) >= snapshot_executable.known_exit_sites;
+    let learned = executable.add_jit_exit_site(site, None) >= snapshot_executable.known_exit_sites;
     let compiled_executable = executable_of(root);
     if learned && is_installed_code(vm, &compiled_executable, code) {
         compiled_executable.note_learned_jit_exit_site();

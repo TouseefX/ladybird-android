@@ -11,8 +11,6 @@
 //! What does not happen in the order of its rows has a mark at its start that says where it ends. That goes to `constructs`,
 //! which walks it by what it is and comes back here for the pieces of code in it.
 
-use libjs_abi::FunctionNamePrefix;
-
 use crate::ast::AssignmentOp;
 use crate::ast::BinaryOp;
 use crate::ast::DeclarationKind;
@@ -106,7 +104,7 @@ impl Generator<'_> {
     /// this point of the code.
     fn rest_parameter_named(&mut self, name: Name) -> Option<(Operand, u32)> {
         let rest_index = self.context.stream.rest_parameter?;
-        if name.0 == N_ARGUMENTS || !self.is_argument_initialized(rest_index) {
+        if name.0 == N_ARGUMENTS {
             return None;
         }
         let ident = self.identifier_of(name);
@@ -167,7 +165,7 @@ impl Generator<'_> {
                 tag::IDENT_READ_TARGET => {
                     let ident = self.identifier_of(Name(a));
                     self.target_of_identifier(ident, TargetBinding::Read);
-                    self.read_target(Some(ident));
+                    self.read_target();
                 }
                 tag::IDENT_DECLARATION => {
                     declaration_kind = declaration_kind_of_mark(b);
@@ -191,19 +189,19 @@ impl Generator<'_> {
                     self.value_of_delete_identifier(ident);
                 }
                 tag::IDENT_KEY | tag::STR_KEY | tag::NUM_KEY => {}
-                tag::MEMBER => self.value_of_member(Name(b)),
-                tag::MEMBER_CALLEE => self.callee_of_member(Name(b)),
+                tag::MEMBER | tag::OPT_MEMBER => self.value_of_member(Name(b)),
+                tag::MEMBER_CALLEE | tag::OPT_MEMBER_CALLEE => self.callee_of_member(Name(b)),
                 tag::MEMBER_TARGET | tag::MEMBER_DELETE => self.target_of_member(Name(b)),
                 tag::MEMBER_READ_TARGET => {
                     self.target_of_member(Name(b));
-                    self.read_target(None);
+                    self.read_target();
                 }
-                tag::INDEX => self.value_of_index(),
-                tag::INDEX_CALLEE => self.callee_of_index(),
+                tag::INDEX | tag::OPT_INDEX => self.value_of_index(),
+                tag::INDEX_CALLEE | tag::OPT_INDEX_CALLEE => self.callee_of_index(),
                 tag::INDEX_TARGET | tag::INDEX_DELETE => self.target_of_index(),
                 tag::INDEX_READ_TARGET => {
                     self.target_of_index();
-                    self.read_target(None);
+                    self.read_target();
                 }
                 tag::NUM => self.value_of_number(tree.number_value(node)),
                 tag::STR => {
@@ -279,36 +277,28 @@ impl Generator<'_> {
                 tag::PRIVATE_NAME => self.value_of_constant(Operand::invalid()),
                 tag::SUPER => self.value_of_super_this(),
                 tag::SUPER_CALLEE => self.value_of_super_constructor(),
-                tag::SUPER_CALL => {
-                    let arguments = tree.node_list(b);
-                    if arguments.len() <= super::inline_argument_limit(self.builtin_abstract_operations_enabled)
-                        && !arguments.iter().any(|argument| tree.node_tag(argument) == tag::SPREAD)
-                    {
-                        self.super_call_with_operands(arguments.len());
-                    } else {
-                        self.super_call();
-                    }
-                }
+                tag::SUPER_CALL => self.super_call_with_operands(tree.node_list(b).len()),
+                tag::SUPER_CALL_ARRAY => self.super_call(),
                 tag::SUPER_MEMBER => self.value_of_super_property(Some(Name(b)), false),
                 tag::SUPER_MEMBER_CALLEE => self.value_of_super_property(Some(Name(b)), true),
                 tag::SUPER_MEMBER_TARGET | tag::SUPER_MEMBER_DELETE => self.target_of_super_property(Some(Name(b))),
                 tag::SUPER_MEMBER_READ_TARGET => {
                     self.target_of_super_property(Some(Name(b)));
-                    self.read_target(None);
+                    self.read_target();
                 }
                 tag::SUPER_INDEX => self.value_of_super_property(None, false),
                 tag::SUPER_INDEX_CALLEE => self.value_of_super_property(None, true),
                 tag::SUPER_INDEX_TARGET | tag::SUPER_INDEX_DELETE => self.target_of_super_property(None),
                 tag::SUPER_INDEX_READ_TARGET => {
                     self.target_of_super_property(None);
-                    self.read_target(None);
+                    self.read_target();
                 }
                 tag::PRIVATE_MEMBER | tag::OPT_PRIVATE_MEMBER => self.value_of_private_member(Name(b)),
                 tag::PRIVATE_MEMBER_CALLEE => self.callee_of_private_member(Name(b)),
                 tag::PRIVATE_MEMBER_TARGET => self.target_of_private_member(Name(b)),
                 tag::PRIVATE_MEMBER_READ_TARGET => {
                     self.target_of_private_member(Name(b));
-                    self.read_target(None);
+                    self.read_target();
                 }
                 tag::NEW_TARGET => self.value_of_new_target(),
                 tag::IMPORT_META => self.value_of_import_meta(),
@@ -326,10 +316,6 @@ impl Generator<'_> {
                 tag::MARK_LOGICAL_ASSIGNMENT => {
                     self.logical_assignment_after_read(logical_operator_of_assignment(a as u8));
                 }
-                tag::OPT_MEMBER => self.value_of_member(Name(b)),
-                tag::OPT_MEMBER_CALLEE => self.callee_of_member(Name(b)),
-                tag::OPT_INDEX => self.value_of_index(),
-                tag::OPT_INDEX_CALLEE => self.callee_of_index(),
                 tag::UNARY => {
                     let operator = tree.unary_operator(node);
                     match operator {
@@ -357,7 +343,7 @@ impl Generator<'_> {
                         && !self.is_unused_value_row(row);
                     self.update(tree.update_operator(node), row_tag == tag::PREFIX_UPDATE, value_is_used);
                 }
-                tag::CONDITIONAL => self.conditional_end(),
+                tag::CONDITIONAL => self.end_branch_expression(),
                 tag::MARK_CONDITIONAL_TEST => self.conditional_after_test(pending_logical.take()),
                 tag::MARK_CONDITIONAL_ELSE => self.conditional_after_consequent(),
                 tag::MARK_LOGICAL => {
@@ -413,7 +399,7 @@ impl Generator<'_> {
                             continue;
                         }
                         _ => {
-                            self.object_computed_method(kind, function_name_prefix_of_method(row_tag));
+                            self.object_computed_property(kind, true);
                             row += 1;
                             continue;
                         }
@@ -421,12 +407,7 @@ impl Generator<'_> {
                     self.object_put_by_id(property_key, kind);
                 }
                 tag::COMPUTED_METHOD | tag::COMPUTED_GETTER | tag::COMPUTED_SETTER => {
-                    let (kind, prefix) = match row_tag {
-                        tag::COMPUTED_GETTER => (libjs_abi::PutKind::Getter, FunctionNamePrefix::Get),
-                        tag::COMPUTED_SETTER => (libjs_abi::PutKind::Setter, FunctionNamePrefix::Set),
-                        _ => (libjs_abi::PutKind::Own, FunctionNamePrefix::None),
-                    };
-                    self.object_computed_method(kind, prefix);
+                    self.object_computed_property(put_kind_of_method(row_tag), true);
                 }
                 tag::MARK_COMPUTED_KEY => self.object_computed_key(),
                 tag::FUNCTION => {
@@ -532,7 +513,7 @@ impl Generator<'_> {
                         {
                             pending_logical = Some(operator);
                         }
-                        BinaryOrLogical::Logical(_) => self.logical_end(),
+                        BinaryOrLogical::Logical(_) => self.end_branch_expression(),
                     }
                 }
                 other if (tag::ASSIGN_BASE..tag::BINARY_BASE).contains(&other) => self.sweep_assignment(other),
@@ -558,7 +539,7 @@ impl Generator<'_> {
             return;
         }
         if operator == AssignmentOp::Assignment {
-            self.assign_to_binding();
+            self.assign();
             return;
         }
         let operator = binary_operator_of_assignment(operator).expect("the logical ones are handled above");
@@ -573,12 +554,8 @@ impl Generator<'_> {
         if matches!(
             method_tag,
             tag::COMPUTED_METHOD | tag::COMPUTED_GETTER | tag::COMPUTED_SETTER
-        ) {
-            let object = self.object_below(1);
-            self.value_of_function_with_text_name(function_row, None, Some(object));
-            return;
-        }
-        if tree.node_tag(key) == tag::BIGINT {
+        ) || tree.node_tag(key) == tag::BIGINT
+        {
             let object = self.object_below(1);
             self.value_of_function_with_text_name(function_row, None, Some(object));
             return;
@@ -609,7 +586,7 @@ impl Generator<'_> {
             // NB: A class has its name before its static elements run, which `NewClass` sees to.
             _ => false,
         };
-        self.object_computed_property(is_anonymous_definition);
+        self.object_computed_property(libjs_abi::PutKind::Own, is_anonymous_definition);
     }
 
     fn sweep_function_expression(&mut self, node: NodeId, row: usize) {
@@ -749,18 +726,10 @@ fn logical_operator_of_assignment(token: u8) -> LogicalOp {
     }
 }
 
-fn function_name_prefix_of_method(method_tag: u8) -> FunctionNamePrefix {
-    match method_tag {
-        tag::GETTER => FunctionNamePrefix::Get,
-        tag::SETTER => FunctionNamePrefix::Set,
-        _ => FunctionNamePrefix::None,
-    }
-}
-
 fn put_kind_of_method(method_tag: u8) -> libjs_abi::PutKind {
     match method_tag {
-        tag::GETTER => libjs_abi::PutKind::Getter,
-        tag::SETTER => libjs_abi::PutKind::Setter,
+        tag::GETTER | tag::COMPUTED_GETTER => libjs_abi::PutKind::Getter,
+        tag::SETTER | tag::COMPUTED_SETTER => libjs_abi::PutKind::Setter,
         _ => libjs_abi::PutKind::Own,
     }
 }

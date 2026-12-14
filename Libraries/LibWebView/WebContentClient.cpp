@@ -37,8 +37,10 @@
 #include <LibWebView/Extension.h>
 #include <LibWebView/ExtensionActions.h>
 #include <LibWebView/ExtensionBackgroundPage.h>
+#include <LibWebView/ExtensionMenus.h>
 #include <LibWebView/ExtensionPopup.h>
 #include <LibWebView/ExtensionRegistry.h>
+#include <LibWebView/ExtensionTabs.h>
 #include <LibWebView/FileSystemStore.h>
 #include <LibWebView/GamepadManager.h>
 #include <LibWebView/HSTSStore.h>
@@ -797,6 +799,19 @@ void WebContentClient::did_lose_process()
     // Removing pages can release the last reference to this client.
     RefPtr self = this;
     forget_webdriver_bidi_observed_fetches();
+    // NB: A new process may already host pages of the extension, and have made items, while an old one exits.
+    if (auto extension = hosted_extension()) {
+        bool is_last_host = true;
+        for_each_client([&](WebContentClient& client) {
+            if (&client != this && client.is_open() && !client.has_requested_close() && client.hosted_extension() == extension) {
+                is_last_host = false;
+                return IterationDecision::Break;
+            }
+            return IterationDecision::Continue;
+        });
+        if (is_last_host)
+            extension->pages_process_lost();
+    }
     // A close request the client made before the loss; one its lost pages' release makes now is not one.
     auto requested_close = m_requested_close;
 
@@ -1057,6 +1072,24 @@ void WebContentClient::did_request_extension_change_for_testing(Web::PageId page
                 return;
             }
             answer(action == "click-action"sv ? ExtensionActions::click_for_testing(*view, argument) : ExtensionActions::state_for_testing(*view, argument));
+            return;
+        }
+        if (action.is_one_of("menu-items"sv, "menu-click"sv)) {
+            auto view = view_id.has_value() ? ViewImplementation::find_view_by_id(*view_id) : Optional<ViewImplementation&> {};
+            if (!view.has_value()) {
+                answer("The page has no view"_string);
+                return;
+            }
+            answer(action == "menu-items"sv ? ExtensionMenus::items_for_testing(*view, argument) : ExtensionMenus::click_for_testing(*view, argument));
+            return;
+        }
+        if (action.is_one_of("window-report"sv, "window-request"sv, "window-request-done"sv)) {
+            auto view = view_id.has_value() ? ViewImplementation::find_view_by_id(*view_id) : Optional<ViewImplementation&> {};
+            if (!view.has_value()) {
+                answer("The page has no view"_string);
+                return;
+            }
+            ExtensionTabs::play_ui_for_testing(*view, action, argument, move(answer));
             return;
         }
         if (action == "unload"sv) {

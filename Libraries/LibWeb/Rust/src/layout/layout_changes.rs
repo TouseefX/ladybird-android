@@ -569,14 +569,12 @@ pub extern "C" fn render_state_set_needs_full_layout_tree_update(host: &Document
 }
 
 /// See [`LayoutNodeArena::forces_parallel_layout`].
-#[unsafe(no_mangle)]
-pub extern "C" fn render_state_force_parallel_layout(host: &DocumentHost) {
+pub(crate) fn force_parallel_layout(host: &DocumentHost) {
     queue(host, LayoutChange::ForceParallelLayout);
 }
 
 /// See [`LayoutNodeArena::verifies_reused_layouts`].
-#[unsafe(no_mangle)]
-pub extern "C" fn render_state_verify_reused_layouts(host: &DocumentHost) {
+pub(crate) fn verify_reused_layouts(host: &DocumentHost) {
     queue(host, LayoutChange::VerifyReusedLayouts);
 }
 
@@ -620,12 +618,24 @@ pub extern "C" fn render_state_style_node_changed(
     new: u32,
     generated_for: ak::Span<'_, u8>,
 ) {
-    let generated_for = SmallVec::from_slice(generated_for.as_slice());
-    let new = StyleNodeID::from_raw(new);
+    style_node_changed(
+        host,
+        StyleNodeID::from_raw(old),
+        StyleNodeID::from_raw(new),
+        generated_for.as_slice(),
+    );
+}
+
+pub(crate) fn style_node_changed(
+    host: &DocumentHost,
+    old: Option<StyleNodeID>,
+    new: Option<StyleNodeID>,
+    generated_for: &[u8],
+) {
     let change = LayoutChange::StyleNodeChanged {
-        old: StyleNodeID::from_raw(old),
+        old,
         new,
-        generated_for,
+        generated_for: SmallVec::from_slice(generated_for),
     };
     queue(host, change);
     if let Some(new) = new {

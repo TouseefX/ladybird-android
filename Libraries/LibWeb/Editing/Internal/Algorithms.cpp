@@ -5,12 +5,9 @@
  */
 
 #include <LibWeb/CSS/CSSStyleProperties.h>
-#include <LibWeb/CSS/StyleValues/DisplayStyleValue.h>
 #include <LibWeb/CSS/StyleValues/KeywordStyleValue.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/DOM/Element.h>
-#include <LibWeb/DOM/Range.h>
-#include <LibWeb/DOM/Text.h>
 #include <LibWeb/Editing/Internal/Algorithms.h>
 
 namespace Web::Editing {
@@ -20,7 +17,7 @@ Optional<CSS::Display> resolved_display(GC::Ref<DOM::Node> node)
     auto resolved_property = resolved_value(node, CSS::PropertyID::Display);
     if (!resolved_property || !resolved_property->is_display())
         return {};
-    return resolved_property->as_display().display();
+    return bit_cast<CSS::Display>(resolved_property->rust_style_value_data()->display.raw);
 }
 
 Optional<CSS::Keyword> resolved_keyword(GC::Ref<DOM::Node> node, CSS::PropertyID property_id)

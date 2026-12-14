@@ -1419,7 +1419,7 @@ fn fake_object_layout() -> RuntimeLayout {
         property_iterator_property_values: 40,
         property_iterator_property_value_count: 48,
         property_iterator_property_offsets: 56,
-        property_iterator_fast_path_none: 0,
+        property_iterator_fast_path_plain_named: 1,
         property_iterator_fast_path_packed_indexed: 2,
         property_lookup_cache_data_pointer_mask: !3,
         property_lookup_cache_entry_type: 0,
@@ -1948,6 +1948,20 @@ fn property_iterator_next_reads_key_snapshots() {
         property_iterator_next(object.value(), named.value(), value::int32(2)),
         (empty, value::TRUE, value::int32(2), 0)
     );
+    // A snapshot larger than the int32 range still has keys at i32::MAX.
+    // The slow path must widen the cursor there, not report the end of the snapshot.
+    let mut large = FakeKeySnapshot::new(1, &shape, &keys);
+    large.words[6] = i32::MAX as u64 + 1;
+    assert_eq!(
+        property_iterator_next(object.value(), large.value(), value::int32(0)),
+        (keys[0], value::FALSE, value::int32(1), 0)
+    );
+    assert!(property_iterator_next_exits(
+        object.value(),
+        large.value(),
+        value::int32(i32::MAX)
+    ));
+
     // Other shapes, cursors and receivers are slow, and exit until an exit was taken there.
     let other_shape = low_cell(&[0; 12]);
     let other = FakeKeySnapshot::new(1, other_shape, &keys);
@@ -2227,7 +2241,6 @@ fn create_variable() {
                     identifier: crate::bytecode::IdentifierTableIndex(identifier),
                     mode,
                     is_immutable,
-                    is_global: false,
                     is_strict,
                 },
                 Instruction::Return { value: c(0) },
@@ -4165,6 +4178,7 @@ fn short_string_concatenations_through_the_fly_string_cache() {
                     rhs_offset: 36,
                     length_offset: 16,
                     min_length: 8,
+                    max_length: (1 << 30) - 2,
                     slow_path: 0,
                 };
                 snapshot.runtime.layout.fly_string_cache = cache_address;
@@ -4753,6 +4767,7 @@ fn rope_strings_come_from_the_runtime_without_a_local_free_cell() {
                     rhs_offset: 36,
                     length_offset: 16,
                     min_length: 8,
+                    max_length: (1 << 30) - 2,
                     slow_path: fake_create_rope_string as *const () as u64,
                 };
                 let allocation = &mut snapshot.runtime.object_allocation;
@@ -4853,6 +4868,7 @@ fn concatenations_that_are_keys_take_the_strings_the_vm_remembers() {
                     rhs_offset: 36,
                     length_offset: 16,
                     min_length: 8,
+                    max_length: (1 << 30) - 2,
                     slow_path: fake_create_rope_string as *const () as u64,
                 };
                 snapshot.runtime.layout.key_concatenation_cache = cache.as_ptr() as u64;

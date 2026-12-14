@@ -424,6 +424,45 @@ fn instructions_whose_feedback_is_empty_never_ran() {
 }
 
 #[test]
+fn no_feedback_exit_covers_the_rest_of_its_block_only() {
+    let program = assemble(|label| {
+        let add = |slot| Instruction::Add {
+            arith_feedback: slot,
+            dst: r(5),
+            lhs: a(0),
+            rhs: a(0),
+        };
+        vec![
+            add(0),
+            add(1),
+            Instruction::JumpIf {
+                condition: r(5),
+                true_target: label(3),
+                false_target: label(5),
+            },
+            add(2),
+            Instruction::Return { value: r(5) },
+            Instruction::Return { value: r(5) },
+        ]
+    });
+    let mut snapshot = snapshot_for(&program, test_layout());
+    snapshot.executables[0].feedback.arith = snapshot.add(&[0, 0, 0]);
+    snapshot.executables[0].exit_sites = snapshot.add(&[(program.offsets[0], crate::code::ExitKind::NoFeedback)]);
+    let graph = optimized_graph(&snapshot);
+    let exits = graph
+        .nodes
+        .iter()
+        .filter_map(|node| match node.op {
+            Op::Exit {
+                kind: crate::code::ExitKind::NoFeedback,
+            } => Some(node.pc),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(exits, [program.offsets[3]]);
+}
+
+#[test]
 fn unsupported_instructions_fail_cleanly() {
     let program = assemble(|_| {
         vec![
@@ -496,27 +535,19 @@ fn nested_loops_get_phis_for_slots_slow_paths_assign() {
           [[V6]] = Phi (#0, [[V20]])
           EnsureFrameInitialized
           [[V8]]:int32 = CallSlowPath JumpLessThan @4 ([[V6]], [[V7]]) [[[FS0]]]
-          BranchOnPc @17 ([[V8]]) -> [[B3]], [[B4]]
-        [[B3]] <- [[B2]]:
-          Jump [[B6]]
-        [[B4]] <- [[B2]]:
-          Jump [[B5]]
-        [[B5]] (pc 55) <- [[B4]]:
+          BranchOnPc @17 ([[V8]]) -> [[B6]], [[B5]]
+        [[B5]] (pc 55) <- [[B2]]:
           Return ([[V6]])
-        [[B6]] (pc 17) <- [[B3]]:
+        [[B6]] (pc 17) <- [[B2]]:
           Jump [[B7]]
         [[B7]] (pc 20) <- [[B6]], [[B11]] loop:
           [[V14]] = Phi (#0, [[V22]])
           [[V15]]:int32 = CallSlowPath JumpLessThan @20 ([[V14]], [[V7]]) [[[FS1]]]
-          BranchOnPc @33 ([[V15]]) -> [[B8]], [[B9]]
-        [[B8]] <- [[B7]]:
-          Jump [[B11]]
-        [[B9]] <- [[B7]]:
-          Jump [[B10]]
-        [[B10]] (pc 44) <- [[B9]]:
+          BranchOnPc @33 ([[V15]]) -> [[B11]], [[B10]]
+        [[B10]] (pc 44) <- [[B7]]:
           [[V20]] = CallSlowPath Exp @44 ([[V6]], #10) [[[FS2]]]
           Jump [[B2]]
-        [[B11]] (pc 33) <- [[B8]]:
+        [[B11]] (pc 33) <- [[B7]]:
           [[V22]] = CallSlowPath Exp @33 ([[V14]], #10) [[[FS3]]]
           Jump [[B7]]
         frame states:
@@ -563,14 +594,10 @@ fn truthiness_values_and_tag_branches() {
           Jump [[B7]]
         [[B7]] <- [[B2]], [[B3]], [[B5]], [[B6]]:
           [[V11]] = Phi (#false, #true, #false, #true)
-          BranchNullish ([[V11]]) -> [[B8]], [[B9]]
-        [[B8]] <- [[B7]]:
-          Jump [[B11]]
-        [[B9]] <- [[B7]]:
-          Jump [[B10]]
-        [[B10]] (pc 15) <- [[B9]]:
+          BranchNullish ([[V11]]) -> [[B11]], [[B10]]
+        [[B10]] (pc 15) <- [[B7]]:
           Return ([[V1]])
-        [[B11]] (pc 13) <- [[B8]]:
+        [[B11]] (pc 13) <- [[B7]]:
           Return ([[V11]])
         ",
     );
@@ -1844,6 +1871,72 @@ pub(crate) mod inlining {
                 Instruction::Return { value: r(5) },
             ]
         })
+    }
+
+    #[test]
+    fn only_a_fresh_closure_can_spend_the_last_partial_inlining_budget() {
+        let fresh = assemble(|_| {
+            vec![
+                Instruction::Enter,
+                Instruction::NewFunction {
+                    dst: r(6),
+                    shared_function_data_index: 0,
+                    home_object: None,
+                },
+                call(r(5), r(6), c(0), vec![c(1)]),
+                Instruction::Return { value: r(5) },
+            ]
+        });
+        let identity = assemble(|_| vec![Instruction::Enter, Instruction::Return { value: a(0) }]);
+        let function = function(true, false);
+        let template = |shared_data, index| {
+            Some(crate::snapshot::ClosureTemplateSnapshot {
+                sample_slot: crate::snapshot::SampleSlot(0x1000 + u64::from(index) * 8),
+                shape: CellId::from_address(0x2000),
+                shared_data,
+                words: List::empty(),
+                slots: List::empty(),
+                inline_executable: Some(index),
+            })
+        };
+        let mut snapshot = snapshot_with_callee(&fresh, &identity, function);
+        snapshot.executables[0].closure_templates = snapshot.add(&[template(function.shared_data, 1)]);
+        snapshot.options.inlining.always_inlined_instructions = 0;
+        snapshot.options.inlining.budget_instructions = 1;
+        let text = dump(&optimized_graph(&snapshot), &test_layout());
+        assert!(!text.contains("AllocateFunction"), "{text}");
+
+        snapshot.options.inlining.budget_instructions = 0;
+        let text = dump(&optimized_graph(&snapshot), &test_layout());
+        assert!(text.contains("AllocateFunction"), "{text}");
+
+        // The outer closure spends the last instruction before its body calls the inner one.
+        let mut nested = snapshot_with_callee(&fresh, &fresh, function);
+        let inner = InlinedFunctionSnapshot {
+            function: CellId::from_address(0x6000),
+            shared_data: CellId::from_address(0x6100),
+            ..function
+        };
+        add_program(&mut nested, &identity, test_layout());
+        nested.executables[2].cell = CellId::from_address(0x300);
+        nested.executables[2].function = Some(inner);
+        nested.executables[2].environment = Some(CellId::from_address(ENVIRONMENT));
+        nested.executables[0].closure_templates = nested.add(&[template(function.shared_data, 1)]);
+        nested.executables[1].closure_templates = nested.add(&[template(inner.shared_data, 2)]);
+        nested.options.inlining.always_inlined_instructions = 0;
+        nested.options.inlining.budget_instructions = 1;
+        let text = dump(&optimized_graph(&nested), &test_layout());
+        assert!(text.contains("CallSlowPath Call @e1:"), "{text}");
+
+        nested.options.inlining.budget_instructions = 5;
+        let text = dump(&optimized_graph(&nested), &test_layout());
+        assert!(!text.contains("AllocateFunction"), "{text}");
+
+        let mut ordinary = snapshot_with_callee(&caller(), &identity, function);
+        ordinary.options.inlining.always_inlined_instructions = 0;
+        ordinary.options.inlining.budget_instructions = 1;
+        let text = dump(&optimized_graph(&ordinary), &test_layout());
+        assert!(text.contains("Call"), "{text}");
     }
 
     #[test]

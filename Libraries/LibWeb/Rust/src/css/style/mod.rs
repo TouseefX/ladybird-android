@@ -81,6 +81,9 @@ mod inputs;
 mod installed_records;
 pub(crate) use inputs::LayoutInputsPrefetch;
 pub(crate) use inputs::next_declaration_block_version;
+pub(crate) mod arrival_walk;
+pub(crate) mod arrivals;
+pub(crate) mod departure_walk;
 pub mod instrumentation;
 pub(crate) mod layout_style;
 pub(crate) mod memory_report;
@@ -97,6 +100,7 @@ mod resource_contexts;
 pub(crate) mod rule_cache;
 pub(crate) mod rule_writes;
 mod style_invalidation;
+pub(crate) mod style_nodes;
 pub(crate) use style_invalidation::{SampleBounds, style_value_is_none};
 pub(crate) mod pipeline;
 mod transition_baselines;
@@ -152,10 +156,16 @@ pub(crate) struct RelationalArrivalKeys {
     pub(crate) reached_by_any_arrival: bool,
 }
 
+impl RelationalArrivalKeys {
+    /// Whether the raw identity of a name is among `names`, which are sorted.
+    pub(crate) fn has_name(&self, raw: usize) -> bool {
+        self.names.binary_search(&raw).is_ok()
+    }
+}
+
 use crate::css::cascaded_properties::CascadeOrigin;
 #[cfg(test)]
 use crate::css::cascaded_properties::CascadedPropertyStore;
-use crate::css::computed_values::computed_group_output_mask;
 use crate::css::host_shared::HostShared;
 use crate::css::style_value::RetainedStyleValueData;
 use crate::css::style_value::StyleValueData;

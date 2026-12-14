@@ -768,7 +768,7 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
         let mut graph = self.graph;
         let snapshot = self.snapshot;
         for (index, executable) in (0..).zip(snapshot.executables.iter()) {
-            if executable.builtin {
+            if executable.is_inlined_builtin() {
                 let sites = &snapshot[snapshot.executables[0].builtin_exit_sites];
                 graph.exit_sites.extend(
                     sites
@@ -1105,6 +1105,7 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
         let instructions = self.function.cfg.blocks[block_index].instructions.clone();
         let block = &self.graph.blocks[self.block.index()];
         let is_merge = block.predecessors.len() > 1 || block.is_loop_header;
+        let mut compile_without_feedback = false;
         for instruction_index in instructions.clone() {
             self.function.instruction_index = instruction_index;
             self.function.pc = self.function.instructions[instruction_index].pc;
@@ -1116,6 +1117,26 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
             if self.function.skipped_instructions > 0 {
                 self.function.skipped_instructions -= 1;
                 continue;
+            }
+            // NB: Once an exit told us that this path does run, build the rest of the block too. Otherwise
+            //     the next instruction without feedback would just exit again one instruction later. Start
+            //     checking again at each successor, which the same execution need not have reached.
+            if !compile_without_feedback
+                && !self.instruction_has_run(self.function.pc)
+                && !self.is_builtin_counter_update(&self.function.instructions[instruction_index].instruction)
+            {
+                if self.may_speculate(ExitKind::NoFeedback) {
+                    let frame_state = self.eager_frame_state();
+                    let exit = self.set_control(
+                        Op::Exit {
+                            kind: ExitKind::NoFeedback,
+                        },
+                        &[],
+                    );
+                    self.graph.nodes[exit.index()].frame_state = Some(frame_state);
+                    return Ok(());
+                }
+                compile_without_feedback = true;
             }
             let first_node = self.graph.nodes.len();
             if let Flow::Ended = self.build_instruction()? {
@@ -1161,8 +1182,10 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
         Ok(())
     }
 
-    /// Ends the current block with a branch to two bytecode blocks, through
-    /// a fresh block for each successor.
+    /// Split edges into potential merges so phi inputs can be moved on the edge.
+    /// A single bytecode predecessor can still emit several edges, as in a truthiness
+    /// test. Only branch directly from the bytecode block itself (OSR entries are
+    /// built before it starts) and where no earlier edge reached the target.
     fn end_with_branch(
         &mut self,
         make_op: impl FnOnce(BlockId, BlockId) -> Op<'z>,
@@ -1171,22 +1194,31 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
         if_false: BlockIndex,
     ) -> Result<(), CompileFailure> {
         let source = self.block;
-        let frame = self.frame.clone();
-        let true_edge = self.graph.add_block(Block {
-            predecessors: self.graph.list(&[source]),
-            ..self.graph.new_block()
+        let [true_edge, false_edge] = [if_true, if_false].map(|target| {
+            let block = &self.function.cfg.blocks[target];
+            if if_true != if_false
+                && let [predecessor] = block.predecessors.as_slice()
+                && self.function.started[*predecessor]
+                && !block.is_loop_header()
+                && !self.function.started[target]
+                && self.function.incoming[target].is_empty()
+            {
+                self.function.incoming[target].push((source, self.frame.clone()));
+                return (self.ir_block(target), None);
+            }
+            let edge = self.graph.add_block(Block {
+                predecessors: self.graph.list(&[source]),
+                ..self.graph.new_block()
+            });
+            self.order.push(edge);
+            (edge, Some(target))
         });
-        let false_edge = self.graph.add_block(Block {
-            predecessors: self.graph.list(&[source]),
-            ..self.graph.new_block()
-        });
-        self.order.push(true_edge);
-        self.order.push(false_edge);
-        self.set_control(make_op(true_edge, false_edge), inputs);
-        for (edge, target) in [(true_edge, if_true), (false_edge, if_false)] {
-            self.block = edge;
-            self.frame.clone_from(&frame);
-            self.end_with_jump(target)?;
+        self.set_control(make_op(true_edge.0, false_edge.0), inputs);
+        for (edge, target) in [true_edge, false_edge] {
+            if let Some(target) = target {
+                self.block = edge;
+                self.end_with_jump(target)?;
+            }
         }
         Ok(())
     }
@@ -1506,20 +1538,6 @@ impl<'a, 'z> GraphBuilder<'a, 'z> {
     // Instructions.
 
     fn build_instruction(&mut self) -> Result<Flow, CompileFailure> {
-        // NB: An instruction that never ran exits, unless that already happened here.
-        let has_run = self.instruction_has_run(self.function.pc);
-        if !has_run && self.may_speculate(ExitKind::NoFeedback) {
-            let frame_state = self.eager_frame_state();
-            let exit = self.set_control(
-                Op::Exit {
-                    kind: ExitKind::NoFeedback,
-                },
-                &[],
-            );
-            self.graph.nodes[exit.index()].frame_state = Some(frame_state);
-            return Ok(Flow::Ended);
-        }
-
         let instructions = self.function.instructions;
         let instruction = &instructions[self.function.instruction_index].instruction;
         if osr::is_loop_back_edge(instruction.opcode()) {

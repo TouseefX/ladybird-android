@@ -77,7 +77,6 @@ class WrapperWorld;
 enum class ScrollBehavior : u8;
 enum class ScrollIntoViewContainer : u8;
 enum class ScrollLogicalPosition : u8;
-WEB_API GC::Ptr<HTML::CustomElementDefinition> custom_element_definition_of_custom_element(DOM::Element const&);
 // NB: The frozen arrays of the reflected FrozenArray<Element>? attributes are created by the Rust bindings, see
 //     Bindings/Rust/src/bindings/reflection.rs. C++ keeps them as the foreign cells they are.
 WEB_API GC::Ptr<GC::ForeignCell> cached_reflected_element_array(DOM::Element&, WrapperWorld const&, Utf16FlyString const&);
@@ -88,7 +87,7 @@ WEB_API bool cached_reflected_element_array_contains_same_elements(GC::Ptr<GC::F
 
 namespace Web::DOM {
 
-using ScrollIntoViewTarget = Variant<Element*, Range*>;
+using ScrollIntoViewTarget = Variant<Element*, AbstractRange*>;
 
 enum class ScrollIntoViewMode {
     Always,
@@ -266,7 +265,6 @@ public:
     [[nodiscard]] double current_css_zoom() const;
 
     void for_each_attribute(Function<void(Attr const&)>) const;
-    void move_attribute_nodes_to_document(Badge<Document>, Document&);
 
     void for_each_attribute(Function<void(QualifiedName, Utf16String)>) const;
     void for_each_attribute(Function<void(Utf16FlyString, Utf16String)>) const;
@@ -569,6 +567,7 @@ public:
     void set_style_uses_if_css_function();
     bool style_depends_on_viewport_metrics() const { return m_style_depends_on_viewport_metrics; }
     void set_style_depends_on_viewport_metrics();
+    void record_engine_container_query_effects(Layout::BegunRead const&);
     bool style_depends_on_size_container_query() const { return m_style_depends_on_size_container_query; }
     void set_style_depends_on_size_container_query()
     {
@@ -693,10 +692,8 @@ public:
     bool is_defined() const;
     bool is_custom() const;
 
-    Optional<Utf16FlyString> const& is_value() const;
-    void set_is_value(Optional<Utf16FlyString> const& is);
-
-    void set_custom_element_definition(GC::Ptr<HTML::CustomElementDefinition>);
+    // https://dom.spec.whatwg.org/#concept-element-is-value
+    Optional<Utf16FlyString> is_value() const;
 
     // https://drafts.csswg.org/cssom-view/#dictdef-checkvisibilityoptions
     struct CheckVisibilityOptions {
@@ -824,13 +821,6 @@ public:
     bool is_potentially_render_blocking();
     // https://html.spec.whatwg.org/multipage/urls-and-fetching.html#implicitly-potentially-render-blocking
     virtual bool is_implicitly_potentially_render_blocking() const { return false; }
-
-    GC::Ptr<HTML::CustomElementRegistry> custom_element_registry() const;
-    void set_custom_element_registry(GC::Ptr<HTML::CustomElementRegistry>);
-
-    // https://dom.spec.whatwg.org/#element-keep-custom-element-registry-null
-    bool keep_custom_element_registry_null() const;
-    void set_keep_custom_element_registry_null(bool);
 
     virtual void initialize_element() { }
 

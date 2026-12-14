@@ -302,7 +302,8 @@ private:
     virtual void notify_about_user_activation(Web::PageId page_id, Web::HTML::CrossProcessId document_id) override;
     virtual void set_is_scripting_enabled(Web::PageId page_id, bool) override;
     virtual void set_top_level_traversable_is_closable_by_script(Web::PageId page_id, bool) override;
-    virtual void set_extension_view(Web::PageId page_id, Web::WebExtensions::ExtensionViewType, Optional<u64> tab_id) override;
+    virtual void set_page_is_never_rendered(Web::PageId page_id, bool) override;
+    virtual void set_extension_view(Web::PageId page_id, Web::WebExtensions::ExtensionViewType, Optional<u64> tab_id, Optional<u64> window_id) override;
     virtual void set_zoom_level(Web::PageId page_id, double zoom_level) override;
     virtual void set_maximum_frames_per_second(Web::PageId page_id, double) override;
     virtual void set_screen_shows_high_dynamic_range(Web::PageId page_id, bool) override;
@@ -373,7 +374,8 @@ private:
     virtual void generate_text_fragment_url(Web::PageId page_id, u64 request_id, u64 generation_id) override;
     virtual void get_selected_text_for_lookup(Web::PageId page_id, u64 request_id) override;
     virtual void select_word_for_dictionary_lookup(Web::PageId page_id, u64 request_id, Web::DevicePixelPoint position) override;
-    virtual void cut_selected_text(Web::PageId page_id, u64 request_id) override;
+    virtual void copy_selection(Web::PageId page_id) override;
+    virtual void cut_selection(Web::PageId page_id) override;
     virtual void select_all(Web::PageId page_id) override;
     virtual void undo(Web::PageId page_id) override;
     virtual void redo(Web::PageId page_id) override;

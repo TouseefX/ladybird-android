@@ -15,7 +15,7 @@ use libjs_runtime_macros::{jit_abi, jit_function_address};
 
 use super::code::EntryStatus;
 use super::entry_exit::{can_enter_jit_code, enter_jit_code};
-use super::{frame_of, frames_above};
+use super::{frame_of, visit_frames_above};
 use crate::bytecode::encoding::Operand;
 use crate::bytecode::executable::{Executable, PropertyLookupCache};
 use crate::bytecode::instruction::OpCode;
@@ -24,13 +24,13 @@ use crate::bytecode::op;
 use crate::bytecode::property_access::{get_cached_property_value, remember_vm_cache_get};
 use crate::gc::root::MarkedVec;
 use crate::interpreter::runtime_functions::{Runtime, RuntimeFunctions, SlowPathControl, handle_asm_exception};
-use crate::interpreter::slow_paths;
 use crate::interpreter::slow_paths::calls::{
-    ArgumentStorage, CallType, call_with_spread_of_rest_parameter, execute_asm_call, record_callback, throw_error,
+    ArgumentStorage, CallType, call_with_spread_of_rest_parameter, execute_asm_call, record_callback,
     throw_if_needed_for_asm_call,
 };
 use crate::interpreter::slow_paths::feedback::record_forwarded_call;
 use crate::interpreter::slow_paths::property_access::{CachedAccessors, try_get_by_id_cache_with};
+use crate::interpreter::slow_paths::{self, throw_error};
 use crate::interpreter::vm::Vm;
 use crate::layout::cell::Gc;
 use crate::layout::execution_context::ExecutionContext;
@@ -1017,9 +1017,10 @@ fn finish_direct_call_frames(
 ) -> SlowPathControl {
     // NB: The callee's frame, and the frames of the calls it inlined that its exit materialized, run in the
     //     interpreter from now on.
-    for callee_frame in frames_above(vm, frame).expect("the calling frame is on the running frame's chain") {
+    visit_frames_above(vm, frame, |callee_frame| {
         frame_of(callee_frame).runs_jit_code.set(false);
-    }
+    })
+    .expect("the calling frame is on the running frame's chain");
     if status != EntryStatus::ExitInterpreter as u64 {
         let callee_frame = vm.running_execution_context().expect("the callee frame is running");
         if frame_of(callee_frame).program_counter.get() == 0 {

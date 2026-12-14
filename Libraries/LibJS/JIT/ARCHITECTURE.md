@@ -199,6 +199,7 @@ Exits: E = eager, L = lazy. Every node that can exit has a frame state. "Call" m
 | StringLength, LoadStringCodeUnit | The length of a string, and a code unit of a readable string at an index in bounds, which the refinements of their branches establish. Strings never change. | | | | cse |
 | SingleCharacterString | The VM's string of an ASCII code unit (refined below 128). | | | | cse |
 | StringsEqual | Whether two strings are equal, as a tagged boolean, or the empty value where only the slow path can tell. | | | | cse |
+| StringEqualsValue | Whether a string equals a value, as a tagged boolean. Compares contents out of line with the SameValue helper when needed. | | | | cse |
 | ConcatenateStrings | The concatenation of two strings, a rope or a cached short string, or the empty value where only the slow path makes it. If it is a `key` (`ConcatenateKeyStrings` in dumps), it is the string that the same two strings made when it became a property key before, where the VM remembers that, which the caches of keyed accesses know. | | | | allocates |
 | IntegerToString | The VM's cached string of an int32, or the empty value. | | | | cse |
 | LoadPropertyIteratorKeyCount, LoadPropertyIteratorKey | The keys of a property iterator cache, at an index refined to be in bounds. The keys never change. | | | | cse |
@@ -562,6 +563,11 @@ where it could inline none of them. Callees that are small but for moves and jum
 (`OpCode::is_free_when_inlined()`) are always inlined, whatever the budget, except as cases of
 such calls, which may each inline several and nest.
 
+**Fresh closures.** When a call targets a closure allocated in the graph, inlining can also remove
+the allocation. If any of the instruction budget remains, the builder can inline such a call even
+if the callee uses more than remains. The per-callee size limit still applies and the full cost
+counts against the budget for later calls.
+
 **Shapes the caches learned.** A speculation that failed is never made again at the same place,
 with one exception: a `BadShape` exit at an instruction whose property lookup cache the code
 speculated on records how many entries the cache had when the code was compiled. Recompiles leave
@@ -681,7 +687,7 @@ table per process (`Libraries/LibJS/Rust/src/jit_hints.rs` and `jit/hints.rs`). 
 the partition of the HTTP cache, a fingerprint of the script's content, the function's row in the
 script and its bytecode length, so the same content compiled again in the same partition finds it.
 It says whether the function got code, after how many invocations its feedback last changed before
-that, whether it was refused, a compile floor, and up to two exit sites. A function with a hint
+that, whether it was refused, a compile floor, and up to fourteen exit sites. A function with a hint
 compiles a few invocations after its feedback settled in the last run, subject to the floor.
 Since function entry charges the budget before the body runs, the hint leaves more than one
 boosted call's worth of budget for collecting feedback. The regular budget still caps this.
@@ -690,7 +696,8 @@ before, and a refused function stays refused. Only a refusal for what the code i
 JIT does not handle, goes into the hint, never one for what happened in a run, like too many
 discards. The first code of a function leaves out a bad shape speculation at an exit site from a
 hint, whatever the property lookup cache there learned before, and later code speculates there again
-once the cache learned more shapes than it had for that first code. With `dump-feedback`, a hint
+once the cache has more shapes than both that first code and the largest failed check in the hint.
+The hint keeps the count in the site's feedback byte. With `dump-feedback`, a hint
 leaves alone when a function is compiled and whether it is refused. When code compiled early from a
 hint is discarded because a speculation failed, the floor rises to 100 invocations after the point
 where that code was compiled, but not past the tier-up threshold. A floor past 1016 invocations does
@@ -710,7 +717,10 @@ the next run when the function got code in the last one. A megamorphic cache mak
 look its entries up instead of speculating on a shape, so it causes no exits, and the hint keeps
 these bits through discards.
 
-The table has 8192 entries of 16 bytes, 128 KiB that it allocates when the first hint is written.
+The table has 8192 entries and allocates 192 KiB when the first hint is written. Each entry
+keeps its two latest exit sites. Each set has room for twelve older sites shared by its eight
+entries. The last entry written with more than two sites gets that space, so a function that
+exits on several paths can remember them across runs without enlarging every entry.
 It keeps only hints that change something, and a full set of 8 entries forgets a hint of a function
 without code first, then the hint used the longest time ago. Functions look for their hint once
 they are done warming up, so cold functions spend nothing on hints. A key can find the hint of

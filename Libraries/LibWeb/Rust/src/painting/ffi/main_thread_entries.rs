@@ -850,20 +850,9 @@ pub unsafe extern "C" fn render_state_take_recording_trace(
     host.host_tables().recording_traces.borrow_mut().push_str(&text);
 }
 
-/// Hands `append_text` the recording traces of `host` and forgets them.
-///
-/// # Safety
-///
-/// `append_text` is called synchronously with `context`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn render_state_take_recording_traces(
-    host: &crate::render_state::DocumentHost,
-    context: *mut c_void,
-    append_text: unsafe extern "C" fn(*mut c_void, *const u8, usize),
-) {
-    let traces = std::mem::take(&mut *host.host_tables().recording_traces.borrow_mut());
-    // SAFETY: Guaranteed by the caller.
-    unsafe { append_text(context, traces.as_ptr(), traces.len()) };
+/// The recording traces of `host`, which it forgets.
+pub(crate) fn take_recording_traces(host: &crate::render_state::DocumentHost) -> String {
+    std::mem::take(&mut *host.host_tables().recording_traces.borrow_mut())
 }
 
 /// The recorder state of `host`'s document, for a recording to take, once the last recording was published.
@@ -1615,17 +1604,57 @@ pub unsafe extern "C" fn layout_hit_test_topmost_hit(
     point: FfiCssPixelPoint,
     out: &mut crate::painting::host::FfiPointHit,
 ) -> bool {
-    let hit = with_point_query(host, read, &query, point, None, |rows, source, point_query| {
-        crate::painting::hit_test::walk::topmost_hit(source, point_query)
-            .map(|hit| ffi_point_hit(rows, source, &hit, query.root_element, ImageMapArea::Resolve))
-    });
-    match hit {
+    match topmost_point_hit(host, read, &query, point) {
         Some(hit) => {
             *out = hit;
             true
         }
         None => false,
     }
+}
+
+/// The topmost hit under `point`, as `query` reads the rows of `host`, spending `read`.
+pub(crate) fn topmost_point_hit(
+    host: &crate::render_state::DocumentHost,
+    read: &crate::render_state::BegunRead,
+    query: &crate::painting::host::FfiHitTestQuery,
+    point: FfiCssPixelPoint,
+) -> Option<crate::painting::host::FfiPointHit> {
+    with_point_query(host, read, query, point, None, |rows, source, point_query| {
+        crate::painting::hit_test::walk::topmost_hit(source, point_query)
+            .map(|hit| ffi_point_hit(rows, source, &hit, query.root_element, ImageMapArea::Resolve))
+    })
+}
+
+/// Where the caret goes for `point`, as `query` reads the rows of `host`, spending `read`, constrained to the subtree
+/// of the row `constraint_scope` unless that is the invalid slot.
+pub(crate) fn caret_at_point(
+    host: &crate::render_state::DocumentHost,
+    read: &crate::render_state::BegunRead,
+    query: &crate::painting::host::FfiHitTestQuery,
+    point: FfiCssPixelPoint,
+    constraint_scope: NodeSlotId,
+) -> FfiCaretAt {
+    with_point_query(host, read, query, point, None, |_, source, point_query| {
+        crate::painting::hit_test::caret::caret_position_from_point(source, point_query, constraint_scope)
+    })
+    .unwrap_or_else(FfiCaretAt::none)
+}
+
+/// Everything under `point`, topmost first, as `query` reads the rows of `host`, spending `read`, each naming the area of
+/// an image map it hits.
+pub(crate) fn all_point_hits(
+    host: &crate::render_state::DocumentHost,
+    read: &crate::render_state::BegunRead,
+    query: &crate::painting::host::FfiHitTestQuery,
+    point: FfiCssPixelPoint,
+) -> Vec<crate::painting::host::FfiPointHit> {
+    with_point_query(host, read, query, point, Vec::new(), |rows, source, point_query| {
+        crate::painting::hit_test::walk::all_hits(source, point_query)
+            .iter()
+            .map(|hit| ffi_point_hit(rows, source, hit, query.root_element, ImageMapArea::Resolve))
+            .collect()
+    })
 }
 
 /// Hands `visit` everything under `point`, topmost first.
@@ -1656,39 +1685,6 @@ pub unsafe extern "C" fn layout_hit_test_all_hits(
     }
 }
 
-/// The caret position at `point`, or where `constraint_scope` is a box, the one that box gives it, with its boundary
-/// named by the identity of its node. `element_style_nodes` is the node of each element StyleNodeID of the document,
-/// as its StyleComputer keeps them. Runs no script.
-///
-/// # Safety
-///
-/// `host` must be the live document host of the live document `document`, on its document's thread, and each node of
-/// `element_style_nodes` that is not null a live node.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn layout_hit_test_caret_position_from_point(
-    document: &crate::dom::node::NodeCell,
-    element_style_nodes: ak::Span<'_, crate::dom::node_ref::NullableNodeRef>,
-    host: &crate::render_state::DocumentHost,
-    read: &crate::render_state::BegunRead,
-    query: crate::painting::host::FfiHitTestQuery,
-    point: FfiCssPixelPoint,
-    constraint_scope: NodeSlotId,
-    out: &mut crate::painting::host::FfiHitCaretPosition,
-) {
-    let caret_at = with_point_query(host, read, &query, point, None, |_, source, point_query| {
-        crate::painting::hit_test::caret::caret_position_from_point(source, point_query, constraint_scope)
-    })
-    .unwrap_or_else(FfiCaretAt::none);
-    // SAFETY: Guaranteed by the caller.
-    let main_thread = unsafe { main_thread(host) };
-    // SAFETY: The document is live.
-    let document = unsafe { crate::dom::node_ref::NodeRef::from_cell(document, &main_thread) };
-    let element_of_style_node =
-        |style_node: u32| Option::from(*element_style_nodes.as_slice().get(style_node as usize)?);
-    *out = hit_caret_position(&main_thread, document, caret_at, element_of_style_node)
-        .unwrap_or_else(crate::painting::host::FfiHitCaretPosition::none);
-}
-
 /// The identity of `node`, as DOM::NodeIdentity::of() gives it: the document, or the StyleNodeID of a shadow root, an
 /// element or a text node.
 fn node_identity_of(
@@ -1715,7 +1711,7 @@ fn node_identity_of(
 /// The caret position `caret_at` resolves to in `document`, as Painting::CaretPosition names it, or none where its node
 /// is gone, or it resolved before or after a node that has no parent. `element_of_style_node` finds the node of an
 /// element StyleNodeID.
-fn hit_caret_position(
+pub(crate) fn hit_caret_position(
     main_thread: &crate::stage::MainThread<'_>,
     document: crate::dom::node_ref::NodeRef,
     caret_at: FfiCaretAt,
@@ -1791,10 +1787,10 @@ pub unsafe extern "C" fn render_state_focused_area_outline(
         area: 0,
     };
     // SAFETY: Guaranteed by the caller.
-    let mut main_thread = unsafe { main_thread(host) };
+    let main_thread = unsafe { main_thread(host) };
     // SAFETY: Guaranteed by the caller.
     let document = unsafe { crate::dom::node_ref::NodeRef::from_cell(document, &main_thread) };
-    let Some(area) = crate::html::focus::focused_area(&mut main_thread, document)
+    let Some(area) = crate::html::focus::focused_area(document)
         .filter(|area| area.class_id() == crate::dom::node_class::NodeClassId::HTMLAreaElement)
     else {
         return no_outline;
@@ -1864,7 +1860,7 @@ pub unsafe extern "C" fn render_state_paintable_flex_layout_json(
     let main_thread = core::cell::RefCell::new(main_thread);
     let json = crate::painting::devtools_layout::serialize_flex_layout(&data, container_node_id, |style_node| {
         let main_thread = &mut *main_thread.borrow_mut();
-        let node = crate::dom::hooks::node_for_style_node(main_thread, document, style_node.raw())?;
+        let node = crate::css::style::style_nodes::node_for_style_node(document, style_node.raw())?;
         Some(crate::dom::node_directory::unique_id(main_thread, node))
     });
     // SAFETY: The caller copies the bytes synchronously.

@@ -41,7 +41,7 @@ pub use crate::embedding::host::host_module::{HostModule, host_class_of as host_
 pub use crate::embedding::host::host_object::{
     HostObject, HostObjectAllocator, host_class_of, host_data_of, is_host_instance_of, set_host_data, wrappable_of,
 };
-pub use crate::embedding::source_code::{shared_source_code_from_abi, source_code_into_abi};
+pub use crate::embedding::source_code::source_code_into_abi;
 pub use crate::gc::class::ExternalMemorySize;
 pub use crate::gc::defer_gc::DeferGc;
 pub use crate::gc::embedder_cell::{EmbedderCell, EmbedderClass, EmbedderValue};
@@ -83,7 +83,7 @@ pub use crate::parser_error::ParserError;
 pub use crate::raw_native;
 pub use crate::runtime::abstract_operations::{
     CanonicalIndexMode, call, can_be_held_weakly, canonical_numeric_index_string, construct, get_function_realm,
-    length_of_array_like, new_object_environment,
+    length_of_array_like, max_js_string_length, new_object_environment,
 };
 pub use crate::runtime::accessor::{AccessorPart, NativeAccessorFunctions};
 pub use crate::runtime::agent::{AgentRecord, agent_can_suspend};

@@ -3272,14 +3272,22 @@ void ConnectionFromClient::select_word_for_dictionary_lookup(Web::PageId page_id
     async_did_select_word_for_dictionary_lookup(page_id, request_id, selected);
 }
 
-void ConnectionFromClient::cut_selected_text(Web::PageId page_id, u64 request_id)
+void ConnectionFromClient::copy_selection(Web::PageId page_id)
 {
-    ByteString selection;
     if (auto page = this->page(page_id); page.has_value()) {
         if (auto navigable = page->page().hosted_focused_navigable())
-            selection = navigable->cut_selected_text().to_utf8().to_byte_string();
+            navigable->copy_selection();
     }
-    async_did_cut_selected_text(page_id, request_id, selection);
+    async_did_run_clipboard_command(page_id);
+}
+
+void ConnectionFromClient::cut_selection(Web::PageId page_id)
+{
+    if (auto page = this->page(page_id); page.has_value()) {
+        if (auto navigable = page->page().hosted_focused_navigable())
+            navigable->cut_selection();
+    }
+    async_did_run_clipboard_command(page_id);
 }
 
 void ConnectionFromClient::select_all(Web::PageId page_id)
@@ -3686,10 +3694,16 @@ void ConnectionFromClient::set_top_level_traversable_is_closable_by_script(Web::
         page->page().set_top_level_traversable_is_closable_by_script(closable);
 }
 
-void ConnectionFromClient::set_extension_view(Web::PageId page_id, Web::WebExtensions::ExtensionViewType type, Optional<u64> tab_id)
+void ConnectionFromClient::set_page_is_never_rendered(Web::PageId page_id, bool is_never_rendered)
 {
     if (auto page = this->page(page_id); page.has_value())
-        page->page().set_extension_view(type, tab_id);
+        page->page().set_is_never_rendered(is_never_rendered);
+}
+
+void ConnectionFromClient::set_extension_view(Web::PageId page_id, Web::WebExtensions::ExtensionViewType type, Optional<u64> tab_id, Optional<u64> window_id)
+{
+    if (auto page = this->page(page_id); page.has_value())
+        page->page().set_extension_view(type, tab_id, window_id);
 }
 
 void ConnectionFromClient::set_zoom_level(Web::PageId page_id, double zoom_level)
@@ -3796,9 +3810,9 @@ void ConnectionFromClient::retire_extension_event(Web::PageId, Web::HTML::CrossP
 
 void ConnectionFromClient::inject_extension_content(Web::PageId page_id, Web::HTML::CrossProcessId navigable_id, Web::HTML::CrossProcessId document_id, u64 token, Web::WebExtensions::ContentInjection injection)
 {
-    auto reply = [weak_this = make_weak_ptr<ConnectionFromClient>(), page_id, document_id, token](Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result_json) {
+    auto reply = [weak_this = make_weak_ptr<ConnectionFromClient>(), page_id, document_id, token](Web::WebExtensions::ContentInjectionOutcome outcome, Optional<String> result) {
         if (weak_this)
-            weak_this->async_did_inject_extension_content(page_id, document_id, token, outcome, move(result_json));
+            weak_this->async_did_inject_extension_content(page_id, document_id, token, outcome, move(result));
     };
 
     auto page = this->page(page_id);

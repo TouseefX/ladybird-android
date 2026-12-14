@@ -344,7 +344,7 @@ impl Op<'_> {
                 }
             }
             Op::Int32WrappingBinary { .. } | Op::Int32Compare { .. } => OpInfo::pure(I::INT32_2),
-            Op::TaggedEquals { .. } => OpInfo::pure(I::TAGGED_2),
+            Op::TaggedEquals { .. } | Op::SameValue => OpInfo::pure(I::TAGGED_2),
             // NB: The elements kind of a typed array never changes.
             Op::CheckElements {
                 kind: ElementsKind::TypedArray(_),
@@ -558,7 +558,7 @@ impl Op<'_> {
             Op::SingleCharacterString => OpInfo::pure(I::INT32),
             // NB: A cache miss and strings whose characters only the slow
             //     path reads stay that way until the slow path ran.
-            Op::StringsEqual => OpInfo::pure(I::TAGGED_2),
+            Op::StringsEqual | Op::StringEqualsValue => OpInfo::pure(I::TAGGED_2),
             Op::ConcatenateStrings { .. } => OpInfo::pure(I::TAGGED_2).with_properties(P {
                 allocates: true,
                 ..P::PURE

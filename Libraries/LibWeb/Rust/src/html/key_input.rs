@@ -47,6 +47,7 @@ use crate::html::focus::{
     FocusTrigger, RequestedFocusVisibility, ScrollIntoViewOnFocus, SequentialFocusDirection, focused_area,
     keyboard_activation_target, navigate_focus_sequentially, radio_button_group_neighbor, run_focusing_steps,
 };
+use crate::html::input_activation;
 use crate::html::input_interaction::{step_for_range_key, step_for_user_interaction};
 use crate::html::input_state::{self, INPUT_FACT_CAN_HAVE_TEXT_EDITING_CURSOR, INPUT_FACT_HAS_DATE_PICKER};
 use crate::html::select_rendering::{self, DropDownKey, ListBoxKey};
@@ -183,9 +184,17 @@ pub struct KeyInputState {
 /// The InputEventsTarget of a document, which the steps hold across events and compare to the one the document has
 /// after them.
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct InputEventsTarget {
-    kind: InputEventsTargetKind,
-    node: NodeRef,
+pub(crate) struct InputEventsTarget {
+    pub(crate) kind: InputEventsTargetKind,
+    pub(crate) node: NodeRef,
+}
+
+/// Whether `focused_area`, a text control, edits its own value: whether it is no input element, or one with a text
+/// editing cursor.
+pub(crate) fn is_text_entry_control(focused_area: NodeRef) -> bool {
+    is_text_control(&focused_area)
+        && (!focused_area.class_id().is_a(NodeClassId::HTMLInputElement)
+            || input_state::facts(input_state::type_state(focused_area)) & INPUT_FACT_CAN_HAVE_TEXT_EDITING_CURSOR != 0)
 }
 
 impl KeyInputState {
@@ -206,15 +215,11 @@ impl KeyInputState {
         // NB: A focused text control edits its own value, even when it is also editable or an editing host (for example
         //     <input contenteditable> or an <input> inside a contenteditable element). So we check for it first. Inputs
         //     without a text editing cursor (such as checkboxes) leave editing to the editing host.
-        let is_text_entry_control = is_form_text_element
-            && (!focused_area.class_id().is_a(NodeClassId::HTMLInputElement)
-                || input_state::facts(input_state::type_state(focused_area)) & INPUT_FACT_CAN_HAVE_TEXT_EDITING_CURSOR
-                    != 0);
         let text_control = InputEventsTarget {
             kind: InputEventsTargetKind::TextControl,
             node: focused_area,
         };
-        if is_text_entry_control {
+        if is_text_entry_control(focused_area) {
             return Some(text_control);
         }
 
@@ -249,6 +254,7 @@ struct KeyEventDescription {
     code_point: u32,
     key_code: u32,
     physical_key: u32,
+    unmodified_key: u32,
 }
 
 /// What firing a key event answers.
@@ -391,6 +397,12 @@ pub enum InputEventsTargetEdit {
     DeletionTargetRange,
     /// Gives the target's mouse selection scope as the start of the range, if it has one.
     MouseSelectionScope,
+    /// Collapses the target's selection to the start of the range, with the upstream affinity where the typed code
+    /// point is 1.
+    SetSelectionAnchor,
+    /// Extends the target's selection to the start of the range, with the upstream affinity where the typed code point
+    /// is 1.
+    SetSelectionFocus,
 }
 
 /// A movement of the selection of the InputEventsTarget of a document, as one of its move_cursor_* methods makes it.
@@ -493,6 +505,7 @@ pub struct KeyDown {
     modifiers: u32,
     code_point: u32,
     physical_key: u32,
+    unmodified_key: u32,
     repeat: bool,
     should_insert_text: bool,
     async_scroll_performed_default_action: bool,
@@ -709,7 +722,66 @@ impl InputEventsTarget {
         .then_some(range)
     }
 
-    fn mouse_selection_scope(self, main_thread: &mut MainThread<'_>) -> Option<NodeRef> {
+    /// Collapses the target's selection to (`node`, `offset`), as InputEventsTarget::set_selection_anchor() does.
+    pub(crate) fn set_selection_anchor(
+        self,
+        main_thread: &mut MainThread<'_>,
+        node: NodeRef,
+        offset: u32,
+        affinity_is_upstream: bool,
+    ) {
+        self.set_selection_boundary(
+            main_thread,
+            InputEventsTargetEdit::SetSelectionAnchor,
+            node,
+            offset,
+            affinity_is_upstream,
+        );
+    }
+
+    /// Extends the target's selection to (`node`, `offset`), as InputEventsTarget::set_selection_focus() does.
+    pub(crate) fn set_selection_focus(
+        self,
+        main_thread: &mut MainThread<'_>,
+        node: NodeRef,
+        offset: u32,
+        affinity_is_upstream: bool,
+    ) {
+        self.set_selection_boundary(
+            main_thread,
+            InputEventsTargetEdit::SetSelectionFocus,
+            node,
+            offset,
+            affinity_is_upstream,
+        );
+    }
+
+    fn set_selection_boundary(
+        self,
+        main_thread: &mut MainThread<'_>,
+        edit: InputEventsTargetEdit,
+        node: NodeRef,
+        offset: u32,
+        affinity_is_upstream: bool,
+    ) {
+        let mut range = TargetRange {
+            start_container: Some(node).into(),
+            start_offset: offset,
+            ..TargetRange::none()
+        };
+        hooks::input_events_target_edit(
+            main_thread,
+            self.node,
+            self.kind,
+            edit,
+            InputType::InsertText,
+            InputData::none(),
+            u32::from(affinity_is_upstream),
+            &mut range,
+        );
+    }
+
+    pub(crate) fn mouse_selection_scope(self, main_thread: &mut MainThread<'_>) -> Option<NodeRef> {
         let mut range = TargetRange::none();
         hooks::input_events_target_edit(
             main_thread,
@@ -1296,6 +1368,7 @@ impl KeyInput<'_, '_> {
             code_point: event.code_point,
             repeat: event.repeat,
             physical_key: event.physical_key,
+            unmodified_key: event.unmodified_key,
             has_input_method_key_code: event.has_key_code,
             input_method_key_code: event.key_code,
         };
@@ -1372,6 +1445,17 @@ impl KeyInput<'_, '_> {
         }
     }
 
+    /// Whether the focused text control, or else the document, has a selection that isn't collapsed.
+    fn has_selected_content(&mut self, document: NodeRef) -> bool {
+        match self.state.focused_area().filter(is_text_control) {
+            Some(control) => {
+                let core = text_control_core(&control);
+                core.selection_start() != core.selection_end()
+            }
+            None => get_selection(document).is_some_and(|selection| !selection.is_collapsed_steps(self.main_thread)),
+        }
+    }
+
     fn handle_text_editing_command(&mut self, command: TextEditingCommand) -> EventResult {
         let Some(document) = self.state.active_document() else {
             return EventResult::Dropped;
@@ -1427,14 +1511,7 @@ impl KeyInput<'_, '_> {
         let Some(range) = target.deletion_target_range(self.main_thread, input_type) else {
             return EventResult::Handled;
         };
-        let selected = match self.state.focused_area().filter(is_text_control) {
-            Some(control) => {
-                let core = text_control_core(&control);
-                core.selection_start() != core.selection_end()
-            }
-            None => get_selection(document).is_some_and(|selection| !selection.is_collapsed_steps(self.main_thread)),
-        };
-        if selected {
+        if self.has_selected_content(document) {
             input_type = if matches!(command.command_type, Type::DeleteBackward | Type::DeleteWordBackward) {
                 InputType::DeleteContentBackward
             } else {
@@ -1499,6 +1576,7 @@ impl KeyInput<'_, '_> {
             code_point: input.code_point,
             key_code: key_code.unwrap_or(0),
             physical_key: input.physical_key,
+            unmodified_key: input.unmodified_key,
         }
     }
 
@@ -1727,7 +1805,7 @@ impl KeyInput<'_, '_> {
                 input_state::facts(input_state::type_state(input_element)),
             )
         {
-            hooks::show_the_picker_if_applicable(self.main_thread, input_element);
+            input_activation::show_the_picker_if_applicable(self.main_thread, input_element);
             return Some(EventResult::Handled);
         }
 
@@ -2125,6 +2203,27 @@ impl KeyInput<'_, '_> {
                 return EventResult::Handled;
             }
         }
+        // AD-HOC: Nor are the clipboard shortcuts of the Insert and Delete keys, or the keyboard's own Copy, Cut, and Paste
+        //         keys. Shift+Delete cuts only what is selected, and deletes forward otherwise.
+        let held = modifiers & (MOD_ALT | MOD_CTRL | MOD_SHIFT | MOD_SUPER);
+        if (is_key(key, KeyCode::Key_Insert) && held == MOD_SHIFT) || (is_key(key, KeyCode::Key_Paste) && held == 0) {
+            return event_handler_step(self.main_thread, self.handler, EventHandlerStep::Paste, None, 0);
+        }
+        let copies =
+            (is_key(key, KeyCode::Key_Insert) && held == MOD_CTRL) || (is_key(key, KeyCode::Key_Copy) && held == 0);
+        let cuts = (is_key(key, KeyCode::Key_Delete) && held == MOD_SHIFT && self.has_selected_content(document))
+            || (is_key(key, KeyCode::Key_Cut) && held == 0);
+        if copies || cuts {
+            if self.state.active_document().is_none() || !self.state.fully_active {
+                return EventResult::Dropped;
+            }
+            if copies {
+                self.perform_copy_action(ClipboardActionTrigger::User);
+            } else {
+                self.perform_cut_action(ClipboardActionTrigger::User);
+            }
+            return EventResult::Handled;
+        }
         if modifiers & MOD_PLATFORM_CTRL != 0 && modifiers & MOD_SHIFT != 0 && is_key(key, KeyCode::Key_V) {
             // INTEROP: On macOS the system-wide Paste and Match Style shortcut also holds Option. Gecko accepts it with and
             //          without Option, and Blink accepts it with Option.
@@ -2369,7 +2468,7 @@ impl KeyInput<'_, '_> {
         let focused_area = if !is_key(key, KeyCode::Key_Space) || self.state.active_document() == Some(document) {
             self.state.focused_area()
         } else {
-            focused_area(self.main_thread, document)
+            focused_area(document)
         };
         let Some(scroll) = key_scroll(key, modifiers, focused_area) else {
             return EventResult::Accepted;
@@ -2497,6 +2596,7 @@ pub unsafe extern "C" fn rust_html_handle_keyup(
     modifiers: u32,
     code_point: u32,
     physical_key: u32,
+    unmodified_key: u32,
 ) -> EventResult {
     // SAFETY: Guaranteed by the caller.
     let mut main_thread = unsafe { main_thread() };
@@ -2515,6 +2615,7 @@ pub unsafe extern "C" fn rust_html_handle_keyup(
         code_point,
         key_code: 0,
         physical_key,
+        unmodified_key,
     };
     key_input.fire_keyboard_event(handler, &event)
 }

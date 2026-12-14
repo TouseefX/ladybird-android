@@ -1062,22 +1062,6 @@ fn describe_shared_function(
 }
 
 impl PendingSharedFunctionData {
-    /// A function that code creates, at `row` of `script`, that has not been compiled yet.
-    pub(crate) fn new(
-        script: &Arc<ScriptData>,
-        row: FunctionRow,
-        name: ak::Utf16FlyString,
-        enclosing_environment_scope: Option<Arc<bytecode::codegen::EnclosingEnvironmentScope>>,
-        enclosing_code: &Arc<EnclosingCode>,
-    ) -> Self {
-        Self {
-            description: SharedFunctionDescription::new(script, row, name, enclosing_environment_scope, enclosing_code),
-            class_field_initializer_name: None,
-            should_eager_compile: false,
-            precompiled_function: None,
-        }
-    }
-
     /// The bytes of what is kept for this function, including the code it was precompiled to.
     pub fn memory_size(&self) -> usize {
         size_of::<Self>()
@@ -1155,24 +1139,19 @@ pub struct LexicalBinding {
 pub struct ScriptDeclarations {
     pub var_names: Vec<ak::Utf16FlyString>,
     /// The last declaration of each function name, in source order.
-    pub functions_to_initialize: Vec<PendingSharedFunctionData>,
-    pub var_scoped_names: Vec<ak::Utf16FlyString>,
+    pub functions_to_initialize: Vec<SharedFunctionDescription>,
     pub annex_b_candidate_names: Vec<ak::Utf16FlyString>,
     pub lexical_bindings: Vec<LexicalBinding>,
 }
 
 impl ScriptDeclarations {
     fn memory_size(&self) -> usize {
-        let functions_size = self
-            .functions_to_initialize
-            .iter()
-            .map(PendingSharedFunctionData::memory_size);
         // NB: The names are interned, so only the records that refer to them count.
         size_of::<Self>()
             + size_of_val(&*self.var_names)
-            + size_of_val(&*self.var_scoped_names)
             + size_of_val(&*self.annex_b_candidate_names)
-            + functions_size.sum::<usize>()
+            + self.functions_to_initialize.len()
+                * (size_of::<SharedFunctionDescription>() + size_of::<FunctionPayload>())
             + size_of_val(&*self.lexical_bindings)
     }
 }
@@ -1183,15 +1162,10 @@ fn collect_script_declarations(tree: &SyntaxTree<'_>) -> ScriptDeclarations {
 
     let scope = program_scope(tree);
 
-    // Var names include the top-level function declarations, which var-scoped names leave out.
+    // The declaration instantiation algorithms skip declared function names when collecting variables.
     let mut var_names = Vec::new();
-    let mut var_scoped_names = Vec::new();
     for child in &scope.children {
-        collect_var_declared_names(child, &mut |name| {
-            let name = name.to_utf16_fly_string();
-            var_names.push(name.clone());
-            var_scoped_names.push(name);
-        });
+        collect_var_declared_names(child, &mut |name| var_names.push(name.to_utf16_fly_string()));
         if let Some(function) = child.function_declaration_for_labelled_item()
             && let Some(name) = function.name
         {
@@ -1217,7 +1191,7 @@ fn collect_script_declarations(tree: &SyntaxTree<'_>) -> ScriptDeclarations {
             && let Some(name) = function.name
             && last_position.get(&name.name).copied() == Some(index)
         {
-            functions_to_initialize.push(PendingSharedFunctionData::new(
+            functions_to_initialize.push(SharedFunctionDescription::new(
                 &tree.script,
                 tree.function_row(function.function_id),
                 name.text().to_utf16_fly_string(),
@@ -1266,7 +1240,6 @@ fn collect_script_declarations(tree: &SyntaxTree<'_>) -> ScriptDeclarations {
     ScriptDeclarations {
         var_names,
         functions_to_initialize,
-        var_scoped_names,
         annex_b_candidate_names: scope
             .annexb_function_names()
             .iter()
@@ -1360,10 +1333,7 @@ mod tests {
 
     fn first_payload(program: &CompiledProgram) -> Arc<FunctionPayload> {
         let script = program.clone().into_script();
-        script.declarations.functions_to_initialize[0]
-            .description
-            .payload
-            .clone()
+        script.declarations.functions_to_initialize[0].payload.clone()
     }
 
     fn compile_with_enough_stack(
@@ -1554,19 +1524,27 @@ mod tests {
 
     #[test]
     fn jit_hints_check_exit_sites_against_the_bytecode() {
-        use crate::jit_hints::is_instruction_start;
+        use crate::jit_hints::are_instruction_starts;
         let compiled = compile_with_enough_stack(&first_payload(&compile(SOURCE)), false);
         let bytecode: &[u8] = &compiled.executable.bytecode;
         let length = u32::try_from(bytecode.len()).expect("the bytecode is small");
-        assert!(is_instruction_start(bytecode, 0));
-        assert!(!is_instruction_start(bytecode, length));
-        assert!(!is_instruction_start(bytecode, u32::MAX));
+        assert!(are_instruction_starts(bytecode, &mut [0]));
+        assert!(!are_instruction_starts(bytecode, &mut [length]));
+        assert!(!are_instruction_starts(bytecode, &mut [u32::MAX]));
         let first_length = crate::bytecode::instruction::instruction_length_from_bytes(bytecode[0], bytecode, 0)
             .expect("the first instruction has a length");
         let second_pc = u32::try_from(first_length).expect("an instruction is small");
-        assert_eq!(is_instruction_start(bytecode, second_pc), second_pc < length);
+        assert_eq!(are_instruction_starts(bytecode, &mut [second_pc]), second_pc < length);
+        assert!(are_instruction_starts(bytecode, &mut []));
+        if second_pc < length {
+            assert!(are_instruction_starts(bytecode, &mut [second_pc, 0, second_pc]));
+            assert!(!are_instruction_starts(bytecode, &mut [second_pc, length, 0]));
+        }
         if first_length > 1 {
-            assert!(!is_instruction_start(bytecode, 1), "an offset inside an instruction");
+            assert!(
+                !are_instruction_starts(bytecode, &mut [0, 1]),
+                "an offset inside an instruction"
+            );
         }
     }
 }

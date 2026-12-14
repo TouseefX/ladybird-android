@@ -76,7 +76,6 @@ public:
     u32 worker_agent_count() const;
     u32 network_body_pump_count() const;
     void gc_async(bool move_cells, GC::Ref<WebIDL::Promise>);
-    WebIDL::UnsignedLongLong discard_decoded_image_frames();
     String decoded_image_frame_size(DOM::Element&);
     void set_delay_before_decoding_images_smaller(WebIDL::UnsignedLong milliseconds);
     WebIDL::UnsignedLongLong message_port_pending_outgoing_message_count(HTML::MessagePort&);
@@ -125,9 +124,11 @@ public:
     WebIDL::UnsignedLong select_picker_item_id(Utf16String const& label);
     WebIDL::UnsignedLongLong select_picker_request_id();
     void complete_select_picker(WebIDL::UnsignedLongLong request_id, WebIDL::UnsignedLong item_id);
-    void send_key_at_position(HTML::HTMLElement&, Utf16String const& position_key_name, Utf16String const& character, WebIDL::UnsignedShort modifiers);
+    void send_key_at_position(HTML::HTMLElement&, Utf16String const& position_key_name, Utf16String const& character, WebIDL::UnsignedShort modifiers, Utf16String const& unmodified_character);
     WebIDL::ExceptionOr<void> send_text_editing_command(HTML::HTMLElement&, Utf16String const& command_name, bool extend_selection);
     void paste(HTML::HTMLElement& target, Utf16String const& text);
+    void copy_selection();
+    void cut_selection();
     void paste_from_clipboard();
     void commit_text();
 
@@ -211,13 +212,9 @@ public:
     void set_content_blocking_enabled(bool enabled);
     void begin_layout_trace(Bindings::LayoutTraceOptions const&);
     void update_layout_for_testing();
-    Utf16String take_layout_trace();
-    void begin_display_list_trace();
-    void begin_visual_context_trace();
     Utf16String take_visual_context_trace();
     void update_visual_contexts_for_testing();
     u64 describe_owners_of_visual_context_nodes();
-    Utf16String take_display_list_trace();
     void begin_input_trace();
     JsonArray take_input_trace();
     JsonObject compositor_wheel_target_at(double x, double y, double delta_x, double delta_y);
@@ -337,7 +334,12 @@ public:
     GC::Ref<WebIDL::Promise> click_extension_action(Utf16String const& id);
     GC::Ref<WebIDL::Promise> extension_action_state(Utf16String const& id);
     GC::Ref<WebIDL::Promise> extension_background_page_loaded(Utf16String const& id);
+    GC::Ref<WebIDL::Promise> report_window_for_testing(Utf16String const& report);
+    GC::Ref<WebIDL::Promise> window_request_for_testing();
+    GC::Ref<WebIDL::Promise> answer_window_request_for_testing(Utf16String const& answer);
     GC::Ref<WebIDL::Promise> before_unload_prompt_requested(Utf16String const& origin);
+    GC::Ref<WebIDL::Promise> extension_menu_items_for_testing(Utf16String const& context);
+    GC::Ref<WebIDL::Promise> extension_menu_item_click_for_testing(u64 id);
     String virtual_authenticator_command_for_testing(Utf16String const& command, Utf16String const& parameters);
     void click_notification_for_testing(NotificationsAPI::Notification&);
     void click_notification_by_id_for_testing(WebIDL::UnsignedLongLong browser_notification_id);
@@ -381,13 +383,10 @@ public:
     void request_reentrant_animation_style_flush_for_testing(GC::Ref<DOM::Node>);
     JsonObject compare_layout_tree_with_full_rebuild();
     void request_full_layout_tree_update();
-    void force_parallel_layout();
-    void verify_reused_layouts();
     JsonObject style_engine_counters();
     JsonObject style_memory_report();
     JsonObject layout_memory_report();
     u64 style_memory_of_frames();
-    void panic_render_state_for_testing();
     Vector<String> style_self_check();
     void begin_style_trace();
     void begin_rendering_trace();

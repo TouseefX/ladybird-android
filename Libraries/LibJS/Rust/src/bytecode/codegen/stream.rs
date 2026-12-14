@@ -593,11 +593,10 @@ pub(super) struct Disposal {
 pub(super) struct OpenIterator {
     pub(super) object: Operand,
     pub(super) next: Operand,
-    pub(super) done: Operand,
+    /// What tells whether the iterator has run out, if it may have, as in the middle of a pattern.
+    pub(super) done: Option<Operand>,
     /// Where exceptions go from closing the iterator.
     pub(super) outer_handler: Option<Handler>,
-    /// Whether the iterator may have run out, as it may in the middle of a pattern.
-    pub(super) may_be_done: bool,
     /// Whether this is the iterator of `for await`, whose `return` method gets awaited.
     pub(super) is_async: bool,
 }
@@ -659,20 +658,14 @@ impl Segment {
 /// What is going on around the code being emitted, innermost last.
 #[derive(Clone, Copy)]
 pub(super) enum Control {
-    Conditional {
+    /// A logical or conditional expression. The pending branch leads to the alternative or the end.
+    BranchExpression {
         dst: Operand,
-        else_label: Label,
-        end_label: Label,
-        first_temporary: u32,
-    },
-    Logical {
-        dst: Operand,
-        end_label: Label,
+        pending: Label,
         first_temporary: u32,
     },
     If {
-        else_label: Label,
-        end_label: Option<Label>,
+        pending: Label,
     },
     Loop {
         continue_label: Label,
@@ -726,7 +719,6 @@ pub(super) enum LoopKind {
 /// The state of a compile, which keeps its memory for the next one on the thread.
 #[derive(Default)]
 pub struct Stream {
-    pub(super) is_active: bool,
     current: Segment,
     /// What comes before everything else, for code that finds out as it goes what has to happen at the start.
     head: Segment,
@@ -781,10 +773,6 @@ impl Stream {
     }
 
     pub(super) fn clear(&mut self) {
-        if !self.is_active {
-            return;
-        }
-        self.is_active = false;
         self.current.clear();
         self.head.clear();
         self.body_head.clear();
@@ -822,11 +810,6 @@ impl Stream {
 
 impl Generator<'_> {
     // --- Emitting ---
-
-    /// Starts sending what gets emitted to the stream.
-    pub(super) fn begin_stream(&mut self) {
-        self.context.stream.is_active = true;
-    }
 
     /// Sends what gets emitted to the head, until `end_head()`.
     pub(super) fn begin_head(&mut self) {
@@ -1468,10 +1451,10 @@ impl Generator<'_> {
             self.jump(after);
             return;
         }
-        if iterator.may_be_done {
+        if let Some(done) = iterator.done {
             self.reference_label(after);
             self.put_conditional(op::JumpTrue {
-                condition: iterator.done,
+                condition: done,
                 target: after,
             });
         }
@@ -1480,7 +1463,6 @@ impl Generator<'_> {
         self.put(op::IteratorClose {
             iterator_object: iterator.object,
             iterator_next: iterator.next,
-            iterator_done: iterator.done,
             completion_type: libjs_abi::CompletionType::Normal as u8,
             completion_value: undefined,
             cache,
@@ -1923,15 +1905,19 @@ impl Generator<'_> {
     }
 
     #[inline(always)]
-    fn check_local_is_initialized(&mut self, ident: &Identifier, local: Operand) {
-        if ident.local_type == Some(LocalType::Argument) {
-            if self.checks_parameters() && !self.is_argument_initialized(ident.local_index) {
+    fn check_local_is_initialized(&mut self, local: Operand) {
+        if local.is_argument() {
+            if self
+                .context
+                .scope
+                .current_parameter
+                .is_some_and(|index| local.index() >= index)
+            {
                 let empty = self.context.constants.add_empty();
                 self.emit_mov(local, empty);
                 self.put(op::ThrowIfTDZ { src: local });
             }
-        } else if self.local_has_temporal_dead_zone(ident.local_index) && !self.is_local_initialized(ident.local_index)
-        {
+        } else if self.local_has_temporal_dead_zone(local.index()) && !self.is_local_initialized(local.index()) {
             // NB: The initializer of a local sees it in its dead zone, whatever the iteration before left in there.
             let is_being_initialized = self
                 .context
@@ -1953,7 +1939,7 @@ impl Generator<'_> {
         let first_temporary = self.next_temporary();
         if ident.is_local() {
             let local = self.local_operand(&ident);
-            self.check_local_is_initialized(&ident, local);
+            self.check_local_is_initialized(local);
             self.push_value(local, first_temporary);
             return;
         }
@@ -2003,13 +1989,13 @@ impl Generator<'_> {
     }
 
     /// What `typeof ident` gives, which unlike a reference does not throw for a name that nothing binds.
-    /// `typeof` of an identifier, of which the keyword is at `position`.
+    /// The keyword is at `position`.
     pub(super) fn value_of_typeof_identifier(&mut self, ident: Identifier, position: SourceOffset) {
         let first_temporary = self.next_temporary();
         let dst = self.temporary();
         if ident.is_local() {
             let local = self.local_operand(&ident);
-            self.check_local_is_initialized(&ident, local);
+            self.check_local_is_initialized(local);
             self.put_with_destination(op::Typeof { dst, src: local }, dst);
         } else {
             self.current_source_offset = position;
@@ -2493,7 +2479,6 @@ impl Generator<'_> {
         self.push_value(dst, first_temporary);
     }
 
-    /// A call of what is below the array of arguments on top of the stack.
     /// A call of the name `eval`, which is a direct eval if that is what the name means by then.
     pub(super) fn direct_eval(&mut self, argument_count: usize) {
         if argument_count > MAX_OPERAND_LIST_LENGTH {
@@ -2542,6 +2527,7 @@ impl Generator<'_> {
         self.push_value(dst, callee.first_temporary);
     }
 
+    /// A call of what is below the array of arguments on top of the stack.
     pub(super) fn call_with_array(&mut self) {
         let (arguments, _) = self.pop_operand();
         let callee = self.pop_value();
@@ -2746,7 +2732,7 @@ impl Generator<'_> {
         let (rhs, _) = self.pop_operand();
         let (lhs, first_temporary) = self.pop_operand();
         if lhs.is_constant() && rhs.is_constant() {
-            let folded = try_constant_fold_binary(self, operator, lhs, rhs);
+            let folded = try_constant_fold_binary(&mut self.context.constants, operator, lhs, rhs);
             if let Some(folded) = folded {
                 self.release_temporaries_from(first_temporary);
                 self.push_value(folded, first_temporary);
@@ -2824,7 +2810,7 @@ impl Generator<'_> {
     pub(super) fn unary(&mut self, operator: UnaryOp) {
         let (value, first_temporary) = self.pop_operand();
         if value.is_constant()
-            && let Some(folded) = try_constant_fold_unary(self, operator, value)
+            && let Some(folded) = try_constant_fold_unary(&mut self.context.constants, operator, value)
         {
             self.release_temporaries_from(first_temporary);
             self.push_value(folded, first_temporary);
@@ -3032,13 +3018,21 @@ impl Generator<'_> {
 
     // --- Branches inside expressions ---
 
+    /// Branch labels only have forward jumps. If a constant test left one unused, binding
+    /// it would prevent folding a jump across the discarded arm, including any nested branches.
+    fn bind_branch_label(&mut self, label: Label) {
+        if self.context.stream.label_is_referenced[label.0 as usize] {
+            self.bind_label(label);
+        }
+    }
+
     /// When a test ends in `&&` or `||`, its left operand already branched. Send that
     /// branch directly to its arm and test only the right operand here.
     fn branch_on_test(&mut self, logical: Option<LogicalOp>, expression: bool) -> (Label, u32) {
         let (test, first_temporary) = self.pop_operand();
         let (else_label, then_label, first_temporary) = if let Some(operator) = logical {
             // logical_after_left already copied the locals on the stack.
-            let (_, end_label, first_temporary) = self.pop_logical();
+            let (_, end_label, first_temporary) = self.pop_branch_expression();
             match operator {
                 LogicalOp::And => (end_label, None, first_temporary),
                 LogicalOp::Or => (self.new_label(), Some(end_label), first_temporary),
@@ -3052,7 +3046,7 @@ impl Generator<'_> {
         };
         self.jump_unless(test, else_label);
         if let Some(then_label) = then_label {
-            self.bind_label(then_label);
+            self.bind_branch_label(then_label);
         }
         (else_label, first_temporary)
     }
@@ -3062,54 +3056,30 @@ impl Generator<'_> {
         let (else_label, first_temporary) = self.branch_on_test(logical, true);
         self.release_temporaries_from(first_temporary);
         let dst = self.temporary();
-        let end_label = self.new_label();
-        self.context.stream.controls.push(Control::Conditional {
+        self.context.stream.controls.push(Control::BranchExpression {
             dst,
-            else_label,
-            end_label,
+            pending: else_label,
             first_temporary,
         });
     }
 
     pub(super) fn conditional_after_consequent(&mut self) {
-        let Some(&Control::Conditional {
-            dst,
-            else_label,
-            end_label,
-            ..
-        }) = self.context.stream.controls.last()
-        else {
+        let end_label = self.new_label();
+        let Some(Control::BranchExpression { dst, pending, .. }) = self.context.stream.controls.last_mut() else {
             unreachable!("a conditional expression is what is going on")
         };
-        let (value, _) = self.pop_operand();
-        self.move_value_to(dst, value);
-        self.release_temporaries_from(dst.index() + 1);
+        let dst = *dst;
+        let else_label = core::mem::replace(pending, end_label);
+        self.finish_branch_value(dst);
         self.jump(end_label);
-        self.bind_label(else_label);
-    }
-
-    pub(super) fn conditional_end(&mut self) {
-        let Some(Control::Conditional {
-            dst,
-            end_label,
-            first_temporary,
-            ..
-        }) = self.context.stream.controls.pop()
-        else {
-            unreachable!("a conditional expression is what is going on")
-        };
-        let (value, _) = self.pop_operand();
-        self.move_value_to(dst, value);
-        self.release_temporaries_from(dst.index() + 1);
-        self.bind_label(end_label);
-        self.push_value(dst, first_temporary);
+        self.bind_branch_label(else_label);
     }
 
     /// The value on top of the stack is the left side of `&&`, `||` or `??`.
     pub(super) fn logical_after_left(&mut self, operator: LogicalOp, continuing: bool) {
         let (left, first_temporary) = self.pop_operand();
         let (dst, end_label, first_temporary) = if continuing {
-            self.pop_logical()
+            self.pop_branch_expression()
         } else {
             self.copy_locals_on_stack();
             self.release_temporaries_from(first_temporary);
@@ -3119,15 +3089,18 @@ impl Generator<'_> {
         self.release_temporaries_from(dst.index() + 1);
         // NB: The value of a comparison is what the expression gives if it short-circuits.
         self.context.stream.last_comparison = None;
+        self.jump_if_short_circuited(operator, dst, end_label);
+        self.context.stream.controls.push(Control::BranchExpression {
+            dst,
+            pending: end_label,
+            first_temporary,
+        });
+    }
+
+    fn jump_if_short_circuited(&mut self, operator: LogicalOp, dst: Operand, end_label: Label) {
         match operator {
             LogicalOp::And => self.jump_unless(dst, end_label),
-            LogicalOp::Or => {
-                self.reference_label(end_label);
-                self.put_conditional(op::JumpTrue {
-                    condition: dst,
-                    target: end_label,
-                });
-            }
+            LogicalOp::Or => self.jump_if(dst, end_label),
             LogicalOp::NullishCoalescing => {
                 let next = self.new_label();
                 self.reference_label(end_label);
@@ -3140,31 +3113,30 @@ impl Generator<'_> {
                 self.bind_label(next);
             }
         }
-        self.context.stream.controls.push(Control::Logical {
-            dst,
-            end_label,
-            first_temporary,
-        });
     }
 
-    fn pop_logical(&mut self) -> (Operand, Label, u32) {
-        let Some(Control::Logical {
+    fn pop_branch_expression(&mut self) -> (Operand, Label, u32) {
+        let Some(Control::BranchExpression {
             dst,
-            end_label,
+            pending,
             first_temporary,
         }) = self.context.stream.controls.pop()
         else {
-            unreachable!("a logical expression is what is going on")
+            unreachable!("a logical or conditional expression is what is going on")
         };
-        (dst, end_label, first_temporary)
+        (dst, pending, first_temporary)
     }
 
-    pub(super) fn logical_end(&mut self) {
-        let (dst, end_label, first_temporary) = self.pop_logical();
+    fn finish_branch_value(&mut self, dst: Operand) {
         let (value, _) = self.pop_operand();
         self.move_value_to(dst, value);
         self.release_temporaries_from(dst.index() + 1);
-        self.bind_label(end_label);
+    }
+
+    pub(super) fn end_branch_expression(&mut self) {
+        let (dst, end_label, first_temporary) = self.pop_branch_expression();
+        self.finish_branch_value(dst);
+        self.bind_branch_label(end_label);
         self.push_value(dst, first_temporary);
     }
 
@@ -3266,19 +3238,15 @@ impl Generator<'_> {
             ValKind::NameTarget => {
                 let identifier = self.intern_identifier(Name(target.name));
                 if target.a != Operand::invalid() {
-                    let resolved_binding = if target.is_global {
-                        ResolvedBinding::Global {
-                            is_resolvable: target.a,
-                            identifier,
-                            cache: target.cache,
-                        }
+                    if target.is_global {
+                        emit_set_resolved_global(self, identifier, target.a, target.cache, value);
                     } else {
-                        ResolvedBinding::Environment {
+                        self.put(op::SetResolvedBinding {
                             environment: target.a,
                             identifier,
-                        }
-                    };
-                    emit_set_resolved_binding(self, &resolved_binding, value);
+                            src: value,
+                        });
+                    }
                 } else if target.is_global {
                     let cache = self.next_global_variable_cache();
                     self.put(op::SetGlobal {
@@ -3354,11 +3322,9 @@ impl Generator<'_> {
         self.move_value_to(local, value);
     }
 
-    /// Whether the local being written has to be checked for being initialized.
-    pub(super) fn check_target_is_initialized(&mut self, ident: &Identifier) {
-        if ident.is_local() {
-            let local = self.local_operand(ident);
-            self.check_local_is_initialized(ident, local);
+    pub(super) fn check_target_is_initialized(&mut self, target: Val) {
+        if target.kind == ValKind::LocalTarget {
+            self.check_local_is_initialized(target.a);
         }
     }
 
@@ -3373,12 +3339,10 @@ impl Generator<'_> {
     }
 
     /// `target = value`, for the two on top of the stack.
-    pub(super) fn assign(&mut self, target_ident: Option<Identifier>) {
+    pub(super) fn assign(&mut self) {
         let (value, _) = self.pop_operand();
         let target = self.pop_value();
-        if let Some(ident) = target_ident {
-            self.check_target_is_initialized(&ident);
-        }
+        self.check_target_is_initialized(target);
         self.store_to_target(target, value, false);
         let result = if target.kind == ValKind::LocalTarget && !target.is_const {
             target.a
@@ -3395,14 +3359,12 @@ impl Generator<'_> {
     }
 
     /// Reads what is on top of the stack for a compound assignment or an update, keeping the target on the stack.
-    pub(super) fn read_target(&mut self, target_ident: Option<Identifier>) {
+    pub(super) fn read_target(&mut self) {
         let target = *self.context.stream.values.last().expect("a target was evaluated");
         let first_temporary = self.next_temporary();
         match target.kind {
             ValKind::LocalTarget => {
-                if let Some(ident) = target_ident {
-                    self.check_target_is_initialized(&ident);
-                }
+                self.check_local_is_initialized(target.a);
                 // NB: Whatever the right side does to the local, the old value is what counts.
                 self.push_value(target.a, first_temporary);
             }
@@ -3491,30 +3453,12 @@ impl Generator<'_> {
 
     /// The old value of the target of `&&=`, `||=` or `??=` is on top of the stack, and the value that may replace it comes
     /// next.
-    pub(super) fn logical_assignment_after_read(&mut self, operator: crate::ast::LogicalOp) {
-        use crate::ast::LogicalOp;
+    pub(super) fn logical_assignment_after_read(&mut self, operator: LogicalOp) {
         let (old_value, _) = self.pop_operand();
         self.copy_locals_on_stack();
-        let dst = self.temporary();
-        let stream = &mut self.context.stream;
-        stream.floor = stream.next_temporary;
-        self.emit_mov(dst, old_value);
+        let dst = self.copy_to_kept_temporary(old_value);
         let end_label = self.new_label();
-        match operator {
-            LogicalOp::And => self.jump_unless(dst, end_label),
-            LogicalOp::Or => self.jump_if(dst, end_label),
-            LogicalOp::NullishCoalescing => {
-                let next = self.new_label();
-                self.reference_label(end_label);
-                self.reference_label(next);
-                self.put(op::JumpNullish {
-                    condition: dst,
-                    true_target: next,
-                    false_target: end_label,
-                });
-                self.bind_label(next);
-            }
-        }
+        self.jump_if_short_circuited(operator, dst, end_label);
         self.context
             .stream
             .controls
@@ -3794,41 +3738,31 @@ impl Generator<'_> {
         self.release_temporaries_from(object.index() + 1);
     }
 
-    /// A method of the kind `kind` with a computed key, with the function, the key and the object on top of the stack.
-    pub(super) fn object_computed_method(&mut self, kind: libjs_abi::PutKind, prefix: FunctionNamePrefix) {
-        let (value, _) = self.pop_operand();
-        let (key, _) = self.pop_operand();
-        let object = self.context.stream.values.last().expect("an object is being built").a;
-        self.put(op::SetFunctionName {
-            function: value,
-            name: key,
-            prefix: prefix as u8,
-        });
-        emit_put_by_value(self, object, key, value, kind);
-        self.release_temporaries_from(object.index() + 1);
-    }
-
     /// The object that is being built, below `distance` values on top of the stack.
     pub(super) fn object_below(&self, distance: usize) -> Operand {
         let values = &self.context.stream.values;
         values[values.len() - 1 - distance].a
     }
 
-    /// `[key]: value`, with the value, the key and the object on top of the stack. An anonymous function takes the key
-    /// as its name, if `value_is_anonymous_function`.
-    pub(super) fn object_computed_property(&mut self, value_is_anonymous_function: bool) {
+    /// The value, computed key and object are on the stack. Methods and anonymous functions take their name from the key.
+    pub(super) fn object_computed_property(&mut self, kind: libjs_abi::PutKind, set_function_name: bool) {
         let (value, _) = self.pop_operand();
         let (key, _) = self.pop_operand();
-        if value_is_anonymous_function {
+        if set_function_name {
+            let prefix = match kind {
+                libjs_abi::PutKind::Getter => FunctionNamePrefix::Get,
+                libjs_abi::PutKind::Setter => FunctionNamePrefix::Set,
+                _ => FunctionNamePrefix::None,
+            };
             self.put(op::SetFunctionName {
                 function: value,
                 name: key,
-                prefix: FunctionNamePrefix::None as u8,
+                prefix: prefix as u8,
             });
         }
-        let object = *self.context.stream.values.last().expect("an object is being built");
-        emit_put_by_value(self, object.a, key, value, libjs_abi::PutKind::Own);
-        self.release_temporaries_from(object.a.index() + 1);
+        let object = self.object_below(0);
+        emit_put_by_value(self, object, key, value, kind);
+        self.release_temporaries_from(object.index() + 1);
     }
 
     /// The key on top of the stack is a computed one.
@@ -4000,28 +3934,24 @@ impl Generator<'_> {
     pub(super) fn if_after_test(&mut self, logical: Option<LogicalOp>) {
         let (else_label, _) = self.branch_on_test(logical, false);
         self.end_of_statement();
-        self.context.stream.controls.push(Control::If {
-            else_label,
-            end_label: None,
-        });
+        self.context.stream.controls.push(Control::If { pending: else_label });
     }
 
     pub(super) fn if_else(&mut self) {
         let end = self.new_label();
-        let Some(Control::If { else_label, end_label }) = self.context.stream.controls.last_mut() else {
+        let Some(Control::If { pending }) = self.context.stream.controls.last_mut() else {
             unreachable!("an if statement is what is going on")
         };
-        *end_label = Some(end);
-        let else_label = *else_label;
+        let else_label = core::mem::replace(pending, end);
         self.jump(end);
-        self.bind_label(else_label);
+        self.bind_branch_label(else_label);
     }
 
     pub(super) fn if_end(&mut self) {
-        let Some(Control::If { else_label, end_label }) = self.context.stream.controls.pop() else {
+        let Some(Control::If { pending }) = self.context.stream.controls.pop() else {
             unreachable!("an if statement is what is going on")
         };
-        self.bind_label(end_label.unwrap_or(else_label));
+        self.bind_branch_label(pending);
     }
 
     pub(super) fn while_head(&mut self) {
@@ -4193,14 +4123,6 @@ impl Generator<'_> {
     /// Whether the value on top of the stack is something to write to.
     pub(super) fn is_top_value_target(&self) -> bool {
         self.context.stream.values.last().is_some_and(Val::is_target)
-    }
-
-    /// `target = value`, for the two on top of the stack, with what the names mean known to the core.
-    pub(super) fn assign_to_binding(&mut self) {
-        let values = &self.context.stream.values;
-        let target = values[values.len() - 2];
-        let ident = (target.kind == ValKind::LocalTarget).then(|| self.identifier_of(Name(target.name)));
-        self.assign(ident);
     }
 
     #[inline(always)]
