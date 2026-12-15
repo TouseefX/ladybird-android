@@ -54,7 +54,9 @@ android {
         ndk {
             // Specifies the ABI configurations of your native
             // libraries Gradle should build and package with your app.
-            abiFilters += listOf("x86_64", "arm64-v8a")
+            // armeabi-v7a is for 32-bit ARM devices, which the engine builds for with an interpreter for JavaScript,
+            // as its optimizing JIT generates code for 64-bit targets only.
+            abiFilters += listOf("armeabi-v7a", "x86_64", "arm64-v8a")
         }
     }
 
@@ -140,10 +142,11 @@ android {
     }
 }
 
-// Releases are for phones, so a release APK carries only arm64-v8a, even when build/helpers and build/prebuilt-jni also
-// hold an x86_64 build for the emulator. -PladybirdReleaseAbis=x86_64 (or a comma-separated list) makes a release
-// APK of other ABIs, such as one to try R8's shrinking on the emulator.
-val releaseAbis = providers.gradleProperty("ladybirdReleaseAbis").orNull?.split(',')?.map { it.trim() } ?: listOf("arm64-v8a")
+// Releases are for phones, so a release APK carries the ABIs phones run: arm64-v8a and, for 32-bit devices,
+// armeabi-v7a, even when build/helpers and build/prebuilt-jni also hold an x86_64 build for the emulator.
+// -PladybirdReleaseAbis=x86_64 (or a comma-separated list) makes a release APK of other ABIs, such as one to try R8's
+// shrinking on the emulator.
+val releaseAbis = providers.gradleProperty("ladybirdReleaseAbis").orNull?.split(',')?.map { it.trim() } ?: listOf("arm64-v8a", "armeabi-v7a")
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") - releaseAbis.toSet())

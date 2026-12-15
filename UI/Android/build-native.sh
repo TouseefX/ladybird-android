@@ -2,11 +2,12 @@
 #
 # Builds Ladybird's native code for Android with CMake and gathers the libraries for Gradle to package:
 #
-#   UI/Android/build-native.sh [arm64-v8a|x86_64]
+#   UI/Android/build-native.sh [arm64-v8a|armeabi-v7a|x86_64]
 #   cd UI/Android && ./gradlew assembleDebug -PladybirdNativeBuildDir=../../Build/android-arm64-v8a
 #
 # This is quicker to work with than Gradle's own CMake build, and builds the helper processes as well.
-# Needs ANDROID_HOME (or ~/Android/Sdk), the NDK version build.gradle.kts names, and rustup's Android target.
+# Needs ANDROID_HOME (or ~/Android/Sdk), the NDK version build.gradle.kts names, and rustup's Android target:
+# rustup target add aarch64-linux-android armv7-linux-androideabi (and x86_64-linux-android for the emulator).
 
 set -e
 
@@ -26,6 +27,10 @@ export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$SOURCE_DIR/Build/caches}
 cd "$SOURCE_DIR"
 python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vcpkg import build_vcpkg; build_vcpkg(pathlib.Path("Build/vcpkg-release").resolve())'
 
+# NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
+NEON_FLAG=
+[ "$ABI" = armeabi-v7a ] && NEON_FLAG=-DANDROID_ARM_NEON=ON
+
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
     cmake -S . -B "$BUILD_DIR" -G Ninja \
         -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-30 -DANDROID_NDK="$NDK" -DCMAKE_ANDROID_NDK="$NDK" \
@@ -34,7 +39,7 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
         -DLADYBIRD_VCPKG_TYPE=release -DVCPKG_TARGET_ANDROID=ON -DLADYBIRD_CACHE_DIR="$SOURCE_DIR/Build/caches" \
         -DBUILD_SHARED_LIBS=ON -DCMAKE_SKIP_INSTALL_RULES=ON \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO=RelWithDebInfo;Release;None;NOCONFIG;" \
-        -DCMAKE_CXX_FLAGS=-std=c++23
+        -DCMAKE_CXX_FLAGS=-std=c++23 $NEON_FLAG
 fi
 
 HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')
@@ -52,6 +57,7 @@ ninja -C "$BUILD_DIR" -t inputs ladybird $HELPERS | grep -E '^lib/[^/]+\.so$' | 
 done
 case "$ABI" in
     arm64-v8a) TRIPLE=aarch64-linux-android ;;
+    armeabi-v7a) TRIPLE=armv7-linux-androideabi ;;
     x86_64) TRIPLE=x86_64-linux-android ;;
 esac
 cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$TRIPLE/libc++_shared.so" "$JNI_DIR/"
