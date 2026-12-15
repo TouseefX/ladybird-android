@@ -203,8 +203,16 @@ jobs:
 
       # The crates build for the host here, which catches what they don't compile on, without the hour vcpkg and the
       # engine take first. The build scripts run too, so the interpreter's layout and assembly are made and checked.
+      # The errors are repeated as annotations because a job's log is not reachable from every client.
       - name: Check the workspace
-        run: cargo check --workspace
+        run: |
+          set -o pipefail
+          cargo check --workspace 2>&1 | tee check.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E '^error(\[|:)|panicked at' check.log | head -40 | sed 's/^/::error::/' || true
+          fi
+          exit "$status"
 
   flap:
     name: Flap tests
@@ -214,4 +222,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - name: Run Flap's tests
-        run: cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml
+        run: |
+          set -o pipefail
+          cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E '^error(\[|:)|panicked at' test.log | head -40 | sed 's/^/::error::/' || true
+          fi
+          exit "$status"

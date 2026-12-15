@@ -929,6 +929,8 @@ handler Widen(dst: out Operand, src: in Operand) {
                     assert!(assembly.contains("sdiv x"));
                     assert!(assembly.contains("msub x"));
                 }
+                // The loop above compiles for x86-64 and AArch64 only.
+                Architecture::Arm => {}
             }
         }
     }
@@ -984,6 +986,8 @@ handler Outer() {
                     assert!(assembly.contains("uxtw #3"), "{assembly}");
                     assert!(assembly.contains(", x9, xzr, ne"), "{assembly}");
                 }
+                // The loop above compiles for x86-64 and AArch64 only.
+                Architecture::Arm => {}
             }
         }
     }
