@@ -37,6 +37,11 @@ impl Opcode {
     /// Chooses the ARM encoding of a semantic operation. Every operation family gets its arm
     /// here as it is implemented; anything not yet encoded panics rather than picking a wrong
     /// instruction.
+    pub(crate) fn select(operation: super::description::Operation) -> Self {
+        let _ = operation;
+        unimplemented!("the ARMv7 encoding of this operation is not implemented yet")
+    }
+
     pub(crate) fn select_for_operands(
         operation: super::description::Operation,
         _operands: &[super::ir::Operand],

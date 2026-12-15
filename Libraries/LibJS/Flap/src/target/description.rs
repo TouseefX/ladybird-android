@@ -240,6 +240,7 @@ impl SelectedOpcode {
             opcode: match architecture {
                 Architecture::X86_64 => ArchitectureOpcode::X86_64(x86_64_target::Opcode::select(operation)),
                 Architecture::Aarch64 => ArchitectureOpcode::Aarch64(aarch64_target::Opcode::select(operation)),
+                Architecture::Arm => ArchitectureOpcode::Arm(arm_target::Opcode::select(operation)),
             },
         }
     }
@@ -569,6 +570,11 @@ pub(crate) struct InstructionDescription {
     pub(crate) zeroes_if_inputs_alias: bool,
     pub(crate) x86_64: ArchSpec,
     pub(crate) aarch64: ArchSpec,
+    /// ARMv7's footprint. Until the arm backend's instruction family lands, the builders copy
+    /// the AArch64 footprint into it, whose registers are tagged AArch64 and so do not name
+    /// ARM registers; nothing reads it while opcode selection for ARM panics rather than
+    /// selecting an instruction.
+    pub(crate) arm: ArchSpec,
 }
 
 impl InstructionDescription {
@@ -586,6 +592,7 @@ impl InstructionDescription {
             zeroes_if_inputs_alias: false,
             x86_64: ArchSpec::NONE,
             aarch64: ArchSpec::NONE,
+            arm: ArchSpec::NONE,
         }
     }
 
@@ -647,6 +654,8 @@ impl InstructionDescription {
     const fn scratches(mut self, x86_64: &'static [PhysicalRegister], aarch64: &'static [PhysicalRegister]) -> Self {
         self.x86_64.trailing_scratch_registers = x86_64;
         self.aarch64.trailing_scratch_registers = aarch64;
+        // See the field's comment: a placeholder until the arm footprint lands.
+        self.arm.trailing_scratch_registers = aarch64;
         self
     }
 
@@ -659,6 +668,8 @@ impl InstructionDescription {
     ) -> Self {
         self.x86_64.scratch_registers_before_trailing_operands = x86_64;
         self.aarch64.scratch_registers_before_trailing_operands = aarch64;
+        // See the field's comment: a placeholder until the arm footprint lands.
+        self.arm.scratch_registers_before_trailing_operands = aarch64;
         self
     }
 
@@ -667,6 +678,7 @@ impl InstructionDescription {
         match arch {
             Architecture::X86_64 => &self.x86_64,
             Architecture::Aarch64 => &self.aarch64,
+            Architecture::Arm => &self.arm,
         }
     }
 
