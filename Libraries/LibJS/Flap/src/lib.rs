@@ -69,6 +69,10 @@ pub use target::ir::{AllocatedProgram, MachineProgram, Program as TargetProgram}
 pub enum Architecture {
     X86_64,
     Aarch64,
+    /// 32-bit ARM (ARMv7-A), the architecture of the armeabi-v7a Android ABI, with VFP/NEON
+    /// floating point. Its registers are 32 bits, so the u64 the interpreter's values are made
+    /// of takes two of them; see the arm backend for how that is expressed.
+    Arm,
 }
 
 /// The object-file conventions expected by the generated assembly.
@@ -680,6 +684,7 @@ impl Compiler {
         let text = match self.options.target.architecture {
             Architecture::X86_64 => target::x86_64::generate(machine, &self.options),
             Architecture::Aarch64 => target::aarch64::generate(machine, &self.options),
+            Architecture::Arm => target::arm::generate(machine, &self.options),
         };
         Ok(Assembly { text })
     }

@@ -103,7 +103,10 @@ pub fn raw_native_return_convention(target: Target) -> RawNativeReturnConvention
     match (target.architecture, target.object_format) {
         (_, ObjectFormat::Coff) | (Architecture::X86_64, ObjectFormat::MachO) => RawNativeReturnConvention::OutPointer,
         (Architecture::X86_64, ObjectFormat::Elf)
-        | (Architecture::Aarch64, ObjectFormat::Elf | ObjectFormat::MachO) => RawNativeReturnConvention::Registers,
+        | (Architecture::Aarch64, ObjectFormat::Elf | ObjectFormat::MachO)
+        // The ARM procedure call standard returns anything that fits in r0 (and r1 for a
+        // double word) in registers, as AArch64 does.
+        | (Architecture::Arm, ObjectFormat::Elf | ObjectFormat::MachO) => RawNativeReturnConvention::Registers,
     }
 }
 

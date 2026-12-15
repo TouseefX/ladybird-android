@@ -62,8 +62,8 @@ pub(crate) use crate::intrinsic::{
     IntegerWidth, MemoryOperation, MemoryWidth, PairWidth, SignCondition, TestCondition, ZeroCondition,
 };
 use crate::target::ir::Operand;
-use crate::target::registers::{PhysicalRegister, RegisterClass, aarch64, x86_64};
-use crate::target::{aarch64 as aarch64_target, x86_64 as x86_64_target};
+use crate::target::registers::{PhysicalRegister, RegisterClass, aarch64, arm, x86_64};
+use crate::target::{aarch64 as aarch64_target, arm as arm_target, x86_64 as x86_64_target};
 
 /// An architecture-selected target instruction.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -76,6 +76,7 @@ pub(crate) struct SelectedOpcode {
 pub(crate) enum ArchitectureOpcode {
     X86_64(x86_64_target::Opcode),
     Aarch64(aarch64_target::Opcode),
+    Arm(arm_target::Opcode),
 }
 
 impl ArchitectureOpcode {
@@ -83,6 +84,7 @@ impl ArchitectureOpcode {
         match self {
             Self::X86_64(_) => Architecture::X86_64,
             Self::Aarch64(_) => Architecture::Aarch64,
+            Self::Arm(_) => Architecture::Arm,
         }
     }
 
@@ -96,6 +98,13 @@ impl ArchitectureOpcode {
     pub(crate) fn aarch64(self) -> aarch64_target::Opcode {
         let Self::Aarch64(opcode) = self else {
             unreachable!("expected an AArch64 opcode")
+        };
+        opcode
+    }
+
+    pub(crate) fn arm(self) -> arm_target::Opcode {
+        let Self::Arm(opcode) = self else {
+            unreachable!("expected an ARM opcode")
         };
         opcode
     }
@@ -214,6 +223,7 @@ impl Operation {
                 Architecture::Aarch64 => {
                     ArchitectureOpcode::Aarch64(aarch64_target::Opcode::select_for_operands(operation, operands))
                 }
+                Architecture::Arm => ArchitectureOpcode::Arm(arm_target::Opcode::select_for_operands(operation, operands)),
             },
         }
     }

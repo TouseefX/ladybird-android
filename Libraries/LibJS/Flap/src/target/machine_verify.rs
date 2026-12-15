@@ -166,6 +166,12 @@ fn verify_address(
                 return function_error(function, "AArch64 machine address must encode its scale in the opcode");
             }
         }
+        Architecture::Arm => {
+            if address.scale.is_some() {
+                // ARMv7 scaled-index addressing encodes the scale in the instruction too.
+                return function_error(function, "ARM machine address must encode its scale in the opcode");
+            }
+        }
     }
     Ok(())
 }
@@ -320,6 +326,7 @@ impl MachineOpcode {
         match self {
             MachineOpcode::X86_64(opcode) => opcode.operands_are_valid(operands),
             MachineOpcode::Aarch64(opcode) => opcode.operands_are_valid(operands),
+            MachineOpcode::Arm(opcode) => opcode.operands_are_valid(operands),
         }
     }
 
@@ -327,6 +334,7 @@ impl MachineOpcode {
         match self {
             MachineOpcode::X86_64(opcode) => opcode.encoding_is_valid(operands),
             MachineOpcode::Aarch64(opcode) => opcode.encoding_is_valid(operands),
+            MachineOpcode::Arm(opcode) => opcode.encoding_is_valid(operands),
         }
     }
 
@@ -334,13 +342,16 @@ impl MachineOpcode {
         match self {
             MachineOpcode::X86_64(opcode) => opcode.is_pseudo(),
             MachineOpcode::Aarch64(opcode) => opcode.is_pseudo(),
+            MachineOpcode::Arm(opcode) => opcode.is_pseudo(),
         }
     }
 
     fn is_label(self) -> bool {
         matches!(
             self,
-            MachineOpcode::X86_64(super::x86_64::Opcode::Label) | MachineOpcode::Aarch64(super::aarch64::Opcode::Label)
+            MachineOpcode::X86_64(super::x86_64::Opcode::Label)
+                | MachineOpcode::Aarch64(super::aarch64::Opcode::Label)
+                | MachineOpcode::Arm(super::arm::Opcode::Label)
         )
     }
 }
