@@ -7,6 +7,8 @@ explains how releases are made.
 
 ## Unreleased
 
+This is a test prerelease.
+
 ### Changed
 - A page that goes full screen is named on the screen, as it could draw an address bar of its own.
 - The alerts and questions of a page in a tab that isn't on screen wait until you go to the tab, rather than show over
