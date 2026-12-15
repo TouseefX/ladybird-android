@@ -194,6 +194,18 @@ jobs:
             ladybird.log
           retention-days: 7
 
+  rust:
+    name: Rust check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The crates build for the host here, which catches what they don't compile on, without the hour vcpkg and the
+      # engine take first. The build scripts run too, so the interpreter's layout and assembly are made and checked.
+      - name: Check the workspace
+        run: cargo check --workspace
+
   flap:
     name: Flap tests
     runs-on: ubuntu-24.04
