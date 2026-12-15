@@ -206,11 +206,10 @@ jobs:
       # The errors are repeated as annotations because a job's log is not reachable from every client.
       - name: Check the workspace
         run: |
-          set -o pipefail
-          cargo check --workspace 2>&1 | tee check.log
-          status=${PIPESTATUS[0]}
+          status=0
+          cargo check --workspace 2>&1 | tee check.log || status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E '^error(\[|:)|panicked at' check.log | head -40 | sed 's/^/::error::/' || true
+            { grep -E '^error(\[|:)|panicked at' check.log || tail -40 check.log; } | head -40 | sed 's/^/::error::/'
           fi
           exit "$status"
 
@@ -223,10 +222,9 @@ jobs:
 
       - name: Run Flap's tests
         run: |
-          set -o pipefail
-          cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml 2>&1 | tee test.log
-          status=${PIPESTATUS[0]}
+          status=0
+          cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml 2>&1 | tee test.log || status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E '^error(\[|:)|panicked at' test.log | head -40 | sed 's/^/::error::/' || true
+            { grep -E '^error(\[|:)|panicked at' test.log || tail -40 test.log; } | head -40 | sed 's/^/::error::/'
           fi
           exit "$status"
