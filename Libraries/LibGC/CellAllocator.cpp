@@ -141,8 +141,10 @@ CellAllocator::~CellAllocator()
     FFI::rust_gc_allocator_destroy(m_allocator);
 }
 
-// NB: LibGC's Rust core reads whether a type has a destructor from here, see TYPE_INFO_DESTROY_OFFSET.
-static_assert(__builtin_offsetof(CellTypeInfo, destroy) == 32);
+// NB: LibGC's Rust core reads whether a type has a destructor from here, see TYPE_INFO_DESTROY_OFFSET, which is this
+//     same offset for the build's word size: destroy is the third function pointer, past the two u32s, the CellKind
+//     and its padding, and function pointers are 4 bytes wide on 32-bit.
+static_assert(__builtin_offsetof(CellTypeInfo, destroy) == (sizeof(void*) == 8 ? 32 : 20));
 static_assert(sizeof(CellAllocator::LocalFreeCells) == sizeof(FFI::LocalFreeCells));
 static_assert(__builtin_offsetof(CellAllocator::LocalFreeCells, cursor) == __builtin_offsetof(FFI::LocalFreeCells, cursor));
 static_assert(__builtin_offsetof(CellAllocator::LocalFreeCells, end) == __builtin_offsetof(FFI::LocalFreeCells, end));

@@ -7,6 +7,7 @@
 #pragma once
 
 #include <AK/BitCast.h>
+#include <AK/NumericLimits.h>
 #include <AK/Types.h>
 #include <LibGC/Cell.h>
 #include <LibGC/HeapRegion.h>
@@ -14,7 +15,10 @@
 namespace GC {
 
 static_assert(sizeof(double) == 8);
-static_assert(sizeof(void*) == sizeof(u64));
+// The payload of a pointer-backed value holds the cell's offset from the heap region's base, which extract_pointer_bits
+// adds back to the base in a FlatPtr, so the region has to fit in one. The tags live in the top 16 bits of the u64
+// either way, so that is the only constraint a 32-bit target puts on NaN-boxing.
+static_assert(HEAP_REGION_OFFSET_MASK <= NumericLimits<FlatPtr>::max());
 // To make our Value representation compact we can use the fact that IEEE
 // doubles have a lot (2^52 - 2) of NaN bit patterns. The canonical form being
 // just 0x7FF8000000000000 i.e. sign = 0 exponent is all ones and the top most

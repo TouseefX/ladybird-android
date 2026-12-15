@@ -61,7 +61,9 @@ struct SizeClassTable {
 pub struct InlineAllocationInfo {
     pub allocated_bytes_since_last_gc: NonNull<usize>,
     pub gc_bytes_threshold: NonNull<usize>,
-    pub total_allocated_bytes: NonNull<usize>,
+    /// The bytes the heap has allocated in total, which is u64 in LibGC on every architecture, so it counts past
+    /// 4 GB on 32-bit, where usize is half as wide.
+    pub total_allocated_bytes: NonNull<u64>,
     pub free_cell_next_offset: usize,
     pub free_cell_link_mask: usize,
     /// Where an allocator keeps the cursor, the end and the cell size of the never-allocated cells it bumps through
@@ -195,7 +197,7 @@ impl Heap {
             inline_allocation_info: InlineAllocationInfo {
                 allocated_bytes_since_last_gc: counter(layout.heap_allocated_bytes_since_last_gc_offset),
                 gc_bytes_threshold: counter(layout.heap_gc_bytes_threshold_offset),
-                total_allocated_bytes: counter(layout.heap_total_allocated_bytes_offset),
+                total_allocated_bytes: counter(layout.heap_total_allocated_bytes_offset).cast::<u64>(),
                 free_cell_next_offset: layout.free_cell_next_offset as usize,
                 free_cell_link_mask: layout.free_cell_link_mask as usize,
                 local_cursor_offset: layout.local_cursor_offset as usize,
@@ -536,7 +538,7 @@ impl Heap {
             }
             info.allocated_bytes_since_last_gc.write(allocated_bytes);
             info.total_allocated_bytes
-                .write(info.total_allocated_bytes.read() + cell_size);
+                .write(info.total_allocated_bytes.read() + cell_size as u64);
             if from_list {
                 // NB: Only the bits of the link under the mask count, so that the next cell is in the block of this one
                 //     whatever the link was overwritten with.

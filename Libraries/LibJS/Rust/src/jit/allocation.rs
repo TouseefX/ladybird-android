@@ -152,7 +152,7 @@ pub fn allocation_infos<'d>(
         heap: heap_address,
         heap_allocated_bytes_offset: heap_offset(inline.allocated_bytes_since_last_gc),
         heap_threshold_offset: heap_offset(inline.gc_bytes_threshold),
-        heap_total_allocated_bytes_offset: heap_offset(inline.total_allocated_bytes),
+        heap_total_allocated_bytes_offset: heap_offset(inline.total_allocated_bytes.cast::<usize>()),
         local_free_list_offset: 0,
         freelist_next_offset: offset(inline.free_cell_next_offset),
         freelist_link_mask: u32::try_from(inline.free_cell_link_mask).expect("links are offsets within a block"),

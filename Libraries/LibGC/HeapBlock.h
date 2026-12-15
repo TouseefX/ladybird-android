@@ -71,8 +71,10 @@ private:
     u32 m_cell_size { 0 };
     // NB: Computed once, since dividing by the cell size is slow.
     u32 m_cell_count { 0 };
-    // NB: Pads the header to the size that sets how many cells of each size a block holds, see cells_offset().
-    [[maybe_unused]] u8 m_reserved[72];
+    // NB: Pads the header to the size that sets how many cells of each size a block holds, see cells_offset(). The
+    //     pointers before it are half as wide on 32-bit, so it takes more bytes there to pad the header out to the
+    //     same 112.
+    [[maybe_unused]] u8 m_reserved[sizeof(void*) == 8 ? 72 : 88];
     [[maybe_unused]] alignas(max_cell_alignment) u8 m_storage[];
 
 public:

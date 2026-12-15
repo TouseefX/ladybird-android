@@ -69,9 +69,6 @@ ErrorOr<void> PrimitiveStorage::Allocator::ensure_cage()
     if (m_cage_base)
         return {};
 
-    if constexpr (sizeof(FlatPtr) < sizeof(u64))
-        return Error::from_errno(ENOMEM);
-
     // Leave inaccessible memory after the logical cage, so that neither a
     // masked fixed-width access at the top edge nor a JIT access at a masked
     // offset plus a scaled 32-bit index can reach an unrelated mapping.

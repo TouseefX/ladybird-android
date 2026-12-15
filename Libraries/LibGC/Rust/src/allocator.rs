@@ -106,8 +106,12 @@ struct Lists {
     kept_by_pins: HashMap<usize, CellBits>,
 }
 
-/// Where C++ `CellTypeInfo` keeps its destroy function, which CellAllocator.cpp asserts.
+/// Where C++ `CellTypeInfo` keeps its destroy function, which CellAllocator.cpp asserts. It is the third function
+/// pointer, past the two u32s, the CellKind and its padding, and function pointers are 4 bytes wide on 32-bit.
+#[cfg(target_pointer_width = "64")]
 const TYPE_INFO_DESTROY_OFFSET: usize = 32;
+#[cfg(not(target_pointer_width = "64"))]
+const TYPE_INFO_DESTROY_OFFSET: usize = 20;
 
 /// Whether the cells of the type that `type_info` describes have a destructor. Without type info, as in the tests, they
 /// are taken to have one.

@@ -23,12 +23,20 @@ use crate::os;
 
 pub const BLOCK_SIZE: usize = 16 * 1024;
 
-/// The smallest cell, which has room for the link of a free cell after the header of a cell.
+/// The smallest cell, which has room for the link of a free cell after the header of a cell. A cell header holds a
+/// vtable pointer and a few bytes of state, which half as wide on 32-bit, where the link is a u32 too.
+#[cfg(target_pointer_width = "64")]
 pub const MIN_CELL_SIZE: usize = 24;
+#[cfg(not(target_pointer_width = "64"))]
+pub const MIN_CELL_SIZE: usize = 16;
 
 /// A cell's bit in the bitmaps of its block is its offset in the block divided by its size, which the smallest cells
-/// take the most bits for.
+/// take the most bits for. A 32-bit build's cells are smaller, so a block holds more of them and the bitmaps are
+/// longer.
+#[cfg(target_pointer_width = "64")]
 pub const CELL_BITMAP_WORDS: usize = 11;
+#[cfg(not(target_pointer_width = "64"))]
+pub const CELL_BITMAP_WORDS: usize = 17;
 
 const _: () = assert!(CELL_BITMAP_WORDS == (BLOCK_SIZE / MIN_CELL_SIZE + 1).div_ceil(64));
 
@@ -79,8 +87,12 @@ pub struct BlockDescriptor {
     pub run_blocks: u32,
     /// For a later block of a large cell, how many blocks after the first one it is. Read atomically, as is the kind.
     pub head_distance: u32,
-    /// Rounds the descriptor up to 256 bytes, four whole cache lines in the table.
+    /// Rounds the descriptor up to whole cache lines in the table, so descriptors don't share one: 256 bytes, four
+    /// of them, on 64-bit, and 384, six of them, on 32-bit, whose longer bitmaps and narrower pointers it takes.
+    #[cfg(target_pointer_width = "64")]
     pub reserved2: [u8; 24],
+    #[cfg(not(target_pointer_width = "64"))]
+    pub reserved2: [u8; 64],
 }
 
 /// The kinds of block, see BlockDescriptor::kind. A block of cells of one size, or no block at all.
@@ -92,7 +104,10 @@ pub const BLOCK_KIND_LARGE_CELL_HEAD: u8 = 1;
 /// the cell from an address in the middle of it.
 pub const BLOCK_KIND_LARGE_CELL_TAIL: u8 = 2;
 
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(size_of::<BlockDescriptor>() == 256);
+#[cfg(not(target_pointer_width = "64"))]
+const _: () = assert!(size_of::<BlockDescriptor>() == 384);
 
 impl BlockDescriptor {
     pub fn heap(&self) -> *mut c_void {

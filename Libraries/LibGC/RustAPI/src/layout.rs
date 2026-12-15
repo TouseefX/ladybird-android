@@ -11,17 +11,34 @@ use crate::capi::{self, GCLayout};
 /// Where a visitor keeps the marker it marks for, right after the vtable pointer of the C++ Cell::Visitor.
 pub const VISITOR_MARKER_OFFSET: usize = size_of::<usize>();
 
-/// Where a GC::WeakImpl keeps the address of its cell, which LibGC clears once the cell is collected.
+/// Where a GC::WeakImpl keeps the address of its cell, which LibGC clears once the cell is collected. Its reference
+/// count and state come first, which take half the space on 32-bit.
+#[cfg(target_pointer_width = "64")]
 pub const WEAK_IMPL_POINTER_OFFSET: usize = 16;
+#[cfg(not(target_pointer_width = "64"))]
+pub const WEAK_IMPL_POINTER_OFFSET: usize = 8;
 
 /// Where a cell keeps the state of its identity hash, its State and its CellKind, after the word that holds the vtable
-/// pointer of a C++ cell, or that belongs to the foreign implementation of a cell defined outside of C++.
+/// pointer of a C++ cell, or that belongs to the foreign implementation of a cell defined outside of C++. That word is
+/// half as wide on 32-bit, and the three bytes stay in the same order.
+#[cfg(target_pointer_width = "64")]
 pub const CELL_IDENTITY_HASH_STATE_OFFSET: usize = 8;
+#[cfg(target_pointer_width = "64")]
 pub const CELL_STATE_OFFSET: usize = 9;
+#[cfg(target_pointer_width = "64")]
 pub const CELL_KIND_OFFSET: usize = 10;
+#[cfg(not(target_pointer_width = "64"))]
+pub const CELL_IDENTITY_HASH_STATE_OFFSET: usize = 4;
+#[cfg(not(target_pointer_width = "64"))]
+pub const CELL_STATE_OFFSET: usize = 5;
+#[cfg(not(target_pointer_width = "64"))]
+pub const CELL_KIND_OFFSET: usize = 6;
 
-/// The size of the smallest cell LibGC allocates.
+/// The size of the smallest cell LibGC allocates, see MIN_CELL_SIZE in LibGC's Rust core.
+#[cfg(target_pointer_width = "64")]
 pub const MIN_CELL_SIZE: usize = 24;
+#[cfg(not(target_pointer_width = "64"))]
+pub const MIN_CELL_SIZE: usize = 16;
 
 /// The bits of a cell's identity hash state, see gc_cell_identity_hash().
 pub const IDENTITY_HASH_HASHED: u8 = 1 << 0;
