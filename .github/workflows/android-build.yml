@@ -2,9 +2,12 @@ name: Android build
 
 # Builds the app for every ABI a release APK holds, arm64-v8a and armeabi-v7a, so a compile error in either is caught
 # here rather than at release, and runs the instrumentation tests of the armeabi-v7a APK on an emulator. The tests
-# cannot run natively on the emulator: ARM runners, which these builds use for their speed, have no KVM, and KVM only
-# runs same-architecture guests, so the armeabi-v7a APK runs on an x86_64 emulator through ARM translation, the same
-# way developers' arm64-v8a APKs run on it today.
+# cannot run natively on the emulator: ARM runners, which these builds could use for their speed, have no KVM, and KVM
+# only runs same-architecture guests, so the armeabi-v7a APK runs on an x86_64 emulator through ARM translation, the
+# same way developers' arm64-v8a APKs run on it today. It also runs Flap's own tests, the compiler of the
+# interpreter.
+#
+# Upstream's own workflows build the desktop browser, and skip themselves in this repository.
 
 on:
   push:
@@ -21,8 +24,8 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.abi }}
     runs-on: ubuntu-24.04
+    # The first build, with nothing cached, takes hours on the runner's 4 cores.
     timeout-minutes: 330
     strategy:
       fail-fast: false
@@ -30,103 +33,140 @@ jobs:
         abi: [arm64-v8a, armeabi-v7a]
     env:
       ABI: ${{ matrix.abi }}
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg_cache
+      CCACHE_DIR: ${{ github.workspace }}/../ccache
+      CCACHE_MAXSIZE: 4G
+      CCACHE_BASEDIR: ${{ github.workspace }}
+
     steps:
-      - name: Make room for the build
+      # A build with nothing cached needs about 40 GB, more than the runner has free. Its tools for other languages go,
+      # and the build goes on the runner's second disk, when there is one.
+      - name: Make room
         run: |
-          df -h
-          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost
-          df -h
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Expand the second disk
+          set -euo pipefail
+          df -h / /mnt || true
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium \
+            "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
+          sudo docker image prune --all --force > /dev/null || true
+          df -h / /mnt || true
+
+      - uses: actions/checkout@v7.0.1
+
+      - name: Put the build on the second disk
         run: |
-          ROOT_DEVICE=$(df --output=source / | tail -n1)
-          DISK_DEVICE=${ROOT_DEVICE%p?*}
-          sudo growpart $DISK_DEVICE $(echo $ROOT_DEVICE | grep -o '[0-9]*$')
-          sudo resize2fs $ROOT_DEVICE
-      - name: Install build tools
+          set -euo pipefail
+          if [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 40 ]; then
+            sudo mkdir -p /mnt/Build
+            sudo chown "$(id -u):$(id -g)" /mnt/Build
+            ln -s /mnt/Build Build
+          fi
+          mkdir -p Build/caches
+
+      - name: Install the tools
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y autoconf automake build-essential ccache clang-format cmake curl ffmpeg git \
-            libavcodec-dev libavformat-dev libavutil-dev libgl1-mesa-dev nasm ninja-build patch pkg-config python3 \
-            ruby-full rustup texinfo unzip vcpkg yasm
-          sudo apt-get install -y libssl-dev libjbig-dev liblzma-dev libjson-c-dev libwebp-dev
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          # The engine's Rust crates build for the ABI being built: armeabi-v7a's target is 32-bit.
+          sudo apt-get install -y autoconf autoconf-archive automake ccache libtool nasm pkg-config
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # yes ends when the SDK manager stops reading, which pipefail would count as a failure.
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          # The NDK is a release candidate, which only the SDK manager's other channels offer.
+          ndk=$(sed -n 's/.*ndkVersion = "\(.*\)".*/\1/p' UI/Android/build.gradle.kts)
+          "$sdkmanager" --channel=3 "ndk;$ndk" "cmake;3.31.6" > /dev/null
+          # The toolchain that rust-toolchain.toml names, with the target of the ABI being built. The toolchain is also
+          # made the default: cargo runs in the build directory, which can be on the second disk, outside the checkout
+          # and its rust-toolchain.toml.
           case "$ABI" in
             arm64-v8a) rust_target=aarch64-linux-android ;;
             armeabi-v7a) rust_target=armv7-linux-androideabi ;;
           esac
+          rustup toolchain install
           rustup target add "$rust_target"
-      - name: Restore vcpkg cache
-        uses: actions/cache@v4
+          rustup default "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      # vcpkg's packages are built from source when they aren't in its binary cache, which takes most of an hour.
+      - uses: actions/cache/restore@v6.1.0
         with:
-          key: vcpkg-Android-${{ env.ABI }}-${{ hashFiles('Meta/CMake/vcpkg/**') }}
-          path: |
-            ~/.cache/vcpkg/archives
-            ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
-      - name: Restore vcpkg toolchain cache
-        uses: actions/cache@v4
+          path: Build/caches/vcpkg-binary-cache
+          key: vcpkg-${{ env.ABI }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'Meta/CMake/vcpkg/**', 'UI/Android/build.gradle.kts') }}
+          restore-keys: vcpkg-${{ env.ABI }}-
+
+      - uses: actions/cache/restore@v6.1.0
         with:
-          key: vcpkg-toolchain-Android-${{ env.ABI }}
-          path: Build/android-${{ env.ABI }}/vcpkg_toolchain
-      - name: Restore ccache
-        uses: actions/cache@v4
-        with:
-          key: ccache-Android-${{ env.ABI }}-${{ github.sha }}
-          restore-keys: |
-            ccache-Android-${{ env.ABI }}-
           path: ${{ env.CCACHE_DIR }}
-      - name: Configure ccache
+          key: ccache-${{ env.ABI }}-${{ github.sha }}
+          restore-keys: ccache-${{ env.ABI }}-
+
+      - name: Build the native code
+        id: native
         run: |
-          ccache --set-config=max_size=4G
           ccache --zero-stats
-      - name: Build native code
-        run: UI/Android/build-native.sh "$ABI"
-      - name: Build APK
+          UI/Android/build-native.sh "$ABI"
+          ccache --show-stats
+
+      # Kept when the build fails too, as what was built still makes the next try quicker.
+      - uses: actions/cache/save@v6.1.0
+        if: always() && steps.native.outcome != 'skipped'
+        with:
+          path: Build/caches/vcpkg-binary-cache
+          key: vcpkg-${{ env.ABI }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'Meta/CMake/vcpkg/**', 'UI/Android/build.gradle.kts') }}
+
+      - uses: actions/cache/save@v6.1.0
+        if: always() && steps.native.outcome != 'skipped'
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ env.ABI }}-${{ github.sha }}
+
+      # The instrumentation test APK is built here, next to the app, so both are signed with this runner's debug key
+      # and the test APK installs over the app it tests.
+      - name: Build the APK
+        working-directory: UI/Android
         run: |
-          cd UI/Android
-          ./gradlew assembleDebug -PladybirdNativeBuildDir="$GITHUB_WORKSPACE/Build/android-$ABI"
-          # The instrumentation test APK must be signed with the same key as the app it tests, so it is built here,
-          # next to the app, and travels with it.
-          ./gradlew assembleDebugAndroidTest -PladybirdNativeBuildDir="$GITHUB_WORKSPACE/Build/android-$ABI"
+          set -euo pipefail
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest "-PladybirdNativeBuildDir=$GITHUB_WORKSPACE/Build/android-$ABI"
           cp build/outputs/apk/debug/Ladybird-debug.apk "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk"
           cp build/outputs/apk/androidTest/debug/Ladybird-debug-androidTest.apk \
             "$GITHUB_WORKSPACE/Ladybird-androidTest-$ABI-$GITHUB_SHA.apk"
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Ladybird-${{ env.ABI }}
+          name: Ladybird-${{ env.ABI }}-${{ github.sha }}
           path: Ladybird-*.apk
           retention-days: 7
-      - name: Print ccache stats
-        if: success()
-        run: ccache --show-stats
+          # An APK is a zip already.
+          compression-level: 0
 
   test:
     name: Test armeabi-v7a on x86_64 emulator
     needs: build
     runs-on: ubuntu-24.04
+    # The emulator boots translated, which is slower than native.
     timeout-minutes: 180
     env:
       ABI: armeabi-v7a
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download APK and instrumentation test APK
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7.0.1
+
+      - name: Download the app and its instrumentation tests
+        uses: actions/download-artifact@v7.0.2
         with:
-          name: Ladybird-armeabi-v7a
-      - name: Enable KVM for the emulator
+          name: Ladybird-armeabi-v7a-${{ github.sha }}
+
+      # The runners have KVM, but udev gives it to the runner's group only after this rule is in place, and the
+      # emulator runs unaccelerated, at a tenth of the speed, without it.
+      - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
       - name: Set up Java
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-      - name: Run instrumentation tests
+
+      # The app is armeabi-v7a only, which the x86_64 image runs through its ARM translation, as it runs the
+      # arm64-v8a APKs developers install on it.
+      - name: Run the instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -134,17 +174,19 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            set -euo pipefail
             adb install -r Ladybird-debug-armeabi-v7a-*.apk
             adb install -r Ladybird-androidTest-armeabi-v7a-*.apk
             adb shell am instrument -w org.unllock.ladybird.test/androidx.test.runner.AndroidJUnitRunner
-      - name: Dump logs on failure
+
+      - name: Dump the logs
         if: failure()
         run: |
           adb logcat -d > logcat.txt || true
           adb shell run-as org.unllock.ladybird cat cache/ladybird.log > ladybird.log || true
-      - name: Upload logs
+
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
-        uses: actions/upload-artifact@v4
         with:
           name: test-logs
           path: |
@@ -157,11 +199,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential
+      - uses: actions/checkout@v7.0.1
+
       - name: Run Flap's tests
         run: cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml
