@@ -23,8 +23,8 @@ Ladybird for Android is a hobby project, made in spare time by [kleops9](https:/
 ## Trying it
 
 Download the APK of the [latest release](https://github.com/kleops9/ladybird-android/releases) on your phone, and open
-it to install it. Android asks once to allow installing apps from your browser or file manager. It needs a 64-bit ARM
-phone with Android 11 or later. New releases install over the old one.
+it to install it. Android asks once to allow installing apps from your browser or file manager. It needs an ARM phone
+with Android 11 or later, 64-bit or 32-bit. New releases install over the old one.
 
 To get updates on your phone, use one of these. Both install the same APKs, signed with the same key:
 - **F-Droid:** add the repository `https://kleops9.github.io/ladybird-android-fdroid/repo` in the F-Droid app, under
