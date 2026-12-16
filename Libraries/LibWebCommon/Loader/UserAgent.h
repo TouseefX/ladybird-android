@@ -20,6 +20,8 @@ namespace Web {
 #    define CPU_STRING "x86_64"
 #elif ARCH(AARCH64)
 #    define CPU_STRING "AArch64"
+#elif ARCH(ARM)
+#    define CPU_STRING "ARM"
 #elif ARCH(I386)
 #    define CPU_STRING "x86"
 #elif ARCH(RISCV64)
@@ -107,6 +109,8 @@ constexpr auto default_user_agent = "Mozilla/5.0 (" UA_PLATFORM_STRING ") " ENGI
 #        define NAVIGATOR_PLATFORM_MACHINE "x86_64"
 #    elif ARCH(AARCH64)
 #        define NAVIGATOR_PLATFORM_MACHINE "aarch64"
+#    elif ARCH(ARM)
+#        define NAVIGATOR_PLATFORM_MACHINE "armv7l"
 #    elif ARCH(I386)
 #        define NAVIGATOR_PLATFORM_MACHINE "i686"
 #    elif ARCH(RISCV64)
