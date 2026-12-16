@@ -108,7 +108,12 @@ jobs:
           UI/Android/build-native.sh "$ABI" 2>&1 | tee build.log || status=${PIPESTATUS[0]}
           ccache --show-stats
           if [ "$status" -ne 0 ]; then
-            { grep -E 'error:|Error|FAILED|fatal' build.log || tail -60 build.log; } | head -50 | sed 's/^/::error::/'
+            # vcpkg reports its failures in its own format and in its own log, so everything
+            # tail-like is annotated rather than a pattern that may miss them.
+            tail -80 build.log | sed 's/^/::error::/'
+            if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
+              sed 's/^/::error::/' "Build/android-$ABI/vcpkg-manifest-install.log"
+            fi
           else
             tail -30 build.log | sed 's/^/::notice::/'
           fi
