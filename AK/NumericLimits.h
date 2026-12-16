@@ -157,8 +157,20 @@ struct NumericLimits<f16> {
     static constexpr size_t digits() { return __FLT16_MANT_DIG__; }
 };
 
+// Whether a value of T can hold more than an i64 can: only for unsigned types at least as wide as i64, so on 32-bit
+// targets the comparison is never written at all, where a size_t against i64's maximum would be always false.
+template<typename T>
+[[nodiscard]] constexpr bool exceeds_i64_limits(T value)
+{
+    if constexpr (NumericLimits<T>::is_signed() || sizeof(T) < sizeof(i64))
+        return false;
+    else
+        return value > static_cast<T>(NumericLimits<i64>::max());
+}
+
 }
 
 #if USING_AK_GLOBALLY
 using AK::NumericLimits;
+using AK::exceeds_i64_limits;
 #endif
