@@ -30,9 +30,9 @@ cd "$SOURCE_DIR"
 # build; without an asset cache vcpkg takes its tools and sources from their authoritative
 # hosts directly, which the build machine can reach.
 export X_VCPKG_ASSET_SOURCES=clear
-echo "ladybird-android: stage vcpkg bootstrap"
+echo "::notice::ladybird-android: stage vcpkg bootstrap"
 python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vcpkg import build_vcpkg; build_vcpkg(pathlib.Path("Build/vcpkg-release").resolve())'
-echo "ladybird-android: stage vcpkg bootstrap done"
+echo "::notice::ladybird-android: stage vcpkg bootstrap done"
 
 # vcpkg's own acquisition of CMake 4.4.5 ends in "A suitable version of cmake was not found"
 # although the same release file downloads, extracts and runs when fetched by hand (the CI
@@ -42,7 +42,7 @@ CMAKE_TOOL=cmake-4.4.5-linux-x86_64
 CMAKE_URL="https://github.com/Kitware/CMake/releases/download/v4.4.5/$CMAKE_TOOL.tar.gz"
 VCPKG_DOWNLOADS=Build/vcpkg-release/downloads
 if [ ! -x "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake" ]; then
-    echo "ladybird-android: stage seed cmake tool"
+    echo "::notice::ladybird-android: stage seed cmake tool"
     mkdir -p "$VCPKG_DOWNLOADS/tools"
     if [ ! -f "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" ]; then
         curl -sSL --max-time 300 -o "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" "$CMAKE_URL"
@@ -51,7 +51,7 @@ if [ ! -x "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake" ]; then
     grep -o "cmake-$CMAKE_TOOL[^<]*\|<tool name=\"cmake\"[^>]*\|sha512=[^\"]*\"[^>]*cmake[^<]*" Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -5 || true
     grep -B1 -A3 'name="cmake"' Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -10 || true
     tar xzf "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" -C "$VCPKG_DOWNLOADS/tools/"
-    echo "ladybird-android: stage seed cmake tool done: $($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake --version | head -1)"
+    echo "::notice::ladybird-android: stage seed cmake tool done: $($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake --version | head -1)"
 fi
 
 # NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
@@ -60,7 +60,7 @@ if [ "$ABI" = armeabi-v7a ]; then
     NEON_FLAG=-DANDROID_ARM_NEON=ON
 fi
 
-echo "ladybird-android: stage configure (cache: $(test -f "$BUILD_DIR/CMakeCache.txt" && echo present || echo absent); cmake: $(command -v cmake || echo none))"
+echo "::notice::ladybird-android: stage configure (cache: $(test -f "$BUILD_DIR/CMakeCache.txt" && echo present || echo absent); cmake: $(command -v cmake || echo none))"
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
     # The trace shows exactly which command the build stops at, whichever way it stops.
     set -x
@@ -80,13 +80,13 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
     fi
 fi
 
-echo "ladybird-android: stage configure done: $(ls "$BUILD_DIR" | tr '\n' ' ')"
+echo "::notice::ladybird-android: stage configure done: $(ls "$BUILD_DIR" | tr '\n' ' ')"
 if [ ! -f "$BUILD_DIR/build.ninja" ]; then
     echo "ladybird-android: no build.ninja after configure" >&2
     exit 1
 fi
 HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')
-echo "ladybird-android: stage ninja"
+echo "::notice::ladybird-android: stage ninja"
 set -x
 ninja -C "$BUILD_DIR" ladybird ladybird_launcher $HELPERS
 ninja_status=$?
@@ -95,7 +95,7 @@ echo "ladybird-android: ninja exited $ninja_status"
 if [ "$ninja_status" -ne 0 ]; then
     exit "$ninja_status"
 fi
-echo "ladybird-android: stage ninja done"
+echo "::notice::ladybird-android: stage ninja done"
 echo "ladybird-android: stage script end"
 
 # The helpers are already in UI/Android/build/helpers/$ABI. The libraries go next to them in the APK.

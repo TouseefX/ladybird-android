@@ -131,6 +131,11 @@ jobs:
           # build that ends too early says more by what is missing than by an error line, and
           # a job only keeps so many annotations, so the things that must be seen come first.
           echo "build step status: $status"
+          # Where the script's own output landed, and whether the seed filled vcpkg's tool directories.
+          pwd | sed 's/^/::error::cwd: /'
+          ls -la build.log 2>&1 | sed 's/^/::error::build-log: /' || true
+          wc -c build.log 2>&1 | sed 's/^/::error::build-log-bytes: /' || true
+          ls -la Build/vcpkg-release/downloads Build/vcpkg-release/downloads/tools 2>&1 | head -20 | sed 's/^/::error::vcpkg-downloads: /' || true
           if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
             echo "::notice::vcpkg manifest log:"
             head -40 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::notice::/'
