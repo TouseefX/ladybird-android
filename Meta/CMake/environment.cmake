@@ -35,9 +35,13 @@ if (DEFINED LADYBIRD_VCPKG_TYPE)
     set(VCPKG_OVERLAY_TRIPLETS "$ENV{LADYBIRD_SOURCE_DIR}/Meta/CMake/vcpkg/${LADYBIRD_VCPKG_TYPE}-triplets" CACHE STRING "" FORCE)
 
     set(ENV{VCPKG_BINARY_SOURCES} "clear;files,${LADYBIRD_CACHE_DIR}/vcpkg-binary-cache,readwrite;$ENV{VCPKG_BINARY_SOURCES}")
-    set(asset_sources "clear;x-azurl,https://vcpkg-assets.ladybird.org/source-assets/,,read")
-    if (NOT "$ENV{VCPKG_ASSET_WRITE_URL}" STREQUAL "")
-        string(APPEND asset_sources ";x-azurl,$ENV{VCPKG_ASSET_WRITE_URL},,write")
+    # An environment that already says where assets come from keeps its word, so a build can
+    # turn the asset cache off where it serves something vcpkg then rejects.
+    if ("$ENV{X_VCPKG_ASSET_SOURCES}" STREQUAL "")
+        set(asset_sources "clear;x-azurl,https://vcpkg-assets.ladybird.org/source-assets/,,read")
+        if (NOT "$ENV{VCPKG_ASSET_WRITE_URL}" STREQUAL "")
+            string(APPEND asset_sources ";x-azurl,$ENV{VCPKG_ASSET_WRITE_URL},,write")
+        endif()
+        set(ENV{X_VCPKG_ASSET_SOURCES} "${asset_sources}")
     endif()
-    set(ENV{X_VCPKG_ASSET_SOURCES} "${asset_sources}")
 endif()

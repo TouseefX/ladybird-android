@@ -25,6 +25,11 @@ export LADYBIRD_SOURCE_DIR="$SOURCE_DIR" LADYBIRD_MAIN_SOURCE_DIR="$SOURCE_DIR"
 export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$SOURCE_DIR/Build/caches}
 
 cd "$SOURCE_DIR"
+# The Ladybird asset cache has served a CMake tool artifact that vcpkg then refuses to use
+# ("A suitable version of cmake was not found (required v4.4.5)"), which stops every cold
+# build; without an asset cache vcpkg takes its tools and sources from their authoritative
+# hosts directly, which the build machine can reach.
+export X_VCPKG_ASSET_SOURCES=clear
 echo "ladybird-android: stage vcpkg bootstrap"
 python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vcpkg import build_vcpkg; build_vcpkg(pathlib.Path("Build/vcpkg-release").resolve())'
 echo "ladybird-android: stage vcpkg bootstrap done"

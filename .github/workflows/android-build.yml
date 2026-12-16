@@ -113,7 +113,7 @@ jobs:
           echo "build step status: $status"
           if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
             echo "::notice::vcpkg manifest log:"
-            sed 's/^/::notice::/' "Build/android-$ABI/vcpkg-manifest-install.log"
+            head -40 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::notice::/'
           fi
           echo "::notice::log lines: $(wc -l < build.log)"
           grep -n 'ladybird-android: stage\|cmake exited\|ninja exited\|Configuring done\|ninja: ' build.log | head -20 | sed 's/^/::notice::/' || true
