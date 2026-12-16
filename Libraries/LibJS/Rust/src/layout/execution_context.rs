@@ -26,20 +26,20 @@ pub enum ScriptOrModule {
 /// A ScriptOrModule in one word, which is what frames and shared function data keep: zero for Empty, otherwise the
 /// pointer to the cell with its lowest bit set for a module. The interpreter copies it around and clears it by zeroing.
 #[repr(transparent)]
-pub struct ScriptOrModuleSlot(Cell<u64>);
+pub struct ScriptOrModuleSlot(Cell<usize>);
 
-pub const SCRIPT_OR_MODULE_SLOT_MODULE_BIT: u64 = 1;
+pub const SCRIPT_OR_MODULE_SLOT_MODULE_BIT: usize = 1;
 
 impl ScriptOrModuleSlot {
     pub fn new(value: ScriptOrModule) -> Self {
         Self(Cell::new(Self::encode(value)))
     }
 
-    fn encode(value: ScriptOrModule) -> u64 {
+    fn encode(value: ScriptOrModule) -> usize {
         match value {
             ScriptOrModule::Empty => 0,
-            ScriptOrModule::Script(script) => script.as_ptr() as u64,
-            ScriptOrModule::Module(module) => module.as_ptr() as u64 | SCRIPT_OR_MODULE_SLOT_MODULE_BIT,
+            ScriptOrModule::Script(script) => script.as_ptr() as usize,
+            ScriptOrModule::Module(module) => module.as_ptr() as usize | SCRIPT_OR_MODULE_SLOT_MODULE_BIT,
         }
     }
 
@@ -63,7 +63,7 @@ impl ScriptOrModuleSlot {
     }
 
     pub fn word(&self) -> u64 {
-        self.0.get()
+        self.0.get() as u64
     }
 }
 
