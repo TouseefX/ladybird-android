@@ -56,7 +56,7 @@ ErrorOr<Media::Track> decode(Decoder& decoder)
     auto label = TRY(decoder.decode<Utf16String>());
     auto language = TRY(decoder.decode<Utf16String>());
 
-    Media::Track track { type, identifier, kind, label, language };
+    Media::Track track { type, static_cast<size_t>(identifier), kind, label, language };
     switch (type) {
     case Media::TrackType::Video: {
         Media::Track::VideoData video_data;
