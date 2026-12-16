@@ -74,7 +74,7 @@ DirectoryEntry DirectoryEntry::from_stat(DIR* d, dirent const& de)
     return DirectoryEntry {
         .type = directory_entry_type_from_stat(statbuf.st_mode),
         .name = de.d_name,
-        .inode_number = de.d_ino,
+        .inode_number = (ino_t)de.d_ino,
     };
 }
 #endif
