@@ -54,8 +54,24 @@ static constexpr u32 audit_architecture = AUDIT_ARCH_X86_64;
 static constexpr u32 audit_architecture = AUDIT_ARCH_AARCH64;
 #elif defined(__riscv) && __riscv_xlen == 64
 static constexpr u32 audit_architecture = AUDIT_ARCH_RISCV64;
+#elif defined(__arm__)
+static constexpr u32 audit_architecture = AUDIT_ARCH_ARM;
 #else
 #    error "Add 64-bit seccomp audit architecture for this Linux architecture"
+#endif
+
+// arm32's mmap() makes the mmap2 system call, because there is no mmap for it to make, so every filter that names
+// mmap has to name what that architecture actually enters.
+#if defined(__NR_mmap)
+static constexpr u32 mmap_syscall = __NR_mmap;
+#elif defined(__NR_mmap2)
+static constexpr u32 mmap_syscall = __NR_mmap2;
+#endif
+
+// arm32 has fstatat64 where the others have newfstatat; it is the same call with the same flags, so the filters,
+// the broker list and the emulation that name one name the other.
+#if !defined(__NR_newfstatat) && defined(__NR_fstatat64)
+#    define __NR_newfstatat __NR_fstatat64
 #endif
 
 static constexpr u16 emulate_fstatat_trap = 1;
@@ -406,6 +422,14 @@ static constexpr unsigned read_only_open_flags = [] {
 #ifndef __NR_newfstatat
 #    undef IF_DEFINED_newfstatat
 #    define IF_DEFINED_newfstatat(if_defined, if_not_defined) if_not_defined
+#endif
+#ifndef __NR_gettimeofday
+#    undef IF_DEFINED_gettimeofday
+#    define IF_DEFINED_gettimeofday(if_defined, if_not_defined) if_not_defined
+#endif
+#ifndef __NR_getrlimit
+#    undef IF_DEFINED_getrlimit
+#    define IF_DEFINED_getrlimit(if_defined, if_not_defined) if_not_defined
 #endif
 #ifndef __NR_open
 #    undef IF_DEFINED_open
@@ -1252,6 +1276,20 @@ static SyscallRegisters syscall_registers(void* context)
         },
         reinterpret_cast<FlatPtr*>(&machine_context.__gregs[REG_A0]),
     };
+#elif defined(__arm__)
+    // The arguments are in r0 through r5 and the result goes back in r0, which is why it is copied out first.
+    static_assert(sizeof(machine_context.arm_r0) == sizeof(FlatPtr));
+    return {
+        {
+            static_cast<FlatPtr>(machine_context.arm_r0),
+            static_cast<FlatPtr>(machine_context.arm_r1),
+            static_cast<FlatPtr>(machine_context.arm_r2),
+            static_cast<FlatPtr>(machine_context.arm_r3),
+            static_cast<FlatPtr>(machine_context.arm_r4),
+            static_cast<FlatPtr>(machine_context.arm_r5),
+        },
+        reinterpret_cast<FlatPtr*>(&machine_context.arm_r0),
+    };
 #endif
 }
 
@@ -1643,7 +1681,7 @@ static i64 address_call_through_broker(Detail::FileBrokerOperation operation, in
     request.operation = static_cast<u32>(operation);
     request.directory_fd_mask = 1;
 
-    if (length < sizeof(sa_family_t) || length > sizeof(sockaddr_storage))
+    if (static_cast<size_t>(length) < sizeof(sa_family_t) || static_cast<size_t>(length) > sizeof(sockaddr_storage))
         return -EINVAL;
     request.path_length = length;
     if (auto result = copy_from_caller(request.path, address, length); result < 0)
@@ -2938,7 +2976,7 @@ void SeccompPolicy::allow_datagram_network()
 
 void SeccompPolicy::allow_memory_without_executable_mappings()
 {
-    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, mmap_syscall, 0, 5));
     append(SECCOMP_LOAD_ARGUMENT(2));
     append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_EXEC));
     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 1));
@@ -2991,7 +3029,7 @@ void SeccompPolicy::allow_memory_without_executable_mappings()
 
 void SeccompPolicy::allow_executable_memory_mappings()
 {
-    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 8));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, mmap_syscall, 0, 8));
     append(SECCOMP_LOAD_ARGUMENT(2));
     append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_EXEC));
     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 0, 4, 0));
@@ -3026,7 +3064,7 @@ void SeccompPolicy::allow_executable_memory_mappings()
 
 void SeccompPolicy::allow_writable_executable_memory_mappings()
 {
-    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, mmap_syscall, 0, 5));
     append(SECCOMP_LOAD_ARGUMENT(2));
     append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_WRITE | PROT_EXEC));
     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PROT_WRITE | PROT_EXEC, 0, 1));
@@ -3055,7 +3093,7 @@ void SeccompPolicy::allow_writable_executable_memory_mappings()
 // then fails the one thing that wanted it.
 void SeccompPolicy::refuse_writable_executable_memory_mappings()
 {
-    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, mmap_syscall, 0, 5));
     append(SECCOMP_LOAD_ARGUMENT(2));
     append(BPF_STMT(BPF_ALU | BPF_AND | BPF_K, PROT_WRITE | PROT_EXEC));
     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, PROT_WRITE | PROT_EXEC, 0, 1));
