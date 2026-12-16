@@ -136,7 +136,7 @@ jobs:
             head -40 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::notice::/'
           fi
           echo "::notice::log lines: $(wc -l < build.log)"
-          grep -n 'ladybird-android: stage\|cmake exited\|ninja exited\|Configuring done\|ninja: ' build.log | head -20 | sed 's/^/::notice::/' || true
+          grep -n 'ladybird-android: stage\|cmake exited\|ninja exited\|Configuring done\|ninja: \|sha512\|cmake version' build.log | head -30 | sed 's/^/::notice::/' || true
           # Where the disk stood when the build stopped, and what the log says around the
           # CMake tool vcpkg could not settle on, which is the failure both ABIs reach.
           df -h / /mnt 2>/dev/null | sed 's/^/::notice::/' || true

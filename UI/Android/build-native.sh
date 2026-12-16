@@ -34,6 +34,26 @@ echo "ladybird-android: stage vcpkg bootstrap"
 python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vcpkg import build_vcpkg; build_vcpkg(pathlib.Path("Build/vcpkg-release").resolve())'
 echo "ladybird-android: stage vcpkg bootstrap done"
 
+# vcpkg's own acquisition of CMake 4.4.5 ends in "A suitable version of cmake was not found"
+# although the same release file downloads, extracts and runs when fetched by hand (the CI
+# step before this one shows that), so the file and its extraction are placed where vcpkg
+# looks first and it has nothing to acquire.
+CMAKE_TOOL=cmake-4.4.5-linux-x86_64
+CMAKE_URL="https://github.com/Kitware/CMake/releases/download/v4.4.5/$CMAKE_TOOL.tar.gz"
+VCPKG_DOWNLOADS=Build/vcpkg-release/downloads
+if [ ! -x "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake" ]; then
+    echo "ladybird-android: stage seed cmake tool"
+    mkdir -p "$VCPKG_DOWNLOADS/tools"
+    if [ ! -f "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" ]; then
+        curl -sSL --max-time 300 -o "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" "$CMAKE_URL"
+    fi
+    sha512sum "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz"
+    grep -o "cmake-$CMAKE_TOOL[^<]*\|<tool name=\"cmake\"[^>]*\|sha512=[^\"]*\"[^>]*cmake[^<]*" Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -5 || true
+    grep -B1 -A3 'name="cmake"' Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -10 || true
+    tar xzf "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" -C "$VCPKG_DOWNLOADS/tools/"
+    echo "ladybird-android: stage seed cmake tool done: $($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake --version | head -1)"
+fi
+
 # NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
 NEON_FLAG=
 if [ "$ABI" = armeabi-v7a ]; then
