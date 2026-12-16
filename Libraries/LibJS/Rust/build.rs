@@ -54,6 +54,7 @@ mod write_if_changed;
 use write_if_changed::write_if_changed;
 
 const KIB: u64 = 1024;
+const MIB: u64 = 1024 * KIB;
 const GIB: u64 = 1024 * 1024 * KIB;
 const TIB: u64 = 1024 * GIB;
 
@@ -70,8 +71,8 @@ fn target() -> Target {
     let pointer_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH").expect("CARGO_CFG_TARGET_POINTER_WIDTH");
     let endian = env::var("CARGO_CFG_TARGET_ENDIAN").expect("CARGO_CFG_TARGET_ENDIAN");
     assert!(
-        pointer_width == "64" && endian == "little",
-        "the interpreter supports 64-bit little-endian targets only"
+        matches!(pointer_width.as_str(), "32" | "64") && endian == "little",
+        "the interpreter supports 32-bit and 64-bit little-endian targets only"
     );
     // The layout is computed on the build machine, so it has to lay out types the way the target does.
     const {
@@ -84,6 +85,7 @@ fn target() -> Target {
     let architecture = match architecture.as_str() {
         "x86_64" => flapc::Architecture::X86_64,
         "aarch64" => flapc::Architecture::Aarch64,
+        "arm" => flapc::Architecture::Arm,
         other => panic!("the interpreter does not support {other}"),
     };
     let is_apple = os == "macos" || os == "ios";
@@ -100,8 +102,15 @@ fn target() -> Target {
     }
 }
 
-/// Mirrors GC::HEAP_REGION_SIZE in Libraries/LibGC/HeapRegion.h.
-const HEAP_REGION_SIZE: u64 = 32 * GIB;
+/// Mirrors GC::HEAP_REGION_SIZE in Libraries/LibGC/HeapRegion.h, which is 512 MiB where the
+/// address space is 32 bits wide and 32 GiB where it is 64 bits wide.
+fn heap_region_size() -> u64 {
+    if env::var("CARGO_CFG_TARGET_POINTER_WIDTH").expect("CARGO_CFG_TARGET_POINTER_WIDTH") == "32" {
+        512 * MIB
+    } else {
+        32 * GIB
+    }
+}
 
 fn main() {
     let manifest_directory = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
@@ -122,10 +131,18 @@ fn main() {
 
     let target = target();
     let address_sanitizer = env::var_os("CARGO_FEATURE_ADDRESS_SANITIZER").is_some();
+    let pointer_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH").expect("CARGO_CFG_TARGET_POINTER_WIDTH");
     let configuration = layout_table::LayoutConfiguration {
-        heap_region_offset_mask: HEAP_REGION_SIZE - 1,
-        // Mirrors GC::PrimitiveStorage::default_cage_size, which is smaller on Android to fit in 39-bit address spaces.
-        primitive_storage_cage_offset_mask: (if target.is_android { 128 * GIB } else { 4 * TIB }) - 1,
+        heap_region_offset_mask: heap_region_size() - 1,
+        // Mirrors GC::PrimitiveStorage::default_cage_size: 512 MiB where the address space is
+        // 32 bits wide, smaller on 64-bit Android to fit in 39-bit address spaces.
+        primitive_storage_cage_offset_mask: (if pointer_width == "32" {
+            512 * MIB
+        } else if target.is_android {
+            128 * GIB
+        } else {
+            4 * TIB
+        }) - 1,
         // Instrumented frames need more room before the stack is considered exhausted.
         vm_stack_space_limit: if address_sanitizer { 96 * KIB } else { 32 * KIB },
     };
