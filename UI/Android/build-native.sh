@@ -50,8 +50,17 @@ if [ ! -x "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake" ]; then
     sha512sum "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz"
     grep -o "cmake-$CMAKE_TOOL[^<]*\|<tool name=\"cmake\"[^>]*\|sha512=[^\"]*\"[^>]*cmake[^<]*" Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -5 || true
     grep -B1 -A3 'name="cmake"' Build/vcpkg-release/scripts/vcpkgTools.xml 2>/dev/null | head -10 || true
+    # vcpkg has been known to want the tool either directly under tools/ or nested inside a
+    # directory of its own name, so both are laid out from the one verified archive, each with
+    # a binary that reports its version.
     tar xzf "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" -C "$VCPKG_DOWNLOADS/tools/"
-    echo "::notice::ladybird-android: stage seed cmake tool done: $($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake --version | head -1)"
+    mkdir -p "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL"
+    tar xzf "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz" -C "$VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/"
+    echo "::notice::ladybird-android: sha512 actual: $(sha512sum "$VCPKG_DOWNLOADS/$CMAKE_TOOL.tar.gz")"
+    echo "::notice::ladybird-android: sha512 expected: $(grep -o 'sha512="[a-f0-9]*"' Build/vcpkg-release/scripts/vcpkgTools.xml | head -1)"
+    grep -o '<tool name="cmake"[^>]*>' Build/vcpkg-release/scripts/vcpkgTools.xml || true
+    find Build/vcpkg-release/scripts -name 'vcpkgTools.xml' -o -name '*ools*.xml' | head -5
+    echo "::notice::ladybird-android: stage seed cmake tool done: flat=$($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/bin/cmake --version | head -1) nested=$($VCPKG_DOWNLOADS/tools/$CMAKE_TOOL/$CMAKE_TOOL/bin/cmake --version | head -1)"
 fi
 
 # NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
