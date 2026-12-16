@@ -144,19 +144,41 @@ constexpr T lcm(T x, T y)
     return lcm(static_cast<MakeUnsigned<T>>(abs(x)), static_cast<MakeUnsigned<T>>(abs(y)));
 }
 
+#if !defined(__SIZEOF_INT128__)
+// The high word of a*b, for targets clang gives no 128-bit integer: the four 32-bit partial products,
+// with the middle sum's carry folded in.
+constexpr u64 multiply_high(u64 multiplicand, u64 multiplier)
+{
+    u64 multiplicand_high = multiplicand >> 32;
+    u64 multiplicand_low = static_cast<u32>(multiplicand);
+    u64 multiplier_high = multiplier >> 32;
+    u64 multiplier_low = static_cast<u32>(multiplier);
+    u64 low_low = multiplicand_low * multiplier_low;
+    u64 high_low = multiplicand_high * multiplier_low;
+    u64 low_high = multiplicand_low * multiplier_high;
+    u64 middle = high_low + (low_low >> 32) + static_cast<u32>(low_high);
+    return multiplicand_high * multiplier_high + (middle >> 32) + (low_high >> 32);
+}
+#endif
+
 constexpr bool multiply_divide_would_overflow(u64 multiplicand, u64 multiplier, u64 divisor)
 {
     VERIFY(divisor != 0);
+#if defined(__SIZEOF_INT128__)
     auto product = static_cast<unsigned __int128>(multiplicand) * multiplier;
     return static_cast<u64>(product >> 64) >= divisor;
+#else
+    return multiply_high(multiplicand, multiplier) >= divisor;
+#endif
 }
 
 constexpr u64 multiply_divide(u64 multiplicand, u64 multiplier, u64 divisor)
 {
     VERIFY(!multiply_divide_would_overflow(multiplicand, multiplier, divisor));
+#if defined(__SIZEOF_INT128__)
     auto product = static_cast<unsigned __int128>(multiplicand) * multiplier;
 
-#if ARCH(X86_64)
+#    if ARCH(X86_64)
     // x86-64 divides the whole product in one instruction, which faults unless the quotient fits in 64 bits.
     if !consteval {
         u64 quotient = 0;
@@ -166,8 +188,32 @@ constexpr u64 multiply_divide(u64 multiplicand, u64 multiplier, u64 divisor)
             : [divisor] "r"(divisor), "a"(static_cast<u64>(product)), "d"(static_cast<u64>(product >> 64)));
         return quotient;
     }
-#endif
+#    endif
     return static_cast<u64>(product / divisor);
+#else
+    // The quotient fits in 64 bits because would_overflow said the high word of the product is below the
+    // divisor, so the product divided here long-division style, one bit at a time over both words, keeps
+    // its remainder below the divisor in a word.
+    u64 high = multiply_high(multiplicand, multiplier);
+    u64 low = multiplicand * multiplier;
+    u64 quotient = 0;
+    u64 remainder = 0;
+    for (int bit = 127; bit >= 0; --bit) {
+        u64 in = bit >= 64 ? (high >> (bit - 64)) & 1 : (low >> bit) & 1;
+        // The remainder stays below the divisor, so doubled it stays below twice the divisor: a shift out
+        // of the word means the value passed 2^64, which is past any divisor, and subtracting wraps to the
+        // same low word as subtracting from 2^64 plus the shifted bits.
+        bool carried = (remainder >> 63) != 0;
+        u64 shifted = (remainder << 1) | in;
+        if (carried || shifted >= divisor) {
+            remainder = shifted - divisor;
+            quotient |= u64 { 1 } << bit;
+        } else {
+            remainder = shifted;
+        }
+    }
+    return quotient;
+#endif
 }
 
 }
