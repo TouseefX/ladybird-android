@@ -23,6 +23,7 @@ pub mod decode;
 pub mod inline_vec;
 pub mod ir;
 pub mod passes;
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub mod regalloc;
 pub mod runtime;
 #[cfg(target_arch = "x86_64")]
@@ -30,6 +31,12 @@ pub mod stubs;
 #[cfg(target_arch = "aarch64")]
 #[path = "stubs_aarch64.rs"]
 pub mod stubs;
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+pub mod stubs {
+    /// The adapter's resume code, the same sentinel both code generators return: there is no code generator here,
+    /// so no compiled code ever reads it.
+    pub const ADAPTER_RESUME: u64 = u64::MAX;
+}
 pub mod table;
 
 use libwasm_module::Module;
@@ -111,6 +118,7 @@ pub struct CompileRequest {
 }
 
 /// The reusable state of one compile thread: every phase's storage, cleared between compiles.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 #[derive(Default)]
 pub struct CompileContext {
     pub func: ir::Func,
@@ -136,7 +144,10 @@ impl CodeMemory {
     /// The most bytes that the work data of the assembler can take. It is address space, which costs nothing before
     /// it is used, and it is far above what the largest function body that the parser accepts (7,654,321 bytes) takes,
     /// even one that is all `br_table` targets.
+    #[cfg(target_pointer_width = "64")]
     const MAX_WORK_BYTES: usize = 1 << 34;
+    #[cfg(target_pointer_width = "32")]
+    const MAX_WORK_BYTES: usize = 1 << 30;
 
     pub fn new() -> Self {
         Self {
@@ -211,6 +222,7 @@ pub struct CompiledFunction {
 }
 
 /// Compiles one function of a module.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub fn compile(context: &mut CompileContext, request: &CompileRequest) -> Result<CompiledFunction, CompileFailure> {
     let module = &*request.module;
     let timed = request.options.stats;
