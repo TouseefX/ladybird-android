@@ -29,7 +29,9 @@ python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vc
 
 # NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
 NEON_FLAG=
-[ "$ABI" = armeabi-v7a ] && NEON_FLAG=-DANDROID_ARM_NEON=ON
+if [ "$ABI" = armeabi-v7a ]; then
+    NEON_FLAG=-DANDROID_ARM_NEON=ON
+fi
 
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
     cmake -S . -B "$BUILD_DIR" -G Ninja \
