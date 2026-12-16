@@ -98,6 +98,26 @@ jobs:
           key: ccache-${{ env.ABI }}-${{ github.sha }}
           restore-keys: ccache-${{ env.ABI }}-
 
+      # vcpkg stops both ABIs while acquiring CMake 4.4.5 with "A suitable version of cmake
+      # was not found", after printing that it downloaded and extracted it. This fetches the
+      # same file the way any shell would, so its annotations say whether the file and the
+      # machine are fine and the problem is inside vcpkg's own copy of it, or not.
+      - name: Check the CMake tool vcpkg wants
+        run: |
+          status=0
+          {
+            df -h / /mnt || true
+            curl -sSL --max-time 120 -o /tmp/cmake-4.4.5.tgz \
+              https://github.com/Kitware/CMake/releases/download/v4.4.5/cmake-4.4.5-linux-x86_64.tar.gz \
+              && ls -la /tmp/cmake-4.4.5.tgz
+            tar tzf /tmp/cmake-4.4.5.tgz | head -3 || status=1
+            mkdir -p /tmp/cmake-tool
+            tar xzf /tmp/cmake-4.4.5.tgz -C /tmp/cmake-tool || status=1
+            /tmp/cmake-tool/cmake-4.4.5-linux-x86_64/bin/cmake --version || status=1
+          } 2>&1 | tee cmake-tool.log || status=${PIPESTATUS[0]}
+          sed 's/^/::notice::/' cmake-tool.log
+          exit "$status"
+
       - name: Build the native code
         id: native
         run: |
