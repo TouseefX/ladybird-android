@@ -166,6 +166,18 @@ jobs:
           fi
           exit "$status"
 
+      # The annotation endpoint only ever hands back part of what a job emitted, so the raw
+      # logs themselves travel as an artifact when the build fails.
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure() && steps.native.outcome != 'skipped'
+        with:
+          name: build-logs-${{ env.ABI }}
+          path: |
+            build.log
+            Build/android-${{ env.ABI }}/vcpkg-manifest-install.log
+            cmake-tool.log
+          if-no-files-found: warn
+
       # Kept when the build fails too, as what was built still makes the next try quicker.
       - uses: actions/cache/save@v6.1.0
         if: always() && steps.native.outcome != 'skipped'
