@@ -108,12 +108,12 @@ jobs:
           UI/Android/build-native.sh "$ABI" 2>&1 | tee build.log || status=${PIPESTATUS[0]}
           ccache --show-stats
           if [ "$status" -ne 0 ]; then
-            # vcpkg reports its failures in its own format and in its own log, so everything
-            # tail-like is annotated rather than a pattern that may miss them.
-            tail -80 build.log | sed 's/^/::error::/'
+            # vcpkg redirects the install's own output to its manifest log, which is where its
+            # failure is; it is annotated first because a job only keeps so many annotations.
             if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
               sed 's/^/::error::/' "Build/android-$ABI/vcpkg-manifest-install.log"
             fi
+            tail -15 build.log | sed 's/^/::error::/'
           else
             tail -30 build.log | sed 's/^/::notice::/'
           fi
