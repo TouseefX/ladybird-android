@@ -32,6 +32,9 @@ mod c_type_spelling;
 
 // The build script only writes the layout header, whose static assertions the runtime's build script compiles.
 #[allow(dead_code)]
+#[path = "../generate/target_layout.rs"]
+mod target_layout;
+
 #[path = "../generate/layout_header.rs"]
 mod layout_header;
 
