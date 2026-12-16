@@ -232,8 +232,9 @@ fn monotonic_time_now_in_milliseconds() -> i64 {
     let mut time = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // SAFETY: The timespec is valid for writing.
     unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut time) };
-    let seconds: i64 = time.tv_sec;
-    let nanoseconds: i64 = time.tv_nsec;
+    // The seconds are 32 bits wide on 32-bit Android, so they are widened as they are read.
+    let seconds: i64 = i64::from(time.tv_sec);
+    let nanoseconds: i64 = i64::from(time.tv_nsec);
     seconds * 1000 + nanoseconds / 1_000_000
 }
 

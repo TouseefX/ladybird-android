@@ -50,7 +50,8 @@ pub(crate) fn clock_monotonic_nanoseconds() -> i64 {
     let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     // NB: now points to a local that the call writes to, and the clock always exists.
     unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut now) };
-    now.tv_sec * 1_000_000_000 + now.tv_nsec
+    // The seconds are 32 bits wide on 32-bit Android, so they are widened before they are scaled.
+    i64::from(now.tv_sec) * 1_000_000_000 + i64::from(now.tv_nsec)
 }
 
 #[cfg(windows)]
