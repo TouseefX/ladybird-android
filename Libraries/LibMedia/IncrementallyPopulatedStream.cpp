@@ -156,7 +156,7 @@ MediaStream::Availability IncrementallyPopulatedStream::availability() const
     MutexLocker locker { m_mutex };
     Vector<ByteRange> ranges;
     for (auto it = m_chunks.begin(); it != m_chunks.end(); ++it)
-        ranges.empend(it->offset(), it->end());
+        ranges.empend(static_cast<size_t>(it->offset()), static_cast<size_t>(it->end()));
     return { move(ranges), m_expected_size, m_closed };
 }
 

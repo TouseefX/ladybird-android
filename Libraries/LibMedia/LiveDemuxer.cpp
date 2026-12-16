@@ -19,14 +19,14 @@ static constexpr AK::Duration MAXIMUM_VIDEO_FRAME_DURATION = AK::Duration::from_
 NonnullRefPtr<LiveDemuxer> LiveDemuxer::create_for_audio(u64 track_identifier, Audio::SampleSpecification sample_specification, Utf16String const& label)
 {
     VERIFY(sample_specification.is_valid());
-    Track track { TrackType::Audio, track_identifier, Track::Kind::Main, label, {} };
+    Track track { TrackType::Audio, static_cast<size_t>(track_identifier), Track::Kind::Main, label, {} };
     track.set_audio_data({ .sample_specification = sample_specification });
     return adopt_ref(*new LiveDemuxer(move(track)));
 }
 
 NonnullRefPtr<LiveDemuxer> LiveDemuxer::create_for_video(u64 track_identifier, Utf16String const& label)
 {
-    Track track { TrackType::Video, track_identifier, Track::Kind::Main, label, {} };
+    Track track { TrackType::Video, static_cast<size_t>(track_identifier), Track::Kind::Main, label, {} };
     return adopt_ref(*new LiveDemuxer(move(track)));
 }
 
