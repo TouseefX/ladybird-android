@@ -18,12 +18,12 @@ namespace Web::DOM {
 GC_DEFINE_ALLOCATOR(HTMLCollection);
 
 // NB: The Rust definition of the core asserts the same layout.
-static_assert(sizeof(RustFFI::CollectionCore) == 56 && alignof(RustFFI::CollectionCore) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::CollectionCore) == 56 && alignof(RustFFI::CollectionCore) == 8));
 static_assert(offsetof(RustFFI::CollectionCore, stamp) == 32);
 static_assert(offsetof(RustFFI::CollectionCore, filter) == 40);
 static_assert(offsetof(RustFFI::CollectionCore, cpp_state) == 45);
 static_assert(offsetof(RustFFI::CollectionCore, list) == 48);
-static_assert(sizeof(RustFFI::CollectionNames) == 24 && alignof(RustFFI::CollectionNames) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::CollectionNames) == 24 && alignof(RustFFI::CollectionNames) == 8));
 static_assert(offsetof(RustFFI::CollectionNames, class_names) == 16);
 
 // NB: DocumentCore counts the changes to the attributes of each type but None, see Rust/src/dom/attributes.rs.

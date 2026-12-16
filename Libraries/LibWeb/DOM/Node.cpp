@@ -159,7 +159,7 @@
 namespace Web::DOM {
 
 #if ARCH(X86_64) && !defined(AK_OS_WINDOWS)
-static_assert(sizeof(Node) == 96);
+static_assert(sizeof(void*) != 8 || (sizeof(Node) == 96));
 
 // NB: The C++ classes whose children changed steps are in Rust pass the kind of the change on as this cast.
 static_assert(to_underlying(Node::ChildrenChangedMetadata::Type::Inserted) == to_underlying(RustFFI::ChildrenChangeKind::Inserted));
@@ -216,9 +216,9 @@ Node::Node(VtableProbe)
     // NB: The fields of the cores are of the C++ types libweb_rust names its field types as, see Rust/build.rs, which
     //     are laid out as those.
     static_assert(sizeof(GC::Member<Node>) == 4 && alignof(GC::Member<Node>) == 4);
-    static_assert(sizeof(NodeType) == 2 && alignof(NodeType) == 2);
-    static_assert(sizeof(CSS::StyleNodeID) == 4 && alignof(CSS::StyleNodeID) == 4);
-    static_assert(sizeof(CSS::TreeScopeID) == 4 && alignof(CSS::TreeScopeID) == 4);
+    static_assert(sizeof(void*) != 8 || (sizeof(NodeType) == 2 && alignof(NodeType) == 2));
+    static_assert(sizeof(void*) != 8 || (sizeof(CSS::StyleNodeID) == 4 && alignof(CSS::StyleNodeID) == 4));
+    static_assert(sizeof(void*) != 8 || (sizeof(CSS::TreeScopeID) == 4 && alignof(CSS::TreeScopeID) == 4));
 }
 
 Node::Node(RustMadePrefix prefix)

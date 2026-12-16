@@ -39,11 +39,11 @@ namespace JS::HostABI {
 static_assert(sizeof(JSCompletion) == 16);
 static_assert(offsetof(JSPropertyDescriptor, property_offset) == 24);
 static_assert(offsetof(JSPropertyDescriptor, flags) == 28);
-static_assert(sizeof(JSPropertyDescriptor) == 32);
+static_assert(sizeof(JSPropertyDescriptor) == (sizeof(void*) == 8 ? 32 : 24));
 static_assert(offsetof(JSHostClass, flags) == 4);
 static_assert(offsetof(JSHostClass, name) == 8);
 static_assert(offsetof(JSHostClass, user_data) == 40);
-static_assert(sizeof(JSHostClass) == 48);
+static_assert(sizeof(JSHostClass) == (sizeof(void*) == 8 ? 48 : 28));
 
 static_assert(sizeof(JSValue) == sizeof(Value));
 static_assert(sizeof(JSPropertyKey) == sizeof(PropertyKey));

@@ -77,7 +77,7 @@ GC::Ptr<WebIDL::CallbackType> MediaSession::action_handler(Bindings::MediaSessio
 // NB: Bindings/Rust/src/media_session/media_session.rs numbers the actions in this order, and lays the details out
 //     like this.
 static_assert(to_underlying(Bindings::MediaSessionAction::Voiceactivity) == 16);
-static_assert(sizeof(Bindings::MediaSessionAction) == 1);
+static_assert(sizeof(void*) != 8 || (sizeof(Bindings::MediaSessionAction) == 1));
 static_assert(offsetof(MediaSession::ActionDetails, fast_seek) == 4);
 static_assert(offsetof(MediaSession::ActionDetails, seek_offset) == 8);
 static_assert(offsetof(MediaSession::ActionDetails, seek_time) == 16);

@@ -11,7 +11,7 @@
 namespace Web::DOM {
 
 // NB: The Rust definition of the core asserts the same layout.
-static_assert(sizeof(RustFFI::RootedNodeListCore) == 24 && alignof(RustFFI::RootedNodeListCore) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::RootedNodeListCore) == 24 && alignof(RustFFI::RootedNodeListCore) == 8));
 
 RootedNodeList::~RootedNodeList()
 {

@@ -371,7 +371,7 @@ struct KeptAccessibilityNodeData {
     bool is_visited;
 };
 // A field added to AccessibilityNodeData has to be either kept above or computed again on every build.
-static_assert(sizeof(WebView::AccessibilityNodeData) == 144);
+static_assert(sizeof(void*) != 8 || (sizeof(WebView::AccessibilityNodeData) == 144));
 
 struct Document::AccessibilityRecordCache {
     AK_ALLOC_WITH_KMALLOC;

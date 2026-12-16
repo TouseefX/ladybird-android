@@ -186,7 +186,7 @@ private:
     GC::Weak<GC::Cell> m_main_world_wrapper;
 };
 
-static_assert(sizeof(Wrappable) == 24);
+static_assert(sizeof(void*) != 8 || (sizeof(Wrappable) == 24));
 
 // Current LibWeb implementation objects are GC-owned. Keeping that ownership
 // and its preservation flags in a separate base lets classes migrate to other

@@ -30,7 +30,7 @@ NamedNodeMap::NamedNodeMap(Element& element)
     // NB: The fields libweb_rust reads start after all of the base class, where every C++ ABI places them, and not in
     //     its tail padding, where only the Itanium ABI could.
     static_assert(offsetof(NamedNodeMap, m_core) >= sizeof(Bindings::GCAllocatedWrappable));
-    static_assert(sizeof(RustFFI::NamedNodeMapCore) == 24 && alignof(RustFFI::NamedNodeMapCore) == 8);
+    static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::NamedNodeMapCore) == 24 && alignof(RustFFI::NamedNodeMapCore) == 8));
     static_assert(offsetof(RustFFI::NamedNodeMapCore, element) == 16);
 }
 

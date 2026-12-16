@@ -15,7 +15,7 @@
 namespace Web::DOM {
 
 #if ARCH(X86_64) && !defined(AK_OS_WINDOWS)
-static_assert(sizeof(Text) == 104);
+static_assert(sizeof(void*) != 8 || (sizeof(Text) == 104));
 #endif
 
 struct Text::RareData final

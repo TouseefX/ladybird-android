@@ -54,7 +54,7 @@
 namespace Web::HTML {
 
 #if defined(AK_OS_LINUX)
-static_assert(sizeof(HTMLImageElement) == 400);
+static_assert(sizeof(void*) != 8 || (sizeof(HTMLImageElement) == 400));
 #endif
 
 extern "C" {
