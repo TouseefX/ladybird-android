@@ -35,8 +35,10 @@ if [ "$ABI" = armeabi-v7a ]; then
     NEON_FLAG=-DANDROID_ARM_NEON=ON
 fi
 
-echo "ladybird-android: stage configure (cache: $(test -f "$BUILD_DIR/CMakeCache.txt" && echo present || echo absent))"
+echo "ladybird-android: stage configure (cache: $(test -f "$BUILD_DIR/CMakeCache.txt" && echo present || echo absent); cmake: $(command -v cmake || echo none))"
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
+    # The trace shows exactly which command the build stops at, whichever way it stops.
+    set -x
     cmake -S . -B "$BUILD_DIR" -G Ninja \
         -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-30 -DANDROID_NDK="$NDK" -DCMAKE_ANDROID_NDK="$NDK" \
         -DANDROID_STL=c++_shared -DCMAKE_SYSTEM_NAME=Android -DCMAKE_SYSTEM_VERSION=30 -DCMAKE_ANDROID_ARCH_ABI="$ABI" \
@@ -45,6 +47,12 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
         -DBUILD_SHARED_LIBS=ON -DCMAKE_SKIP_INSTALL_RULES=ON \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO=RelWithDebInfo;Release;None;NOCONFIG;" \
         -DCMAKE_CXX_FLAGS=-std=c++23 $NEON_FLAG
+    cmake_status=$?
+    set +x
+    echo "ladybird-android: cmake exited $cmake_status"
+    if [ "$cmake_status" -ne 0 ]; then
+        exit "$cmake_status"
+    fi
 fi
 
 echo "ladybird-android: stage configure done: $(ls "$BUILD_DIR" | tr '\n' ' ')"
@@ -54,8 +62,16 @@ if [ ! -f "$BUILD_DIR/build.ninja" ]; then
 fi
 HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')
 echo "ladybird-android: stage ninja"
+set -x
 ninja -C "$BUILD_DIR" ladybird ladybird_launcher $HELPERS
+ninja_status=$?
+set +x
+echo "ladybird-android: ninja exited $ninja_status"
+if [ "$ninja_status" -ne 0 ]; then
+    exit "$ninja_status"
+fi
 echo "ladybird-android: stage ninja done"
+echo "ladybird-android: stage script end"
 
 # The helpers are already in UI/Android/build/helpers/$ABI. The libraries go next to them in the APK.
 JNI_DIR="$SCRIPT_DIR/build/prebuilt-jni/$ABI"
