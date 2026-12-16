@@ -19,7 +19,9 @@
 //! loudly instead of emitting wrong code.
 
 use super::description::OperandKind::{Label as L};
-use super::machine_verify::define_machine_opcodes;
+use super::emitter::SimpleInstruction;
+use super::ir::MachineOperand as Operand;
+use super::machine_verify::{define_machine_opcodes, operands_match};
 use super::registers::arm as registers;
 use crate::{Architecture, CompileOptions};
 

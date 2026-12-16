@@ -9,14 +9,15 @@
 //! Every operation family is added here as its ARM encoding lands in the arm module;
 //! until then the method panics with "not implemented", so nothing wrong is emitted.
 
-use super::backend::{ArmBackend, Backend};
-use super::description::{
+use crate::target::backend::{ArmBackend, Backend};
+use crate::target::description::ArchitectureOpcode;
+use crate::target::description::{
     BinaryOperation, FloatCondition, FloatingPointOperation, IntegerWidth, MemoryWidth, Operation, OverflowOperation,
     PairWidth, ShiftOperation, SignCondition, ZeroCondition,
 };
-use super::finalize_support::Emit;
-use super::ir::AllocatedOperand;
-use super::registers::PhysicalRegister;
+use crate::target::finalize_support::Emit;
+use crate::target::ir::AllocatedOperand;
+use crate::target::registers::PhysicalRegister;
 use crate::CompileError;
 use crate::low_ir::Label;
 

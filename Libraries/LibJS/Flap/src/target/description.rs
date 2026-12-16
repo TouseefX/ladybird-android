@@ -62,7 +62,7 @@ pub(crate) use crate::intrinsic::{
     IntegerWidth, MemoryOperation, MemoryWidth, PairWidth, SignCondition, TestCondition, ZeroCondition,
 };
 use crate::target::ir::Operand;
-use crate::target::registers::{PhysicalRegister, RegisterClass, aarch64, arm, x86_64};
+use crate::target::registers::{PhysicalRegister, RegisterClass, aarch64, x86_64};
 use crate::target::{aarch64 as aarch64_target, arm as arm_target, x86_64 as x86_64_target};
 
 /// An architecture-selected target instruction.
