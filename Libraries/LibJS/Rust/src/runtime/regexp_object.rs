@@ -152,7 +152,12 @@ pub struct RegExpObject {
     cached_regex: RefCell<Option<Rc<EcmaScriptRegex>>>,
 }
 
-const _: () = assert!(size_of::<RegExpObject>() == 96);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<RegExpObject>() == 96);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<RegExpObject>() == 64);
+};
 const _: () = assert!(core::mem::offset_of!(RegExpObject, inline_named_storage) == size_of::<Object>());
 
 static REGEXP_OBJECT_METHODS: ObjectMethods = ObjectMethods {

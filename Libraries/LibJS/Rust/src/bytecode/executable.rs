@@ -1253,7 +1253,12 @@ pub struct ObjectPropertyIteratorCacheDataStorage {
 
 define_cell!(ObjectPropertyIteratorCacheData, Other, finalize: finalize);
 
-const _: () = assert!(size_of::<ObjectPropertyIteratorCacheData>() == 72);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ObjectPropertyIteratorCacheData>() == 72);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<ObjectPropertyIteratorCacheData>() == 56);
+};
 
 // SAFETY: Visits the shape, the validity, the materialized key values and the keys.
 unsafe impl Trace for ObjectPropertyIteratorCacheData {
@@ -1449,7 +1454,12 @@ pub struct Executable {
 }
 
 // NB: Every function that was called has these bytes.
-const _: () = assert!(size_of::<Executable>() == 200);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<Executable>() == 200);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<Executable>() == 144);
+};
 
 define_cell!(Executable, Other, external_memory_size: external_memory_size);
 

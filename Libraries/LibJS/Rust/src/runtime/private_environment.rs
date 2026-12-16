@@ -71,7 +71,12 @@ pub struct PrivateEnvironmentStorage {
     private_names: GcRefCell<Vec<PrivateName>>,
 }
 
-const _: () = assert!(size_of::<PrivateEnvironment>() == 48);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<PrivateEnvironment>() == 48);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<PrivateEnvironment>() == 32);
+};
 
 define_cell!(PrivateEnvironment, Other);
 

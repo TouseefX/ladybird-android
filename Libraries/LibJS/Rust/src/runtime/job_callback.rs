@@ -28,7 +28,12 @@ pub struct JobCallback {
     custom_data: ForeignCellSlot,     // [[HostDefined]]
 }
 
-const _: () = assert!(size_of::<JobCallback>() == 24);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<JobCallback>() == 24);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<JobCallback>() == 20);
+};
 
 define_cell!(JobCallback, Other);
 

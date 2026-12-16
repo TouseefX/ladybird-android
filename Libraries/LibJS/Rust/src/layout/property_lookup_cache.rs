@@ -55,7 +55,12 @@ pub struct PropertyLookupCacheEntry {
     pub getter: Cell<Option<Gc<FunctionObject>>>,
 }
 
-const _: () = assert!(size_of::<PropertyLookupCacheEntry>() == 64);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<PropertyLookupCacheEntry>() == 64);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<PropertyLookupCacheEntry>() == 48);
+};
 
 /// The layout of an entry of the VM's keyed property lookup cache (KeyedPropertyLookupCacheEntry of the bytecode
 /// executable, which asserts that it matches), for the interpreter, which looks up own data properties in it.

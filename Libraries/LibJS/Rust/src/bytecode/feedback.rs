@@ -79,7 +79,12 @@ pub struct ExecutableFeedback {
     call_caches: Box<[CallCache]>,
 }
 
-const _: () = assert!(size_of::<ExecutableFeedback>() == 120);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ExecutableFeedback>() == 120);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<ExecutableFeedback>() == 80);
+};
 
 impl ExecutableFeedback {
     /// Where the call feedback starts in the storage.

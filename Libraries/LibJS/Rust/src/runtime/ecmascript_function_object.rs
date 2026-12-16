@@ -72,7 +72,12 @@ pub struct EcmascriptFunctionObjectStorage {
 }
 
 // NB: Every ECMAScript function has these bytes, so keep what only some functions need in the rare data.
-const _: () = assert!(size_of::<EcmascriptFunctionObject>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<EcmascriptFunctionObject>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<EcmascriptFunctionObject>() == 24);
+};
 
 // SAFETY: Visits the cells of the class data, if there is any.
 unsafe impl Trace for EcmascriptFunctionObjectStorage {

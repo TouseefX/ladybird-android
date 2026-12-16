@@ -63,7 +63,12 @@ pub struct PendingSharedFunctionData {
 }
 
 // NB: Code has these bytes for every function it creates, until the code is linked for the last time.
-const _: () = assert!(size_of::<PendingSharedFunctionData>() == 40);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<PendingSharedFunctionData>() == 40);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<PendingSharedFunctionData>() == 20);
+};
 
 /// Metadata computed from scope analysis for a SharedFunctionInstanceData.
 #[derive(Clone)]
@@ -228,7 +233,12 @@ pub struct ExecutableData {
 }
 
 // NB: Every compiled function has these bytes.
-const _: () = assert!(size_of::<ExecutableData>() == 136);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ExecutableData>() == 136);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<ExecutableData>() == 80);
+};
 
 /// The parts of code that few codes have.
 #[derive(Default)]
