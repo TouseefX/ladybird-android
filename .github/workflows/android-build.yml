@@ -102,12 +102,21 @@ jobs:
         id: native
         run: |
           ccache --zero-stats
-          # The errors are repeated as annotations because a job's log is not reachable from every client.
+          # The errors are repeated as annotations because a job's log is not reachable from every client. The tail
+          # is annotated even when the build succeeds, until the build's own success has been seen once.
           status=0
           UI/Android/build-native.sh "$ABI" 2>&1 | tee build.log || status=${PIPESTATUS[0]}
           ccache --show-stats
           if [ "$status" -ne 0 ]; then
             { grep -E 'error:|Error|FAILED|fatal' build.log || tail -60 build.log; } | head -50 | sed 's/^/::error::/'
+          else
+            tail -30 build.log | sed 's/^/::notice::/'
+          fi
+          # A build that produces no engine library has not built the engine, whatever its exit code says.
+          if [ ! -f "Build/android-$ABI/lib/libladybird.so" ]; then
+            echo "::error::Build/android-$ABI/lib/libladybird.so was not produced"
+            ls -la "Build/android-$ABI" 2>/dev/null | head -20 | sed 's/^/::error::/' || true
+            status=1
           fi
           exit "$status"
 
@@ -134,6 +143,12 @@ jobs:
           cp build/outputs/apk/debug/Ladybird-debug.apk "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk"
           cp build/outputs/apk/androidTest/debug/Ladybird-debug-androidTest.apk \
             "$GITHUB_WORKSPACE/Ladybird-androidTest-$ABI-$GITHUB_SHA.apk"
+          # The APK must hold the engine library of its ABI, or it is a shell that cannot run.
+          if ! unzip -l "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk" | grep -q "lib/$ABI/libladybird.so"; then
+            echo "::error::the APK does not contain lib/$ABI/libladybird.so"
+            unzip -l "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk" | grep ' lib/' | sed 's/^/::error::/' || true
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v7.0.2
         with:
