@@ -177,17 +177,20 @@ jobs:
         run: |
           stage=/tmp/ci-logs-$ABI
           rm -rf "$stage" && mkdir -p "$stage"
+          # The other ABI's job may have published already, so its files are carried along.
+          git clone -q --depth 1 --branch ci-logs \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$stage" 2>/dev/null \
+            || (cd "$stage" && git init -q)
           cp build.log "$stage/build-$ABI.log" 2>/dev/null || true
           cp "Build/android-$ABI/vcpkg-manifest-install.log" "$stage/manifest-$ABI.log" 2>/dev/null || true
-          cp cmake-tool.log "$stage/" 2>/dev/null || true
+          cp cmake-tool.log "$stage/cmake-tool-$ABI.log" 2>/dev/null || true
           ls -la "$stage"
           cd "$stage"
-          git init -q
           git config user.email ci@ladybird.local
           git config user.name "CI logs"
           git add -A
-          git commit -qm "logs for $GITHUB_SHA ($ABI)"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci-logs
+          git diff --cached --quiet || git commit -qm "logs for $GITHUB_SHA ($ABI)"
+          git push -qf origin ci-logs
 
       # Kept when the build fails too, as what was built still makes the next try quicker.
       - uses: actions/cache/save@v6.1.0
