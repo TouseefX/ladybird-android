@@ -163,10 +163,15 @@ fn main() {
     );
 
     let layout = layout_table::generate(&configuration);
-    let generated = fixture::parse(&layout.text);
-    let fixture_text = fs::read_to_string(&layout_fixture).expect("read the interpreter layout fixture");
-    if let Err(problems) = fixture::check_against_fixture(&generated, &fixture::parse(&fixture_text)) {
-        panic!("the Rust interpreter layout does not match the one the interpreter expects:\n{problems}");
+    // The committed fixture records the layout of a 64-bit build, which a 32-bit target's pointers, words and
+    // word-sized slots legitimately shrink; the interpreter reads the generated layout of its own target, so the
+    // two only need agreeing where the fixture's width is the target's.
+    if pointer_width == "64" {
+        let generated = fixture::parse(&layout.text);
+        let fixture_text = fs::read_to_string(&layout_fixture).expect("read the interpreter layout fixture");
+        if let Err(problems) = fixture::check_against_fixture(&generated, &fixture::parse(&fixture_text)) {
+            panic!("the Rust interpreter layout does not match the one the interpreter expects:\n{problems}");
+        }
     }
     write_if_changed(&output_directory.join("layout.conf"), &layout.text);
     write_if_changed(
