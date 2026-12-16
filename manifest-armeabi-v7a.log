@@ -66,187 +66,187 @@ The following packages will be built and installed:
     zmij:arm-android@1.2#3 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/zmij
   * zstd:arm-android@1.6.0
 Additional packages (*) will be modified to complete this operation.
-Restored 60 package(s) from /home/runner/work/ladybird-android/ladybird-android/Build/caches/vcpkg-binary-cache in 3.1 s. Use --debug to see more details.
+Restored 60 package(s) from /home/runner/work/ladybird-android/ladybird-android/Build/caches/vcpkg-binary-cache in 4 s. Use --debug to see more details.
 Installing 1/60 vcpkg-cmake-config:x64-linux@2026-07-21...
 vcpkg-cmake-config:x64-linux@2026-07-21 package ABI: 6d77d441902a97d38e5fd0a735799e2dcc46d9dd689873f172cb532a77378203
-Elapsed time to handle vcpkg-cmake-config:x64-linux: 586 us
+Elapsed time to handle vcpkg-cmake-config:x64-linux: 663 us
 Installing 2/60 vcpkg-cmake:x64-linux@2026-11-09...
 vcpkg-cmake:x64-linux@2026-11-09 package ABI: f2b09e885429889d8872d1241d95e9df42a0f9f0af9d3584dce37b12f7e8d76d
-Elapsed time to handle vcpkg-cmake:x64-linux: 373 us
+Elapsed time to handle vcpkg-cmake:x64-linux: 603 us
 Installing 3/60 zlib:arm-android@1.4...
 zlib:arm-android@1.4 package ABI: 28aefe6c89e8fef12788be89b7c2192b084d1b10ac158ea31948a6958811437e
-Elapsed time to handle zlib:arm-android: 695 us
+Elapsed time to handle zlib:arm-android: 913 us
 Installing 4/60 vcpkg-get-python-packages:x64-linux@2025-04-05#1...
 vcpkg-get-python-packages:x64-linux@2025-04-05#1 package ABI: bf8eadd949ad9213c164e05e43b49378c5f8b701f4709f16b40bde4aa9b38a01
-Elapsed time to handle vcpkg-get-python-packages:x64-linux: 459 us
+Elapsed time to handle vcpkg-get-python-packages:x64-linux: 597 us
 Installing 5/60 egl-registry:arm-android@2026-11-06...
 egl-registry:arm-android@2026-11-06 package ABI: 53585f533024a9cfa3fd6dd62160c7b703a0baeafd8b38122e25e880e933fafa
-Elapsed time to handle egl-registry:arm-android: 539 us
+Elapsed time to handle egl-registry:arm-android: 621 us
 Installing 6/60 opengl-registry:arm-android@2026-08-03...
 opengl-registry:arm-android@2026-08-03 package ABI: b3af312d5fd7fb7e3962c940fe2ad2f0a0c63f9f46f4780f93b24f9814d57b1a
-Elapsed time to handle opengl-registry:arm-android: 696 us
+Elapsed time to handle opengl-registry:arm-android: 1.03 ms
 Installing 7/60 angle:arm-android@chromium_7258#2...
 angle:arm-android@chromium_7258#2 package ABI: 367e2164bffa2c9164f935a7ed95d2c9aa6dd2bba012c0aa3ab9e0f44898e518
-Elapsed time to handle angle:arm-android: 733 us
+Elapsed time to handle angle:arm-android: 991 us
 Installing 8/60 brotli:arm-android@1.2.1...
 brotli:arm-android@1.2.1 package ABI: f9b2b2e8d825e9b6ac4edac958f4e7f1fc2cce9fee03e7f9e25ebfcc8c616626
-Elapsed time to handle brotli:arm-android: 567 us
+Elapsed time to handle brotli:arm-android: 1.25 ms
 Installing 9/60 zstd:arm-android@1.6.0...
 zstd:arm-android@1.6.0 package ABI: bd1903ad82f6c053cbe8dbcf5bc3e3b3d7c9c01c0dd5cec89f509ce15f1e2a8b
-Elapsed time to handle zstd:arm-android: 553 us
+Elapsed time to handle zstd:arm-android: 838 us
 Installing 10/60 vcpkg-cmake-get-vars:x64-linux@2026-12-07...
 vcpkg-cmake-get-vars:x64-linux@2026-12-07 package ABI: cef7c46010b9c583337d73639f0fa0412363ef74a7cd19b9ddc1cdea8110ea43
-Elapsed time to handle vcpkg-cmake-get-vars:x64-linux: 521 us
+Elapsed time to handle vcpkg-cmake-get-vars:x64-linux: 702 us
 Installing 11/60 openssl:arm-android@3.6.5#1...
 openssl:arm-android@3.6.5#1 package ABI: c1c210bec8ab8f17eb36ad33d2e3af32fb9230c85a3b82bc10df53b964eb38c8
-Elapsed time to handle openssl:arm-android: 2.24 ms
+Elapsed time to handle openssl:arm-android: 3.17 ms
 Installing 12/60 ngtcp2[core,openssl]:arm-android@1.26.0...
 ngtcp2[core,openssl]:arm-android@1.26.0 package ABI: b47928fbeabc2466817c0e0893ede96cd203c02c5953688e951eac1a23906279
-Elapsed time to handle ngtcp2:arm-android: 846 us
+Elapsed time to handle ngtcp2:arm-android: 954 us
 Installing 13/60 sfparse:arm-android@2026-06-04...
 sfparse:arm-android@2026-06-04 package ABI: 3732ef03a289128d31adc42a3365ded526ad2c114800ac2852c58b4d27a34087
-Elapsed time to handle sfparse:arm-android: 663 us
+Elapsed time to handle sfparse:arm-android: 838 us
 Installing 14/60 nghttp3:arm-android@1.19.0...
 nghttp3:arm-android@1.19.0 package ABI: e0148e92a459c30e4fe5e53d6bf5d3c97f5343e805196e01e6252203ef898138
-Elapsed time to handle nghttp3:arm-android: 721 us
+Elapsed time to handle nghttp3:arm-android: 856 us
 Installing 15/60 nghttp2:arm-android@1.71.0...
 nghttp2:arm-android@1.71.0 package ABI: fd709b59ab432546016182ee41e8a8ff4d27cdf5a153cb158f99be4c13b2dafe
-Elapsed time to handle nghttp2:arm-android: 713 us
+Elapsed time to handle nghttp2:arm-android: 745 us
 Installing 16/60 curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm-android@8.24.0...
 curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm-android@8.24.0 package ABI: ba54d3a6342fa2b98cc8022722934582623cdf86c43fa018fef194dae6674c82
-Elapsed time to handle curl:arm-android: 1.25 ms
+Elapsed time to handle curl:arm-android: 1.56 ms
 Installing 17/60 fast-float:arm-android@8.3.3...
 fast-float:arm-android@8.3.3 package ABI: e60716385a55392292c4a7215939a97a46ce8ab0be5f75b65bdb218390870ed7
-Elapsed time to handle fast-float:arm-android: 890 us
+Elapsed time to handle fast-float:arm-android: 937 us
 Installing 18/60 libvpx:arm-android@1.16.0#3...
 libvpx:arm-android@1.16.0#3 package ABI: faca8fee37867b406a02c7ac380553cda76a3072a6ff00000287ff6011f1b230
-Elapsed time to handle libvpx:arm-android: 979 us
+Elapsed time to handle libvpx:arm-android: 930 us
 Installing 19/60 opus:arm-android@1.6.1...
 opus:arm-android@1.6.1 package ABI: 7e80055d77d5cb70b7101f46f2d7034b57d03bc2901e8fb58abeb0fdef381b11
-Elapsed time to handle opus:arm-android: 747 us
+Elapsed time to handle opus:arm-android: 967 us
 Installing 20/60 vcpkg-tool-meson:x64-linux@1.9.0#10...
 vcpkg-tool-meson:x64-linux@1.9.0#10 package ABI: 5dbd1c9fb000a9842a3edbbe16a16dd0b97af5c3e74f74364d7d39a87d86a0b8
-Elapsed time to handle vcpkg-tool-meson:x64-linux: 582 us
+Elapsed time to handle vcpkg-tool-meson:x64-linux: 737 us
 Installing 21/60 dav1d:arm-android@1.5.4...
 dav1d:arm-android@1.5.4 package ABI: c191d63bbfbefb04a6100fb193100ff9b85457e26273edacfd49fc5ee3286440
-Elapsed time to handle dav1d:arm-android: 705 us
+Elapsed time to handle dav1d:arm-android: 1.1 ms
 Installing 22/60 pkgconf:x64-linux@3.0.3#1...
 pkgconf:x64-linux@3.0.3#1 package ABI: d98267ee88e182ffc14a8d81d0d3b49598e987d0bb8de26e64a43b98412629d5
-Elapsed time to handle pkgconf:x64-linux: 709 us
+Elapsed time to handle pkgconf:x64-linux: 952 us
 Installing 23/60 vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03...
 vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03 package ABI: 931da54cec0a30b0d6e1fb35d51343879924f5cb6dec96fb501a5e6f22150af9
-Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-linux: 578 us
+Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-linux: 813 us
 Installing 24/60 ffmpeg-bin2c:x64-linux@9.1...
 ffmpeg-bin2c:x64-linux@9.1 package ABI: 88b85a2de8440eb879a886ab3cf85c09ae4434b6c53d2eff401bb97a922c65c6
-Elapsed time to handle ffmpeg-bin2c:x64-linux: 1.54 ms
+Elapsed time to handle ffmpeg-bin2c:x64-linux: 852 us
 Installing 25/60 ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm-android@9.1...
 ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm-android@9.1 package ABI: 6387cb997f4341907a5dac9d7e007ca7dd4caa7e9a10be30501cc1fb1bf4ccbc
-Elapsed time to handle ffmpeg:arm-android: 2.52 ms
+Elapsed time to handle ffmpeg:arm-android: 3.73 ms
 Installing 26/60 vcpkg-make:x64-linux@2026-12-07...
 vcpkg-make:x64-linux@2026-12-07 package ABI: 6614aad73007e568e07705dd360f7e7092f95844d327d4f6d369d234264ddb39
-Elapsed time to handle vcpkg-make:x64-linux: 639 us
+Elapsed time to handle vcpkg-make:x64-linux: 943 us
 Installing 27/60 icu[core,tools]:x64-linux@78.3#4...
 icu[core,tools]:x64-linux@78.3#4 package ABI: ff853e800f9150ca3cc5011b7bc3d632826511149e973f1e95236f178681b6f8
-Elapsed time to handle icu:x64-linux: 2.99 ms
+Elapsed time to handle icu:x64-linux: 5.74 ms
 Installing 28/60 icu:arm-android@78.3#4...
 icu:arm-android@78.3#4 package ABI: 623927e40d20236a77e6b1bd43c56c3de19b9f9c595209d78724b3be97476cfb
-Elapsed time to handle icu:arm-android: 3.51 ms
+Elapsed time to handle icu:arm-android: 5.54 ms
 Installing 29/60 libpng:arm-android@1.6.59...
 libpng:arm-android@1.6.59 package ABI: 1f79ff45eb80a4703d19a144332f70495e422296a92453f1014a33e126095487
-Elapsed time to handle libpng:arm-android: 1.26 ms
+Elapsed time to handle libpng:arm-android: 1.48 ms
 Installing 30/60 bzip2[core,tool]:arm-android@1.0.8#6...
 bzip2[core,tool]:arm-android@1.0.8#6 package ABI: 2baf4c92e8106bc4634b58558015f50f0b19db73da82728125abf7404e84e39f
-Elapsed time to handle bzip2:arm-android: 1.04 ms
+Elapsed time to handle bzip2:arm-android: 1.5 ms
 Installing 31/60 freetype[brotli,bzip2,core,png,zlib]:arm-android@2.13.3...
 freetype[brotli,bzip2,core,png,zlib]:arm-android@2.13.3 package ABI: 0ef61c20c5512c33c0da9347e1877932d42f815dc69cf1435605df39ab534831
-Elapsed time to handle freetype:arm-android: 1.7 ms
+Elapsed time to handle freetype:arm-android: 2.47 ms
 Installing 32/60 harfbuzz[core,freetype,icu]:arm-android@10.2.0...
 harfbuzz[core,freetype,icu]:arm-android@10.2.0 package ABI: 339512c7c59f11774eb62a8ec1f043fb6fb90b02b700f2d6e0cbf65534512ec3
-Elapsed time to handle harfbuzz:arm-android: 1.52 ms
+Elapsed time to handle harfbuzz:arm-android: 2.12 ms
 Installing 33/60 libspng:arm-android@0.7.4#1...
 libspng:arm-android@0.7.4#1 package ABI: 2163b6baa895fcda9fb3c46fd0b7c9935c9707ca53f2395316bd2fda06b31449
-Elapsed time to handle libspng:arm-android: 1.23 ms
+Elapsed time to handle libspng:arm-android: 1.47 ms
 Installing 34/60 libjpeg-turbo:arm-android@3.2.1...
 libjpeg-turbo:arm-android@3.2.1 package ABI: 55b0a307efe112a1d7b5f5686faa453ef06a21292c657ff4baaca1e0bd23c543
-Elapsed time to handle libjpeg-turbo:arm-android: 1.21 ms
+Elapsed time to handle libjpeg-turbo:arm-android: 1.51 ms
 Installing 35/60 libyuv:arm-android@1916...
 libyuv:arm-android@1916 package ABI: d1a89ff89f898cba8d47468328892ea604ce4375d7ceaa251423b06f6db386cb
-Elapsed time to handle libyuv:arm-android: 1.38 ms
+Elapsed time to handle libyuv:arm-android: 1.76 ms
 Installing 36/60 libavif[core,dav1d]:arm-android@1.4.2#1...
 libavif[core,dav1d]:arm-android@1.4.2#1 package ABI: 3e2f44ee33473784ad7ca8ca6a3f5079d1a5648783d982f9866416ae0e5f47c3
-Elapsed time to handle libavif:arm-android: 1.26 ms
+Elapsed time to handle libavif:arm-android: 1.58 ms
 Installing 37/60 libiconv:arm-android@1.19.1...
 libiconv:arm-android@1.19.1 package ABI: 024d1b92532a3a17cc955aae02ab9211be1c40c5c4430b88a1f7a0587950e9cc
-Elapsed time to handle libiconv:arm-android: 1.09 ms
+Elapsed time to handle libiconv:arm-android: 1.39 ms
 Installing 38/60 libunistring:arm-android@1.2#4...
 libunistring:arm-android@1.2#4 package ABI: 10275e312d5086c8babc0828730d40c4a5557f026ec8dd878ffe00c490568c10
-Elapsed time to handle libunistring:arm-android: 1.19 ms
+Elapsed time to handle libunistring:arm-android: 1.61 ms
 Installing 39/60 libidn2:arm-android@2.3.7#3...
 libidn2:arm-android@2.3.7#3 package ABI: f43b1c97873385fb7481f239c019ed6079715976f061ac2396d965d6ce9ad111
-Elapsed time to handle libidn2:arm-android: 1.27 ms
+Elapsed time to handle libidn2:arm-android: 1.55 ms
 Installing 40/60 libpsl[core,libidn2]:arm-android@0.23.3#1...
 libpsl[core,libidn2]:arm-android@0.23.3#1 package ABI: f4b2258f3095a8e17c8d24b7fdea3b337c3e09162fefad6832da5e7788948283
-Elapsed time to handle libpsl:arm-android: 1.2 ms
+Elapsed time to handle libpsl:arm-android: 1.61 ms
 Installing 41/60 liblzma:arm-android@5.8.5...
 liblzma:arm-android@5.8.5 package ABI: 05d2e6cae95a7f7e08f5c1701c15237aab0be2f1d589a9a3e278a8912e76c651
-Elapsed time to handle liblzma:arm-android: 1.33 ms
+Elapsed time to handle liblzma:arm-android: 1.99 ms
 Installing 42/60 tiff[core,jpeg,lzma,zip,zstd]:arm-android@4.7.2...
 tiff[core,jpeg,lzma,zip,zstd]:arm-android@4.7.2 package ABI: 6f43b6b345a0e85629bd0e6f1d7bb332d64cc7bb6a86e2ee00b2e6085bfbe349
-Elapsed time to handle tiff:arm-android: 1.35 ms
+Elapsed time to handle tiff:arm-android: 1.83 ms
 Installing 43/60 giflib:arm-android@6.1.3...
 giflib:arm-android@6.1.3 package ABI: 8a4308176306adc5931bf4020ef7e1d50635a92f9e7c7093776d0a363ede00e7
-Elapsed time to handle giflib:arm-android: 1.14 ms
+Elapsed time to handle giflib:arm-android: 1.49 ms
 Installing 44/60 libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm-android@1.6.0#3...
 libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm-android@1.6.0#3 package ABI: db4a4cda0008d29842d1e670239be8fdb7aec44a33848d1f56de3c770dc72872
-Elapsed time to handle libwebp:arm-android: 1.85 ms
+Elapsed time to handle libwebp:arm-android: 2.32 ms
 Installing 45/60 llvm-libc:arm-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0...
 llvm-libc:arm-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0 package ABI: 760907418a75e119e2b9d99b087537d941399b5a2178dbddb5926fe5105f5819
-Elapsed time to handle llvm-libc:arm-android: 28.4 ms
+Elapsed time to handle llvm-libc:arm-android: 40.1 ms
 Installing 46/60 pdfjs:arm-android@6.5.438...
 pdfjs:arm-android@6.5.438 package ABI: 015eb76a2574f8cd6b6c8950588de78f2185ce6b58cc3dc10234efc3c7708092
-Elapsed time to handle pdfjs:arm-android: 4.26 ms
+Elapsed time to handle pdfjs:arm-android: 5.48 ms
 Installing 47/60 sdl3:arm-android@3.4.20...
 sdl3:arm-android@3.4.20 package ABI: f2939041caec9a780ef77e05f7366273b83722f7b1b621aa9ff1e21b58f60eea
-Elapsed time to handle sdl3:arm-android: 4.18 ms
+Elapsed time to handle sdl3:arm-android: 4.85 ms
 Installing 48/60 simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm-android@5.1.1...
 simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm-android@5.1.1 package ABI: 1d60563cc509b7a0a210142f292ab30bbac64a0cb4233d09bbac101921053bdb
-Elapsed time to handle simdjson:arm-android: 3.72 ms
+Elapsed time to handle simdjson:arm-android: 4.53 ms
 Installing 49/60 simdutf:arm-android@9.5.0...
 simdutf:arm-android@9.5.0 package ABI: 769fda29abbcab67239c625c477bf263e60a4b53231d26516bf6eed3075dc7d7
-Elapsed time to handle simdutf:arm-android: 3.68 ms
+Elapsed time to handle simdutf:arm-android: 4.54 ms
 Installing 50/60 vulkan-memory-allocator:arm-android@3.5.0...
 vulkan-memory-allocator:arm-android@3.5.0 package ABI: dc87b989543bb4712020f5cd692239fd3795b84fbf4ae827a9479c22d584197e
-Elapsed time to handle vulkan-memory-allocator:arm-android: 3.33 ms
+Elapsed time to handle vulkan-memory-allocator:arm-android: 3.87 ms
 Installing 51/60 vulkan-headers:arm-android@1.4.363.0...
 vulkan-headers:arm-android@1.4.363.0 package ABI: 95c460f328a3652f5652427f9d5f6501540623421c3ec39742f3dd13cdacc603
-Elapsed time to handle vulkan-headers:arm-android: 3.86 ms
+Elapsed time to handle vulkan-headers:arm-android: 4.84 ms
 Installing 52/60 vcpkg-tool-gn:x64-linux@2025-08-05#1...
 vcpkg-tool-gn:x64-linux@2025-08-05#1 package ABI: f94e54b70308f7e15afe7cfa81fa86c023d5e3e9a01df54be69628aea408758a
-Elapsed time to handle vcpkg-tool-gn:x64-linux: 1.19 ms
+Elapsed time to handle vcpkg-tool-gn:x64-linux: 1.42 ms
 Installing 53/60 vcpkg-gn:x64-linux@2025-08-05...
 vcpkg-gn:x64-linux@2025-08-05 package ABI: 06edc7ce6b1bb39c3751dabdacc7d462d3e4160f698a5b83354111fe92597e3e
-Elapsed time to handle vcpkg-gn:x64-linux: 1.08 ms
+Elapsed time to handle vcpkg-gn:x64-linux: 1.35 ms
 Installing 54/60 expat:arm-android@2.11.0...
 expat:arm-android@2.11.0 package ABI: 7cb4e109cbf5efc3ab91627d04d146e117a2f55ed615095cf610b896c168a06b
-Elapsed time to handle expat:arm-android: 3.87 ms
+Elapsed time to handle expat:arm-android: 4.8 ms
 Installing 55/60 abseil:arm-android@20260107.1#4...
 abseil:arm-android@20260107.1#4 package ABI: eac24c543be2b8c539a7c4a836577f9329be0e6aa5697edad34cfaa80fc98d26
-Elapsed time to handle abseil:arm-android: 9.49 ms
+Elapsed time to handle abseil:arm-android: 12.9 ms
 Installing 56/60 skia[core,freetype,harfbuzz,icu,vulkan]:arm-android@148#3...
 skia[core,freetype,harfbuzz,icu,vulkan]:arm-android@148#3 package ABI: a725288293f5f2894108ed466f6f1dce1c6e937adae9a6c28fcf21a936a55e00
-Elapsed time to handle skia:arm-android: 22.5 ms
+Elapsed time to handle skia:arm-android: 30.9 ms
 Installing 57/60 sqlite3[core,json1]:arm-android@3.54.1...
 sqlite3[core,json1]:arm-android@3.54.1 package ABI: e8331672b580dcfa6e882e2954ca0ebc0bd6eb039c483cb7907b6e1a44116df3
-Elapsed time to handle sqlite3:arm-android: 5.64 ms
+Elapsed time to handle sqlite3:arm-android: 6.32 ms
 Installing 58/60 vulkan:arm-android@2023-12-17...
 vulkan:arm-android@2023-12-17 package ABI: 95a0e4cb10bce18eedb1988c4e73a3d872bf9cd9378a58128ff833b4750f0fef
-Elapsed time to handle vulkan:arm-android: 4.79 ms
+Elapsed time to handle vulkan:arm-android: 163 ms
 Installing 59/60 wuffs:arm-android@0.3.5...
 wuffs:arm-android@0.3.5 package ABI: cb1419815056ff941b50ad24404c3be0f2f262144f4a5d8c7f5166e4c4b5b6cc
-Elapsed time to handle wuffs:arm-android: 4.95 ms
+Elapsed time to handle wuffs:arm-android: 6.54 ms
 Installing 60/60 zmij:arm-android@1.2#3...
 zmij:arm-android@1.2#3 package ABI: 4af0d4485f4da932595c601e1cc1f5081807b4aa1920ef726595766d7d8632d0
-Elapsed time to handle zmij:arm-android: 5 ms
+Elapsed time to handle zmij:arm-android: 6.35 ms
 Installed contents are licensed to you by owners. Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
 Some packages did not declare an SPDX license. Check the `copyright` file for each package for more information about their licensing.
 Packages installed in this vcpkg installation declare the following licenses:
@@ -274,4 +274,4 @@ bzip2-1.0.6
 curl
 libpng-2.0
 libtiff
-All requested installations completed successfully in: 163 ms
+All requested installations completed successfully in: 374 ms
