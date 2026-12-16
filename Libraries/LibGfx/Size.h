@@ -145,8 +145,9 @@ public:
         }
     }
 
+    // No requires-clause: on 32-bit targets size_t and u32 are the same type, and converting a size to its own
+    // type is the copy constructor.
     template<typename U>
-    requires(!IsSame<T, U>)
     [[nodiscard]] ALWAYS_INLINE constexpr Size<U> to_type() const
     {
         return Size<U>(*this);
