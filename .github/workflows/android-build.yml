@@ -20,7 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # A failed build pushes its logs to the ci-logs branch so they can be read from outside the run.
+  contents: write
 
 jobs:
   build:
@@ -166,17 +167,27 @@ jobs:
           fi
           exit "$status"
 
-      # The annotation endpoint only ever hands back part of what a job emitted, so the raw
-      # logs themselves travel as an artifact when the build fails.
-      - uses: actions/upload-artifact@v7.0.2
+      # The annotation endpoint only ever hands back part of what a job emitted, and artifact
+      # downloads are not reachable from every client either, so a failed build copies its raw
+      # logs onto the ci-logs branch, where they can be read whole through the GitHub API.
+      - name: Publish the failed build's logs
         if: failure() && steps.native.outcome != 'skipped'
-        with:
-          name: build-logs-${{ env.ABI }}
-          path: |
-            build.log
-            Build/android-${{ env.ABI }}/vcpkg-manifest-install.log
-            cmake-tool.log
-          if-no-files-found: warn
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          stage=/tmp/ci-logs-$ABI
+          rm -rf "$stage" && mkdir -p "$stage"
+          cp build.log "$stage/build-$ABI.log" 2>/dev/null || true
+          cp "Build/android-$ABI/vcpkg-manifest-install.log" "$stage/manifest-$ABI.log" 2>/dev/null || true
+          cp cmake-tool.log "$stage/" 2>/dev/null || true
+          ls -la "$stage"
+          cd "$stage"
+          git init -q
+          git config user.email ci@ladybird.local
+          git config user.name "CI logs"
+          git add -A
+          git commit -qm "logs for $GITHUB_SHA ($ABI)"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:ci-logs
 
       # Kept when the build fails too, as what was built still makes the next try quicker.
       - uses: actions/cache/save@v6.1.0
