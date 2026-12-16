@@ -107,15 +107,19 @@ jobs:
           status=0
           UI/Android/build-native.sh "$ABI" 2>&1 | tee build.log || status=${PIPESTATUS[0]}
           ccache --show-stats
+          # The log's shape is annotated either way: which stage it reaches, how long it is,
+          # and where its first and last lines are, because a build that ends too early says
+          # more by what is missing than by an error line.
+          echo "log lines: $(wc -l < build.log)"
+          grep -n 'ladybird-android: stage\|CXX compiler identification\|Configuring done\|ninja: ' build.log | head -20 | sed 's/^/::notice::/' || true
+          head -5 build.log | sed 's/^/::notice::/'
           if [ "$status" -ne 0 ]; then
-            # vcpkg redirects the install's own output to its manifest log, which is where its
-            # failure is; it is annotated first because a job only keeps so many annotations.
             if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
               sed 's/^/::error::/' "Build/android-$ABI/vcpkg-manifest-install.log"
             fi
             tail -15 build.log | sed 's/^/::error::/'
           else
-            tail -30 build.log | sed 's/^/::notice::/'
+            tail -15 build.log | sed 's/^/::notice::/'
           fi
           # A build that produces no engine library has not built the engine, whatever its exit code says.
           if [ ! -f "Build/android-$ABI/lib/libladybird.so" ]; then

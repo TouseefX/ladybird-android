@@ -25,7 +25,9 @@ export LADYBIRD_SOURCE_DIR="$SOURCE_DIR" LADYBIRD_MAIN_SOURCE_DIR="$SOURCE_DIR"
 export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$SOURCE_DIR/Build/caches}
 
 cd "$SOURCE_DIR"
+echo "ladybird-android: stage vcpkg bootstrap"
 python3 -c 'import sys, pathlib; sys.path.insert(0, "Meta"); from Utils.build_vcpkg import build_vcpkg; build_vcpkg(pathlib.Path("Build/vcpkg-release").resolve())'
+echo "ladybird-android: stage vcpkg bootstrap done"
 
 # NEON is every arm32 device's SIMD, and the engine expects it over the VFP-only alternative.
 NEON_FLAG=
@@ -33,6 +35,7 @@ if [ "$ABI" = armeabi-v7a ]; then
     NEON_FLAG=-DANDROID_ARM_NEON=ON
 fi
 
+echo "ladybird-android: stage configure (cache: $(test -f "$BUILD_DIR/CMakeCache.txt" && echo present || echo absent))"
 if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
     cmake -S . -B "$BUILD_DIR" -G Ninja \
         -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-30 -DANDROID_NDK="$NDK" -DCMAKE_ANDROID_NDK="$NDK" \
@@ -44,8 +47,15 @@ if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
         -DCMAKE_CXX_FLAGS=-std=c++23 $NEON_FLAG
 fi
 
+echo "ladybird-android: stage configure done: $(ls "$BUILD_DIR" | tr '\n' ' ')"
+if [ ! -f "$BUILD_DIR/build.ninja" ]; then
+    echo "ladybird-android: no build.ninja after configure" >&2
+    exit 1
+fi
 HELPERS=$(sed -n '/^set(ladybird_helper_processes/,/^)/p' Meta/CMake/ladybird_helper_processes.cmake | grep -v '[()]' | tr -d ' ')
+echo "ladybird-android: stage ninja"
 ninja -C "$BUILD_DIR" ladybird ladybird_launcher $HELPERS
+echo "ladybird-android: stage ninja done"
 
 # The helpers are already in UI/Android/build/helpers/$ABI. The libraries go next to them in the APK.
 JNI_DIR="$SCRIPT_DIR/build/prebuilt-jni/$ABI"
