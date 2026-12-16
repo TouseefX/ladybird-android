@@ -28,13 +28,23 @@ extern "C" {
 
 // Layout of every host object of kind JS_HOST_CLASS_OBJECT. Direct getter functions read the wrappable slot without
 // checking what it holds, so it only ever holds the embedder's wrapped implementation object. Any other per-object state
-// belongs in the host data slot. The host object's own fields follow the engine's object, which is 32 bytes.
+// belongs in the host data slot. The host object's own fields follow the engine's object, which is 32 bytes on a
+// 64-bit target and 24 bytes on a 32-bit target, with one pointer-sized slot each after it.
+#if defined(__i386__) || defined(__arm__)
+enum {
+    JS_HOST_OBJECT_HOST_CLASS_OFFSET = 24,
+    JS_HOST_OBJECT_WRAPPABLE_OFFSET = JS_HOST_OBJECT_HOST_CLASS_OFFSET + 4,
+    JS_HOST_OBJECT_HOST_DATA_OFFSET = JS_HOST_OBJECT_WRAPPABLE_OFFSET + 4,
+    JS_HOST_OBJECT_SIZE = JS_HOST_OBJECT_HOST_DATA_OFFSET + 4,
+};
+#else
 enum {
     JS_HOST_OBJECT_HOST_CLASS_OFFSET = 32,
     JS_HOST_OBJECT_WRAPPABLE_OFFSET = JS_HOST_OBJECT_HOST_CLASS_OFFSET + 8,
     JS_HOST_OBJECT_HOST_DATA_OFFSET = JS_HOST_OBJECT_WRAPPABLE_OFFSET + 8,
     JS_HOST_OBJECT_SIZE = JS_HOST_OBJECT_HOST_DATA_OFFSET + 8,
 };
+#endif
 
 typedef uint64_t JSValue;
 
