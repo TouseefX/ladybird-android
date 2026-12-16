@@ -223,7 +223,7 @@ macro_rules! define_machine_opcodes {
                 self,
                 $operands: &[$operand_type],
             ) -> bool {
-                let $immediate = |index| {
+                let $immediate = |index: usize| {
                     let Some(super::ir::MachineOperand::Immediate(value)) =
                         $operands.get(index)
                     else {

@@ -21,6 +21,7 @@ use crate::target::registers::PhysicalRegister;
 use crate::CompileError;
 use crate::low_ir::Label;
 
+#[allow(unused_variables)]
 impl Backend for ArmBackend {
         fn branch_float(
             &self,

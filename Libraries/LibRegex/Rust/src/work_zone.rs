@@ -17,8 +17,12 @@ use std::cell::Cell;
 use ak::Zone;
 
 /// The most bytes that the work data of one compile can take. It is address space, which costs nothing before it is
-/// used, and it is far above what the largest pattern takes.
+/// used, and it is far above what the largest pattern takes. A 32-bit process has no 16 GiB to reserve, so it caps
+/// the zone at a gigabyte, which is equally far above what any pattern takes.
+#[cfg(target_pointer_width = "64")]
 const LIMIT: usize = 1 << 34;
+#[cfg(not(target_pointer_width = "64"))]
+const LIMIT: usize = 1 << 30;
 
 /// The most bytes of memory that the zone keeps for the next compile. Nearly all patterns need far less.
 const MAXIMUM_SPARE_SIZE: usize = 1024 * 1024;
