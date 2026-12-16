@@ -496,7 +496,7 @@ mod platform {
     fn link_target(directory: i32, name: &CString) -> Result<Option<Vec<u8>>, Errno> {
         let mut status = unsafe { std::mem::zeroed::<libc::stat>() };
         if unsafe { libc::fstatat(directory, name.as_ptr(), &raw mut status, libc::AT_SYMLINK_NOFOLLOW) } != 0
-            || status.st_mode & libc::S_IFMT != libc::S_IFLNK
+            || status.st_mode & libc::S_IFMT as u32 != libc::S_IFLNK as u32
         {
             return Ok(None);
         }
@@ -803,7 +803,7 @@ mod platform {
         FileStatus {
             device: status.st_dev as u64,
             inode: status.st_ino as u64,
-            filetype: filetype_of(status.st_mode),
+            filetype: filetype_of(status.st_mode as libc::mode_t),
             link_count: status.st_nlink as u64,
             size: status.st_size as u64,
             access_time: time(status.st_atime as i64, status.st_atime_nsec as i64),
@@ -827,7 +827,7 @@ mod platform {
         if unsafe { libc::fstatat(directory, name, &raw mut status, libc::AT_SYMLINK_NOFOLLOW) } != 0 {
             return Err(last_errno());
         }
-        if resolved.must_be_directory && status.st_mode & libc::S_IFMT != libc::S_IFDIR {
+        if resolved.must_be_directory && status.st_mode & libc::S_IFMT as u32 != libc::S_IFDIR as u32 {
             return Err(errno_of(libc::ENOTDIR));
         }
         Ok(status_of(&status))
