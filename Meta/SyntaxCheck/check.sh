@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 ZIG=${ZIG:-$HOME/.local/lib/python3.11/site-packages/ziglang/zig}
 TARGET=${TARGET:-arm-linux-musleabihf}
 
-mkdir -p Build/syntax32
+mkdir -p Build/syntax32/AK
 sed 's/^# *cmakedefine01 \(.*\)$/#define \1 0/' AK/Debug.h.in > Build/syntax32/AK/Debug.h
 sed 's/^# *cmakedefine01 \(.*\)$/#define \1 0/; s/^# *cmakedefine \(.*\)$/#define \1/' AK/Backtrace.h.in > Build/syntax32/AK/Backtrace.h
 # Every <dir>/Export.h the sources include, with every export macro empty and every feature macro off.
