@@ -1,0 +1,1550 @@
+::notice::ladybird-android: stage vcpkg bootstrap
+Cloning into '/mnt/Build/vcpkg-release'...
+Note: switching to '50148a28eff131ab790ec49383ac5d27ebb2ea59'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at 50148a28ef [libx11] Update to 1.8.14 (#55621)
+Downloading vcpkg-glibc...
+vcpkg package management program version 2026-11-30-43a535d19973ad34883828ded8ccac274e6905ed
+
+See LICENSE.txt for license information.
+Building vcpkg@50148a28eff131ab790ec49383ac5d27ebb2ea59
+::notice::ladybird-android: stage vcpkg bootstrap done
+::notice::ladybird-android: stage seed cmake tool
+d25a395e3828998e0cfd06d8fcc7c5ae235a6709e3148b4819ef4c6dae16638cc620f0df0de514015603c765cc2e6e5c210243533c0610662fad6f43b7d220dd  Build/vcpkg-release/downloads/cmake-4.4.5-linux-x86_64.tar.gz
+::notice::ladybird-android: sha512 actual: d25a395e3828998e0cfd06d8fcc7c5ae235a6709e3148b4819ef4c6dae16638cc620f0df0de514015603c765cc2e6e5c210243533c0610662fad6f43b7d220dd  Build/vcpkg-release/downloads/cmake-4.4.5-linux-x86_64.tar.gz
+grep: Build/vcpkg-release/scripts/vcpkgTools.xml: No such file or directory
+::notice::ladybird-android: sha512 expected: 
+grep: Build/vcpkg-release/scripts/vcpkgTools.xml: No such file or directory
+::notice::ladybird-android: stage seed cmake tool done: flat=cmake version 4.4.5 nested=cmake version 4.4.5
+::notice::ladybird-android: stage configure (cache: absent; cmake: /usr/local/lib/android/sdk/cmake/3.31.6/bin/cmake)
++ cmake -S . -B /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a -G Ninja -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DANDROID_NDK=/usr/local/lib/android/sdk/ndk/29.0.13599879 -DCMAKE_ANDROID_NDK=/usr/local/lib/android/sdk/ndk/29.0.13599879 -DANDROID_STL=c++_shared -DCMAKE_SYSTEM_NAME=Android -DCMAKE_SYSTEM_VERSION=30 -DCMAKE_ANDROID_ARCH_ABI=arm64-v8a -DCMAKE_MAKE_PROGRAM=/usr/local/lib/android/sdk/cmake/3.31.6/bin/ninja -DLADYBIRD_VCPKG_TYPE=release -DVCPKG_TARGET_ANDROID=ON -DLADYBIRD_CACHE_DIR=/home/runner/work/ladybird-android/ladybird-android/Build/caches -DBUILD_SHARED_LIBS=ON -DCMAKE_SKIP_INSTALL_RULES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO=RelWithDebInfo;Release;None;NOCONFIG; -DCMAKE_CXX_FLAGS=-std=c++23
+vcpkg_android.cmake: VCPKG_TARGET_TRIPLET was set to arm64-android
+vcpkg_android.cmake: CMAKE_TOOLCHAIN_FILE was set to /home/runner/work/ladybird-android/ladybird-android/Build/vcpkg-release/scripts/buildsystems/vcpkg.cmake
+vcpkg_android.cmake: VCPKG_CHAINLOAD_TOOLCHAIN_FILE was set to /usr/local/lib/android/sdk/ndk/29.0.13599879/build/cmake/android.toolchain.cmake
+-- Running vcpkg install
+A suitable version of cmake was not found (required v4.4.5).
+Extracting cmake...
+Detecting compiler hash for triplet x64-linux...
+Compiler found: /usr/bin/c++
+Detecting compiler hash for triplet arm64-android...
+Compiler found: /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++
+The following packages will be built and installed:
+  * abseil:arm64-android@20260107.1#4
+    angle:arm64-android@chromium_7258#2 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/angle
+    brotli:arm64-android@1.2.1
+  * bzip2[core,tool]:arm64-android@1.0.8#6
+    curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm64-android@8.24.0 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/curl
+  * dav1d:arm64-android@1.5.4
+  * egl-registry:arm64-android@2026-11-06
+  * expat:arm64-android@2.11.0
+    fast-float:arm64-android@8.3.3
+    ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm64-android@9.1 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/ffmpeg
+  * ffmpeg-bin2c:x64-linux@9.1
+  * freetype[brotli,bzip2,core,png,zlib]:arm64-android@2.13.3
+  * giflib:arm64-android@6.1.3
+    harfbuzz[core,freetype,icu]:arm64-android@10.2.0
+  * icu[core,tools]:x64-linux@78.3#4 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/icu
+    icu:arm64-android@78.3#4 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/icu
+    libavif[core,dav1d]:arm64-android@1.4.2#1
+  * libiconv:arm64-android@1.19.1
+  * libidn2:arm64-android@2.3.7#3
+    libjpeg-turbo:arm64-android@3.2.1
+  * liblzma:arm64-android@5.8.5
+  * libpng:arm64-android@1.6.59
+    libpsl[core,libidn2]:arm64-android@0.23.3#1 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/libpsl
+  * libspng:arm64-android@0.7.4#1
+  * libunistring:arm64-android@1.2#4
+  * libvpx:arm64-android@1.16.0#3 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/libvpx
+    libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm64-android@1.6.0#3
+    libyuv:arm64-android@1916
+    llvm-libc:arm64-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/llvm-libc
+  * nghttp2:arm64-android@1.71.0 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/nghttp2
+  * nghttp3:arm64-android@1.19.0
+  * ngtcp2[core,openssl]:arm64-android@1.26.0
+  * opengl-registry:arm64-android@2026-08-03
+    openssl:arm64-android@3.6.5#1
+  * opus:arm64-android@1.6.1
+    pdfjs:arm64-android@6.5.438 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/pdfjs
+  * pkgconf:x64-linux@3.0.3#1
+    sdl3:arm64-android@3.4.20
+  * sfparse:arm64-android@2026-06-04
+    simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm64-android@5.1.1
+    simdutf:arm64-android@9.5.0
+    skia[core,freetype,harfbuzz,icu,vulkan]:arm64-android@148#3 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/skia
+    sqlite3[core,json1]:arm64-android@3.54.1
+    tiff[core,jpeg,lzma,zip,zstd]:arm64-android@4.7.2
+  * vcpkg-cmake:x64-linux@2026-11-09
+  * vcpkg-cmake-config:x64-linux@2026-07-21
+  * vcpkg-cmake-get-vars:x64-linux@2026-12-07
+  * vcpkg-get-python-packages:x64-linux@2025-04-05#1
+  * vcpkg-gn:x64-linux@2025-08-05
+  * vcpkg-make:x64-linux@2026-12-07
+  * vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03
+  * vcpkg-tool-gn:x64-linux@2025-08-05#1
+  * vcpkg-tool-meson:x64-linux@1.9.0#10
+    vulkan:arm64-android@2023-12-17 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/vulkan
+    vulkan-headers:arm64-android@1.4.363.0
+    vulkan-memory-allocator:arm64-android@3.5.0
+    wuffs:arm64-android@0.3.5 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/wuffs
+    zlib:arm64-android@1.4
+    zmij:arm64-android@1.2#2 -- /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/vcpkg/overlay-ports/zmij
+  * zstd:arm64-android@1.6.0
+Additional packages (*) will be modified to complete this operation.
+Restored 60 package(s) from /home/runner/work/ladybird-android/ladybird-android/Build/caches/vcpkg-binary-cache in 3.7 s. Use --debug to see more details.
+Installing 1/60 vcpkg-cmake-config:x64-linux@2026-07-21...
+vcpkg-cmake-config:x64-linux@2026-07-21 package ABI: 6d77d441902a97d38e5fd0a735799e2dcc46d9dd689873f172cb532a77378203
+Elapsed time to handle vcpkg-cmake-config:x64-linux: 652 us
+Installing 2/60 vcpkg-cmake:x64-linux@2026-11-09...
+vcpkg-cmake:x64-linux@2026-11-09 package ABI: f2b09e885429889d8872d1241d95e9df42a0f9f0af9d3584dce37b12f7e8d76d
+Elapsed time to handle vcpkg-cmake:x64-linux: 454 us
+Installing 3/60 zlib:arm64-android@1.4...
+zlib:arm64-android@1.4 package ABI: 56dc396d0dab70a5812488271f252f6a3dd342555536a56614b4e87cbf5fb79d
+Elapsed time to handle zlib:arm64-android: 834 us
+Installing 4/60 vcpkg-get-python-packages:x64-linux@2025-04-05#1...
+vcpkg-get-python-packages:x64-linux@2025-04-05#1 package ABI: bf8eadd949ad9213c164e05e43b49378c5f8b701f4709f16b40bde4aa9b38a01
+Elapsed time to handle vcpkg-get-python-packages:x64-linux: 375 us
+Installing 5/60 egl-registry:arm64-android@2026-11-06...
+egl-registry:arm64-android@2026-11-06 package ABI: ff68da9ec55b0f7fc07b5737f6f1c4f495ca37cf9b050c9074b2295ca54d0c0c
+Elapsed time to handle egl-registry:arm64-android: 425 us
+Installing 6/60 opengl-registry:arm64-android@2026-08-03...
+opengl-registry:arm64-android@2026-08-03 package ABI: 92120579d583cc91d79f82530b7af546df4aecca6e694f1613fee0d732e9efef
+Elapsed time to handle opengl-registry:arm64-android: 699 us
+Installing 7/60 angle:arm64-android@chromium_7258#2...
+angle:arm64-android@chromium_7258#2 package ABI: a5d7181433a3ccf8c7a574a5460fd30c9c4fbfc1d9b437ec328331e7bc2340fa
+Elapsed time to handle angle:arm64-android: 726 us
+Installing 8/60 brotli:arm64-android@1.2.1...
+brotli:arm64-android@1.2.1 package ABI: f0b42f005b48c0819c47266c402d0e567d2723b15c3ce0c5c9002219d0439eb7
+Elapsed time to handle brotli:arm64-android: 659 us
+Installing 9/60 zstd:arm64-android@1.6.0...
+zstd:arm64-android@1.6.0 package ABI: ee1f853974e1a5dabe6722514d579c9d0ddcb5087cc8da271fee44f40586414a
+Elapsed time to handle zstd:arm64-android: 596 us
+Installing 10/60 vcpkg-cmake-get-vars:x64-linux@2026-12-07...
+vcpkg-cmake-get-vars:x64-linux@2026-12-07 package ABI: cef7c46010b9c583337d73639f0fa0412363ef74a7cd19b9ddc1cdea8110ea43
+Elapsed time to handle vcpkg-cmake-get-vars:x64-linux: 505 us
+Installing 11/60 openssl:arm64-android@3.6.5#1...
+openssl:arm64-android@3.6.5#1 package ABI: 7b662b433e30a819a4ab58056718def9ffa37af423128eec7c347424203568c8
+Elapsed time to handle openssl:arm64-android: 2.22 ms
+Installing 12/60 ngtcp2[core,openssl]:arm64-android@1.26.0...
+ngtcp2[core,openssl]:arm64-android@1.26.0 package ABI: aebc6cac180755571e6f0941b4a50869bdb828350959819f0453323da3f9df9a
+Elapsed time to handle ngtcp2:arm64-android: 815 us
+Installing 13/60 sfparse:arm64-android@2026-06-04...
+sfparse:arm64-android@2026-06-04 package ABI: 6cb0e069f8ff91d93b3e51fd599118a2388170270d975f7d6e1c5cf19c73a204
+Elapsed time to handle sfparse:arm64-android: 730 us
+Installing 14/60 nghttp3:arm64-android@1.19.0...
+nghttp3:arm64-android@1.19.0 package ABI: 7f0526fb7a47c34d2e2a42220edb39c7a600cd26a2854ad165f874dabf64b1fc
+Elapsed time to handle nghttp3:arm64-android: 610 us
+Installing 15/60 nghttp2:arm64-android@1.71.0...
+nghttp2:arm64-android@1.71.0 package ABI: 6346e572f774f77290eca9338ccc383daf33ddf6daf6f8e6893bcdcca64d41cf
+Elapsed time to handle nghttp2:arm64-android: 566 us
+Installing 16/60 curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm64-android@8.24.0...
+curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm64-android@8.24.0 package ABI: 0130e690e161232f41c14d58333d6112ac8ff3d00a04cf2a2758c583e8ffeab6
+Elapsed time to handle curl:arm64-android: 1.29 ms
+Installing 17/60 fast-float:arm64-android@8.3.3...
+fast-float:arm64-android@8.3.3 package ABI: f7847647bf07d53687cf04e57b0fe40e252bd012b730dd17bdc8ae3cf91c05a5
+Elapsed time to handle fast-float:arm64-android: 723 us
+Installing 18/60 libvpx:arm64-android@1.16.0#3...
+libvpx:arm64-android@1.16.0#3 package ABI: fe885b74d88e5e8c120c97faec79570146adb1404bbc6a636e3d52da0946972f
+Elapsed time to handle libvpx:arm64-android: 762 us
+Installing 19/60 opus:arm64-android@1.6.1...
+opus:arm64-android@1.6.1 package ABI: 8454958bb82826af53daa451dd37e572ed88ea1da125f19f7368e646ae1488b8
+Elapsed time to handle opus:arm64-android: 713 us
+Installing 20/60 vcpkg-tool-meson:x64-linux@1.9.0#10...
+vcpkg-tool-meson:x64-linux@1.9.0#10 package ABI: 5dbd1c9fb000a9842a3edbbe16a16dd0b97af5c3e74f74364d7d39a87d86a0b8
+Elapsed time to handle vcpkg-tool-meson:x64-linux: 571 us
+Installing 21/60 dav1d:arm64-android@1.5.4...
+dav1d:arm64-android@1.5.4 package ABI: 69369b2d101d572ed39c15b8c43c35ae0b47ef4beb2a49265b524ec168a9bb03
+Elapsed time to handle dav1d:arm64-android: 743 us
+Installing 22/60 pkgconf:x64-linux@3.0.3#1...
+pkgconf:x64-linux@3.0.3#1 package ABI: d98267ee88e182ffc14a8d81d0d3b49598e987d0bb8de26e64a43b98412629d5
+Elapsed time to handle pkgconf:x64-linux: 816 us
+Installing 23/60 vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03...
+vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03 package ABI: 931da54cec0a30b0d6e1fb35d51343879924f5cb6dec96fb501a5e6f22150af9
+Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-linux: 494 us
+Installing 24/60 ffmpeg-bin2c:x64-linux@9.1...
+ffmpeg-bin2c:x64-linux@9.1 package ABI: 88b85a2de8440eb879a886ab3cf85c09ae4434b6c53d2eff401bb97a922c65c6
+Elapsed time to handle ffmpeg-bin2c:x64-linux: 548 us
+Installing 25/60 ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm64-android@9.1...
+ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm64-android@9.1 package ABI: 18b0078162cb60523e5118f35288476f4c91d73b308f5cac6492f49a080e0b23
+Elapsed time to handle ffmpeg:arm64-android: 2.45 ms
+Installing 26/60 vcpkg-make:x64-linux@2026-12-07...
+vcpkg-make:x64-linux@2026-12-07 package ABI: 6614aad73007e568e07705dd360f7e7092f95844d327d4f6d369d234264ddb39
+Elapsed time to handle vcpkg-make:x64-linux: 942 us
+Installing 27/60 icu[core,tools]:x64-linux@78.3#4...
+icu[core,tools]:x64-linux@78.3#4 package ABI: ff853e800f9150ca3cc5011b7bc3d632826511149e973f1e95236f178681b6f8
+Elapsed time to handle icu:x64-linux: 3.07 ms
+Installing 28/60 icu:arm64-android@78.3#4...
+icu:arm64-android@78.3#4 package ABI: 2003503a0a670e5e85d697db644fc85a0ef13ac789c3b785d5a249312c828d56
+Elapsed time to handle icu:arm64-android: 3.29 ms
+Installing 29/60 libpng:arm64-android@1.6.59...
+libpng:arm64-android@1.6.59 package ABI: db08127a530060108f4a376026ab5fc3741210d0f0def4ab04773a8c6f126d54
+Elapsed time to handle libpng:arm64-android: 1.03 ms
+Installing 30/60 bzip2[core,tool]:arm64-android@1.0.8#6...
+bzip2[core,tool]:arm64-android@1.0.8#6 package ABI: 3217a9fefa0849c40307bca99040ce2d384e7bf0fae952e5ed70acedebca458b
+Elapsed time to handle bzip2:arm64-android: 956 us
+Installing 31/60 freetype[brotli,bzip2,core,png,zlib]:arm64-android@2.13.3...
+freetype[brotli,bzip2,core,png,zlib]:arm64-android@2.13.3 package ABI: ac25ba5bc80399661673c1ed5e582fe3ed98e3dffe1f7084417200e40dbb4197
+Elapsed time to handle freetype:arm64-android: 1.99 ms
+Installing 32/60 harfbuzz[core,freetype,icu]:arm64-android@10.2.0...
+harfbuzz[core,freetype,icu]:arm64-android@10.2.0 package ABI: 52fc3a15b8d6ea5bce2fc9dd13d3665af3668d8c34c712d652663ae4272bc5ee
+Elapsed time to handle harfbuzz:arm64-android: 1.43 ms
+Installing 33/60 libspng:arm64-android@0.7.4#1...
+libspng:arm64-android@0.7.4#1 package ABI: 148b139b1edd5c49f6d7edf2af8c8afdd6ff875db56585fbac2ae8a3e83fa87b
+Elapsed time to handle libspng:arm64-android: 1.07 ms
+Installing 34/60 libjpeg-turbo:arm64-android@3.2.1...
+libjpeg-turbo:arm64-android@3.2.1 package ABI: 0b12ebb3ab6a89391ef93c6e398aa7168d5f230b117ccc917df336460feca10e
+Elapsed time to handle libjpeg-turbo:arm64-android: 1.39 ms
+Installing 35/60 libyuv:arm64-android@1916...
+libyuv:arm64-android@1916 package ABI: a2e018a77a98922a64314661b4068057f77e95538d9d3e33222a15193513e57e
+Elapsed time to handle libyuv:arm64-android: 1.24 ms
+Installing 36/60 libavif[core,dav1d]:arm64-android@1.4.2#1...
+libavif[core,dav1d]:arm64-android@1.4.2#1 package ABI: 36fd8f8f7eedbb29e73e439d70450300239b3fe5ca3ba850a03f863e0cd2cf37
+Elapsed time to handle libavif:arm64-android: 1.18 ms
+Installing 37/60 libiconv:arm64-android@1.19.1...
+libiconv:arm64-android@1.19.1 package ABI: ef94c1475bb07455d2d1e044185b0dec1f09e4425308acca2dba16e0655ae8cc
+Elapsed time to handle libiconv:arm64-android: 1.05 ms
+Installing 38/60 libunistring:arm64-android@1.2#4...
+libunistring:arm64-android@1.2#4 package ABI: ce0b23d19e841b560ed3404fd185929b64eb2f2cd34b69fcbf52d42e7faae49c
+Elapsed time to handle libunistring:arm64-android: 1.19 ms
+Installing 39/60 libidn2:arm64-android@2.3.7#3...
+libidn2:arm64-android@2.3.7#3 package ABI: e4d4ff65c21daf2e4168073dd624d570f5bee7962f02b0f663502354cf970c0b
+Elapsed time to handle libidn2:arm64-android: 1.17 ms
+Installing 40/60 libpsl[core,libidn2]:arm64-android@0.23.3#1...
+libpsl[core,libidn2]:arm64-android@0.23.3#1 package ABI: fcd200822ee7edc1f7c0efc16cb45eb160526e58586ac6a8ca47e51908ea955e
+Elapsed time to handle libpsl:arm64-android: 1.13 ms
+Installing 41/60 liblzma:arm64-android@5.8.5...
+liblzma:arm64-android@5.8.5 package ABI: 3f9a012fda37f2dc26f3c660de2bba1aad425d0ff5f3ff6f2e766265b884c15d
+Elapsed time to handle liblzma:arm64-android: 1.27 ms
+Installing 42/60 tiff[core,jpeg,lzma,zip,zstd]:arm64-android@4.7.2...
+tiff[core,jpeg,lzma,zip,zstd]:arm64-android@4.7.2 package ABI: 7085f5980faa7c99c74f7a900cba08b6ccdbd11924db289c5b2d4ea7a7d0e7ed
+Elapsed time to handle tiff:arm64-android: 1.37 ms
+Installing 43/60 giflib:arm64-android@6.1.3...
+giflib:arm64-android@6.1.3 package ABI: 329d451e0c46624ce1cbb8ad01fa80d90fd3be12bbab43a97a85d6c8ecb652b2
+Elapsed time to handle giflib:arm64-android: 1.13 ms
+Installing 44/60 libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm64-android@1.6.0#3...
+libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm64-android@1.6.0#3 package ABI: 97d4c9c674d347e57b84f250b5304e300cedc762a385bcc060a24742bb0e5532
+Elapsed time to handle libwebp:arm64-android: 1.84 ms
+Installing 45/60 llvm-libc:arm64-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0...
+llvm-libc:arm64-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0 package ABI: 7984e409813996570571b15035aa3d9af3b3c0dc6a29d70b3491836917b38416
+Elapsed time to handle llvm-libc:arm64-android: 27.8 ms
+Installing 46/60 pdfjs:arm64-android@6.5.438...
+pdfjs:arm64-android@6.5.438 package ABI: 554a43ccd2467d4393b26096a2ccbb5ddf175cd576d86eb3592a4521e1979e4d
+Elapsed time to handle pdfjs:arm64-android: 4.17 ms
+Installing 47/60 sdl3:arm64-android@3.4.20...
+sdl3:arm64-android@3.4.20 package ABI: b5bdbc454bfea26f1e969a0aabf2c99d771fce5c30230e2107cec7d7b001602a
+Elapsed time to handle sdl3:arm64-android: 4.8 ms
+Installing 48/60 simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm64-android@5.1.1...
+simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm64-android@5.1.1 package ABI: 5270d7fb3f8aa15a9da105a311f0d48128ce35fb203771981c8e33916912bdc1
+Elapsed time to handle simdjson:arm64-android: 3.68 ms
+Installing 49/60 simdutf:arm64-android@9.5.0...
+simdutf:arm64-android@9.5.0 package ABI: 8677ef353b823525a7321e7d7f50c7384efcfe1292458d411acc5d963bdeb152
+Elapsed time to handle simdutf:arm64-android: 3.63 ms
+Installing 50/60 vulkan-memory-allocator:arm64-android@3.5.0...
+vulkan-memory-allocator:arm64-android@3.5.0 package ABI: e35bd046cf87a4f9202a6cef044dd22a0f008470a9024bcb9b52cb3558a7f57c
+Elapsed time to handle vulkan-memory-allocator:arm64-android: 3.11 ms
+Installing 51/60 vulkan-headers:arm64-android@1.4.363.0...
+vulkan-headers:arm64-android@1.4.363.0 package ABI: 91e0dd293769b81ab4bf80156bede067ef4d8e4db3bc9eb57b64a1436cc855cf
+Elapsed time to handle vulkan-headers:arm64-android: 3.94 ms
+Installing 52/60 vcpkg-tool-gn:x64-linux@2025-08-05#1...
+vcpkg-tool-gn:x64-linux@2025-08-05#1 package ABI: f94e54b70308f7e15afe7cfa81fa86c023d5e3e9a01df54be69628aea408758a
+Elapsed time to handle vcpkg-tool-gn:x64-linux: 1.23 ms
+Installing 53/60 vcpkg-gn:x64-linux@2025-08-05...
+vcpkg-gn:x64-linux@2025-08-05 package ABI: 06edc7ce6b1bb39c3751dabdacc7d462d3e4160f698a5b83354111fe92597e3e
+Elapsed time to handle vcpkg-gn:x64-linux: 1.1 ms
+Installing 54/60 expat:arm64-android@2.11.0...
+expat:arm64-android@2.11.0 package ABI: 208d9409e6441a9d9449d6a774ee3368d3da18d9bdc316e355db8be1e423c95e
+Elapsed time to handle expat:arm64-android: 3.88 ms
+Installing 55/60 abseil:arm64-android@20260107.1#4...
+abseil:arm64-android@20260107.1#4 package ABI: c87ea5b0e801fd066943a4a761bbb7c2368eb83787f92c9a989f0fc5e8784762
+Elapsed time to handle abseil:arm64-android: 9.23 ms
+Installing 56/60 skia[core,freetype,harfbuzz,icu,vulkan]:arm64-android@148#3...
+skia[core,freetype,harfbuzz,icu,vulkan]:arm64-android@148#3 package ABI: d72e5cdb6e324786b4f9ea316ba1e9edd7536a5b30da8d8329504fcfc9d0ee97
+Elapsed time to handle skia:arm64-android: 22.1 ms
+Installing 57/60 sqlite3[core,json1]:arm64-android@3.54.1...
+sqlite3[core,json1]:arm64-android@3.54.1 package ABI: 3a450509db45f3ce9399e6e8e76a47737d881cf22fdb89f11cf2c4c09bd88571
+Elapsed time to handle sqlite3:arm64-android: 5.71 ms
+Installing 58/60 vulkan:arm64-android@2023-12-17...
+vulkan:arm64-android@2023-12-17 package ABI: 4501f9ff5188ea6c167bf8bc326a0bad014f89cbaf215001161db4449a3cfbf1
+Elapsed time to handle vulkan:arm64-android: 4.95 ms
+Installing 59/60 wuffs:arm64-android@0.3.5...
+wuffs:arm64-android@0.3.5 package ABI: 58d54cc5700b3b6582d6a89dcaf47a09306d1520ce693259e95b2f37d2aa6411
+Elapsed time to handle wuffs:arm64-android: 5.01 ms
+Installing 60/60 zmij:arm64-android@1.2#2...
+zmij:arm64-android@1.2#2 package ABI: 78f30062190e98c504a7754fbb3503f78f4b5d661cf98c2382292676ae23d160
+Elapsed time to handle zmij:arm64-android: 5.18 ms
+Installed contents are licensed to you by owners. Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Some packages did not declare an SPDX license. Check the `copyright` file for each package for more information about their licensing.
+Packages installed in this vcpkg installation declare the following licenses:
+(Apache-2.0 OR BSL-1.0 OR MIT)
+(Apache-2.0 OR MIT)
+(BSD-3-Clause OR GPL-2.0-only)
+(FTL OR GPL-2.0-or-later)
+(LGPL-3.0-or-later OR GPL-2.0-or-later)
+(MIT OR BSL-1.0)
+0BSD
+Apache-2.0
+Apache-2.0 WITH LLVM-exception
+BSD-2-Clause
+BSD-3-Clause
+BSL-1.0
+CC0-1.0
+ICU
+IJG
+ISC
+MIT
+MIT-Modern-Variant
+Zlib
+blessing
+bzip2-1.0.6
+curl
+libpng-2.0
+libtiff
+All requested installations completed successfully in: 161 ms
+-- Running vcpkg install - done
+-- The C compiler identification is Clang 20.0.0
+-- The CXX compiler identification is Clang 20.0.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--gdb-index
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--gdb-index - Success
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--build-id
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--build-id - Success
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--gc-sections
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:--gc-sections - Success
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:-Bsymbolic-non-weak-functions
+-- Performing Test LAGOM_LINKER_SUPPORTS_LINKER:-Bsymbolic-non-weak-functions - Success
+-- Found PkgConfig: /bin/pkg-config (found version "1.8.1")
+-- Looking for backtrace
+-- Looking for backtrace - not found
+-- Could NOT find Backtrace (missing: Backtrace_LIBRARY) 
+-- Could NOT find cpptrace (missing: cpptrace_DIR)
+-- Found ZLIB: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libz.a (found version "1.4")
+-- Found BZip2: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libbz2.a (found version "1.0.8")
+-- Looking for BZ2_bzCompressInit
+-- Looking for BZ2_bzCompressInit - found
+-- Found PNG: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libpng16.a (found version "1.6.59")
+-- Found ICU: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/include (found suitable version "78.3", minimum required is "61") found components: uc data
+-- Found JPEG: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libjpeg.a (found version "62")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Check if compiler accepts -pthread
+-- Check if compiler accepts -pthread - yes
+-- Found Threads: TRUE
+-- Found the following WebP libraries:
+--  WebP (required): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libwebp.a
+--  webpdemux (optional): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libwebpdemux.a
+--  mux (optional): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libwebpmux.a
+--  decoder (optional): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libwebpdecoder.a
+-- Found WebP: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/include
+CMake Warning (dev) at Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/ffmpeg/FindFFMPEG.cmake:45 (cmake_parse_arguments):
+  The NAMES keyword was followed by an empty string or no value at all.
+  Policy CMP0174 is not set, so cmake_parse_arguments() will unset the
+  arg_NAMES variable rather than setting it to an empty string.
+Call Stack (most recent call first):
+  Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/ffmpeg/FindFFMPEG.cmake:145 (append_dependencies)
+  Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/ffmpeg/vcpkg-cmake-wrapper.cmake:27 (_find_package)
+  Build/vcpkg-release/scripts/buildsystems/vcpkg.cmake:911 (include)
+  Meta/CMake/check_for_dependencies.cmake:35 (find_package)
+  CMakeLists.txt:53 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Found FFMPEG: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libavformat-ladybird.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libavcodec-ladybird.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libswresample-ladybird.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libavutil-ladybird.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libvpx.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libdav1d.a;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libopus.a;m;/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libz.a;atomic;/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/30/libandroid.so;/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/30/libmediandk.so;-pthread
+-- Found OpenSSL: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libcrypto.a (found suitable version "3.6.5", minimum required is "3")
+-- Found ZLIB: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libz.a (found suitable version "1.4", minimum required is "1")
+-- Found Brotli: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/unofficial-brotli/unofficial-brotli-config.cmake
+-- Found NGHTTP3 (via CMake Config): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/nghttp3/nghttp3Config.cmake (found version "1.19.0")
+-- Found NGTCP2 (via CMake Config): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/ngtcp2/ngtcp2Config.cmake (found version "1.26.0")
+-- Found Zstd (via CMake Config): /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/share/zstd/zstdConfig.cmake (found version "1.6.0")
+-- Found ICU: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/include (found suitable exact version "78.3") found components: data i18n uc
+-- Found OpenSSL: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libcrypto.a (found version "3.6.5")
+-- Found SQLite3: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/include (found version "3.54.1")
+-- Found ZLIB: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/vcpkg_installed/arm64-android/lib/libz.a (found version "1.4")
+-- Checking for module 'libpsl'
+--   Found libpsl, version 0.23.3
+-- Found Git: /bin/git (found version "2.56.1")
+-- Found Python3: /bin/python3.12 (found version "3.12.3") found components: Interpreter
+CMake Warning at AK/CMakeLists.txt:76 (message):
+  Cpptrace and Backtrace.h not found.  Stack traces will not be available.
+
+
+-- Looking for sys/inotify.h
+-- Looking for sys/inotify.h - found
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY
+-- Performing Test COMPILER_HAS_HIDDEN_INLINE_VISIBILITY - Success
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR - Success
+-- Downloading file transport_security_state_static.json from https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json (attempt 1/3)
+CMake Warning in CMakeLists.txt:
+  CMAKE_SKIP_INSTALL_RULES was enabled even though installation rules have
+  been specified
+
+
+-- Configuring done (11.5s)
+-- Generating done (0.4s)
+-- Build files have been written to: /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a
++ cmake_status=0
++ set +x
+ladybird-android: cmake exited 0
+::notice::ladybird-android: stage configure done: AK CMakeCache.txt CMakeFiles CPackConfig.cmake CPackSourceConfig.cmake Libraries Services UI bin build-vcpkg-variables.cmake build.ninja compile_commands.json lagom-openssl.c lib vcpkg-manifest-install.log vcpkg_installed 
+::notice::ladybird-android: stage ninja
++ ninja -C /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a ladybird ladybird_launcher AudioServer CameraServer Compositor Hub ImageDecoder MediaServer RequestServer SystemProbe VideoDecoderServer WebContent WebRTCClient
+ninja: Entering directory `/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a'
+[1/2618] Building CXX object AK/CMakeFiles/AK.dir/ByteStringImpl.cpp.o
+[2/2618] Building CXX object AK/CMakeFiles/AK.dir/Assertions.cpp.o
+[3/2618] Building CXX object AK/CMakeFiles/AK.dir/ByteString.cpp.o
+[4/2618] Building CXX object AK/CMakeFiles/AK.dir/CircularBuffer.cpp.o
+[5/2618] Building CXX object AK/CMakeFiles/AK.dir/Demangle.cpp.o
+[6/2618] Building CXX object AK/CMakeFiles/AK.dir/Error.cpp.o
+[7/2618] Building CXX object AK/CMakeFiles/AK.dir/Base64.cpp.o
+[8/2618] Building CXX object AK/CMakeFiles/AK.dir/Hex.cpp.o
+[9/2618] Building CXX object AK/CMakeFiles/AK.dir/FFIHelpers.cpp.o
+[10/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonArray.cpp.o
+[11/2618] Building CXX object AK/CMakeFiles/AK.dir/Format.cpp.o
+[12/2618] Building CXX object AK/CMakeFiles/AK.dir/MemoryStream.cpp.o
+[13/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonObject.cpp.o
+[14/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonParser.cpp.o
+[15/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonValue.cpp.o
+[16/2618] Building CXX object AK/CMakeFiles/AK.dir/StackInfo.cpp.o
+[17/2618] Building CXX object AK/CMakeFiles/AK.dir/OptionParser.cpp.o
+[18/2618] Building CXX object AK/CMakeFiles/AK.dir/Random.cpp.o
+[19/2618] Building CXX object AK/CMakeFiles/AK.dir/StackUnwinder.cpp.o
+[20/2618] Building CXX object AK/CMakeFiles/AK.dir/NumberFormat.cpp.o
+[21/2618] Building CXX object AK/CMakeFiles/AK.dir/Stream.cpp.o
+[22/2618] Building CXX object AK/CMakeFiles/AK.dir/StringBase.cpp.o
+[23/2618] Building CXX object AK/CMakeFiles/AK.dir/StringUtils.cpp.o
+[24/2618] Building CXX object AK/CMakeFiles/AK.dir/StringBuilder.cpp.o
+[25/2618] Building CXX object AK/CMakeFiles/AK.dir/String.cpp.o
+[26/2618] Building CXX object AK/CMakeFiles/AK.dir/ThreadID.cpp.o
+[27/2618] Building CXX object AK/CMakeFiles/AK.dir/StringView.cpp.o
+[28/2618] Building CXX object AK/CMakeFiles/AK.dir/Time.cpp.o
+[29/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16FlyString.cpp.o
+[30/2618] Building CXX object AK/CMakeFiles/AK.dir/StringConversions.cpp.o
+[31/2618] Building CXX object AK/CMakeFiles/AK.dir/MathFunctions.cpp.o
+[32/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16String.cpp.o
+[33/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16StringBuilder.cpp.o
+[34/2618] Building CXX object AK/CMakeFiles/AK.dir/kmalloc.cpp.o
+[35/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16StringData.cpp.o
+[36/2618] Building CXX object AK/CMakeFiles/AK.dir/MutexPOSIX.cpp.o
+[37/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16View.cpp.o
+[38/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/libtextcodec_rust_init.dir/libtextcodec_rust_init.cpp.o
+[39/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/libunicode_rust_init.dir/libunicode_rust_init.cpp.o
+[40/2618] Building CXX object AK/CMakeFiles/AK.dir/LexicalPath.cpp.o
+[41/2618] Building CXX object Libraries/LibRegex/CMakeFiles/libregex_rust_init.dir/libregex_rust_init.cpp.o
+[42/2618] Building C object CMakeFiles/lagom-openssl.dir/lagom-openssl.c.o
+[43/2618] Building CXX object AK/CMakeFiles/AK.dir/ConditionVariablePOSIX.cpp.o
+[44/2618] Building CXX object Libraries/LibURL/CMakeFiles/liburl_rust_init.dir/liburl_rust_init.cpp.o
+[45/2618] Building CXX object AK/CMakeFiles/AK.dir/RWLockPOSIX.cpp.o
+[46/2618] Linking C shared library lib/liblagom-openssl.so
+[47/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf8View.cpp.o
+[48/2618] Linking CXX shared library lib/liblagom-ak.so
+[49/2618] Generating Cookie/CookieCodecs.h, Cookie/CookieCodecs.cpp
+[50/2618] Building CXX object Libraries/LibIPC/CMakeFiles/libipc_rust_init.dir/libipc_rust_init.cpp.o
+[51/2618] Generating PointCodecs.h, PointCodecs.cpp
+[52/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/OpenSSLRandom.cpp.o
+[53/2618] Generating RectCodecs.h, RectCodecs.cpp
+[54/2618] Generating SizeCodecs.h, SizeCodecs.cpp
+[55/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Authentication/HMAC.cpp.o
+[56/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Hash/Hash.cpp.o
+[57/2618] Generating AudioServerEndpoint.h, AudioServerEndpoint.cpp
+[58/2618] Generating AudioClientEndpoint.h, AudioClientEndpoint.cpp
+[59/2618] Linking CXX shared library lib/liblagom-crypto.so
+[60/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/libhttp_rust_init.dir/libhttp_rust_init.cpp.o
+[61/2618] Generating ../../Services/AudioServer/AudioServerControlEndpoint.h, ../../Services/AudioServer/AudioServerControlEndpoint.cpp
+[62/2618] Generating ../../Services/AudioServer/AudioServerControlClientEndpoint.h, ../../Services/AudioServer/AudioServerControlClientEndpoint.cpp
+[63/2618] Generating ../../Services/RequestServer/RequestClientEndpoint.h, ../../Services/RequestServer/RequestClientEndpoint.cpp
+[64/2618] Generating ../../Services/RequestServer/RequestServerEndpoint.h, ../../Services/RequestServer/RequestServerEndpoint.cpp
+[65/2618] Building CXX object Libraries/LibGfx/CMakeFiles/libgfx_rust_init.dir/libgfx_rust_init.cpp.o
+[66/2618] Generating ../../Services/RequestServer/RequestServerControlClientEndpoint.h, ../../Services/RequestServer/RequestServerControlClientEndpoint.cpp
+[67/2618] Generating ../../Services/RequestServer/RequestServerControlEndpoint.h, ../../Services/RequestServer/RequestServerControlEndpoint.cpp
+[68/2618] Generating VideoDecoderClientEndpoint.h, VideoDecoderClientEndpoint.cpp
+[69/2618] Generating HSTSPreloadData.h, HSTSPreloadData.cpp
+[70/2618] Generating ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.h, ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.cpp
+[71/2618] Generating VideoDecoderServerEndpoint.h, VideoDecoderServerEndpoint.cpp
+[72/2618] Generating ../../Services/VideoDecoderServer/VideoDecoderServerControlClientEndpoint.h, ../../Services/VideoDecoderServer/VideoDecoderServerControlClientEndpoint.cpp
+[73/2618] Generating CSS/GeneratedCSSNumericFactoryMethods.idl
+[74/2618] Generating VideoPresentation/VideoPresentationClientEndpoint.h, VideoPresentation/VideoPresentationClientEndpoint.cpp
+[75/2618] Generating VideoPresentation/VideoPresentationServerEndpoint.h, VideoPresentation/VideoPresentationServerEndpoint.cpp
+[76/2618] Generating CSS/PropertyList.h, CSS/PropertyList.cpp
+[77/2618] Generating CSS/PseudoElement.h
+[78/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/Feature.cpp.o
+[79/2618] Generating Fetch/Engine/NetworkActivityCodecs.h, Fetch/Engine/NetworkActivityCodecs.cpp
+[80/2618] Generating ContentSecurityPolicy/RemoteViolationDirectiveCodecs.h, ContentSecurityPolicy/RemoteViolationDirectiveCodecs.cpp
+[81/2618] Generating HTML/NavigationResponseCodecs.h, HTML/NavigationResponseCodecs.cpp
+[82/2618] Generating MixedContent/ProhibitsMixedSecurityContextsCodecs.h, MixedContent/ProhibitsMixedSecurityContextsCodecs.cpp
+[83/2618] Generating Page/AsyncScrollNodeStableIDCodecs.h, Page/AsyncScrollNodeStableIDCodecs.cpp
+[84/2618] Generating Page/InputEventCodecs.h, Page/InputEventCodecs.cpp
+[85/2618] Generating Page/InputRoutingDecisionCodecs.h, Page/InputRoutingDecisionCodecs.cpp
+[86/2618] Generating Page/InputTraceCodecs.h, Page/InputTraceCodecs.cpp
+[87/2618] Generating Page/TextEditingCommandCodecs.h, Page/TextEditingCommandCodecs.cpp
+[88/2618] Generating PixelUnitsCodecs.h, PixelUnitsCodecs.cpp
+[89/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/ProcessFeatures.cpp.o
+[90/2618] Generating ServiceWorker/CacheStorageTypesCodecs.h, ServiceWorker/CacheStorageTypesCodecs.cpp
+[91/2618] Generating ServiceWorker/ServiceWorkerTypesCodecs.h, ServiceWorker/ServiceWorkerTypesCodecs.cpp
+[92/2618] Generating UpgradeInsecureRequests/InsecureRequestsPolicyCodecs.h, UpgradeInsecureRequests/InsecureRequestsPolicyCodecs.cpp
+[93/2618] Generating UIEvents/KeyCodeCodecs.h, UIEvents/KeyCodeCodecs.cpp
+[94/2618] Generating WebView/DictionaryLookupCodecs.h, WebView/DictionaryLookupCodecs.cpp
+[95/2618] Generating UIEvents/MouseButtonCodecs.h, UIEvents/MouseButtonCodecs.cpp
+[96/2618] Generating WebView/AccessibilityNodeDataCodecs.h, WebView/AccessibilityNodeDataCodecs.cpp
+[97/2618] Generating WebDriver/BiDiCodecs.h, WebDriver/BiDiCodecs.cpp
+[98/2618] Generating WebExtensions/ContentScriptsCodecs.h, WebExtensions/ContentScriptsCodecs.cpp
+[99/2618] Generating ../../Services/WebContent/WebContentTestClientEndpoint.h, ../../Services/WebContent/WebContentTestClientEndpoint.cpp
+[100/2618] Generating ../../Services/WebContent/WebContentServerEndpoint.h, ../../Services/WebContent/WebContentServerEndpoint.cpp
+[101/2618] Generating ../../Services/WebContent/WebContentClientEndpoint.h, ../../Services/WebContent/WebContentClientEndpoint.cpp
+[102/2618] Generating ../../Services/WebContent/WebContentTestServerEndpoint.h, ../../Services/WebContent/WebContentTestServerEndpoint.cpp
+[103/2618] Generating ../../Services/WebDriver/WebDriverBrowserClientEndpoint.h, ../../Services/WebDriver/WebDriverBrowserClientEndpoint.cpp
+[104/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/SystemFacts.cpp.o
+[105/2618] Linking CXX shared library lib/liblagom-platformfeatures.so
+[106/2618] Generating ../../Services/WebContent/WebWorkerClientEndpoint.h, ../../Services/WebContent/WebWorkerClientEndpoint.cpp
+[107/2618] Generating ../../Services/WebDriver/WebDriverBrowserServerEndpoint.h, ../../Services/WebDriver/WebDriverBrowserServerEndpoint.cpp
+[108/2618] Generating ../../Services/WebContent/WebUIServerEndpoint.h, ../../Services/WebContent/WebUIServerEndpoint.cpp
+[109/2618] Generating ../../Services/WebContent/WebUIClientEndpoint.h, ../../Services/WebContent/WebUIClientEndpoint.cpp
+[110/2618] Generating ../../Services/WebContent/WebWorkerServerEndpoint.h, ../../Services/WebContent/WebWorkerServerEndpoint.cpp
+[111/2618] Generating ../../Services/ImageDecoder/ImageDecoderClientEndpoint.h, ../../Services/ImageDecoder/ImageDecoderClientEndpoint.cpp
+[112/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlEndpoint.cpp
+[113/2618] Generating ../../Services/ImageDecoder/ImageDecoderServerEndpoint.h, ../../Services/ImageDecoder/ImageDecoderServerEndpoint.cpp
+[114/2618] Generating CameraClientEndpoint.h, CameraClientEndpoint.cpp
+[115/2618] Generating CameraServerEndpoint.h, CameraServerEndpoint.cpp
+[116/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.cpp
+[117/2618] Generating ../../Services/CameraServer/CameraServerControlEndpoint.h, ../../Services/CameraServer/CameraServerControlEndpoint.cpp
+[118/2618] Generating ../../Services/CameraServer/CameraServerControlClientEndpoint.h, ../../Services/CameraServer/CameraServerControlClientEndpoint.cpp
+[119/2618] Generating ../../Services/MediaServer/MediaClientEndpoint.h, ../../Services/MediaServer/MediaClientEndpoint.cpp
+[120/2618] Generating ../../Services/MediaServer/MediaServerEndpoint.h, ../../Services/MediaServer/MediaServerEndpoint.cpp
+[121/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/libwebcommon_rust_init.dir/libwebcommon_rust_init.cpp.o
+[122/2618] Generating ServiceWorker/FetchEventTypesCodecs.h, ServiceWorker/FetchEventTypesCodecs.cpp
+[123/2618] Generating ServiceWorker/ServiceWorkerFetchClientEndpoint.h, ServiceWorker/ServiceWorkerFetchClientEndpoint.cpp
+[124/2618] Generating ServiceWorker/ServiceWorkerFetchServerEndpoint.h, ServiceWorker/ServiceWorkerFetchServerEndpoint.cpp
+[125/2618] Generating ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.cpp
+[126/2618] Generating ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.cpp
+[127/2618] Generating ../../Services/Compositor/CompositorControlClientEndpoint.h, ../../Services/Compositor/CompositorControlClientEndpoint.cpp
+[128/2618] Generating ../../Services/Compositor/CompositorControlServerEndpoint.h, ../../Services/Compositor/CompositorControlServerEndpoint.cpp
+[129/2618] Generating ../../Services/Compositor/CompositorWebContentClientEndpoint.h, ../../Services/Compositor/CompositorWebContentClientEndpoint.cpp
+[130/2618] Generating ../../Services/Compositor/RenderClockClientEndpoint.h, ../../Services/Compositor/RenderClockClientEndpoint.cpp
+[131/2618] Generating ../../Services/Compositor/CompositorWebContentServerEndpoint.h, ../../Services/Compositor/CompositorWebContentServerEndpoint.cpp
+[132/2618] Generating ../../Services/Compositor/CompositorPresentationClientEndpoint.h, ../../Services/Compositor/CompositorPresentationClientEndpoint.cpp
+[133/2618] Generating ../../Services/Compositor/CompositorPresentationServerEndpoint.h, ../../Services/Compositor/CompositorPresentationServerEndpoint.cpp
+[134/2618] Generating ../../Services/Compositor/RenderClockServerEndpoint.h, ../../Services/Compositor/RenderClockServerEndpoint.cpp
+[135/2618] Generating TypesCodecs.h, TypesCodecs.cpp
+[136/2618] Building CXX object Libraries/LibFetch/CMakeFiles/libweb_content_blocker_rust_init.dir/libweb_content_blocker_rust_init.cpp.o
+[137/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/libcompositing_rust_init.dir/libcompositing_rust_init.cpp.o
+[138/2618] Generating FontServerEndpoint.h, FontServerEndpoint.cpp
+[139/2618] Generating UIOverlaysCodecs.h, UIOverlaysCodecs.cpp
+[140/2618] Generating FontClientEndpoint.h, FontClientEndpoint.cpp
+[141/2618] Generating UIProcessServerEndpoint.h, UIProcessServerEndpoint.cpp
+[142/2618] Generating UIProcessClientEndpoint.h, UIProcessClientEndpoint.cpp
+[143/2618] Building CXX object Libraries/LibWakeLock/CMakeFiles/LibWakeLock.dir/DisplaySleepInhibitorNoOp.cpp.o
+[144/2618] Building CXX object Libraries/LibWebView/CMakeFiles/libwebview_rust_init.dir/libwebview_rust_init.cpp.o
+[145/2618] Generating ../../Services/WebRTCClient/WebRTCClientServerEndpoint.h, ../../Services/WebRTCClient/WebRTCClientServerEndpoint.cpp
+[146/2618] Generating ../../Services/WebRTCClient/WebRTCClientClientEndpoint.h, ../../Services/WebRTCClient/WebRTCClientClientEndpoint.cpp
+[147/2618] Building CXX object Libraries/LibGC/CMakeFiles/libgc_rust_init.dir/libgc_rust_init.cpp.o
+[148/2618] Building CXX object Libraries/LibWakeLock/CMakeFiles/LibWakeLock.dir/SystemSleepInhibitorNoOp.cpp.o
+[149/2618] Generating HubClientEndpoint.h, HubClientEndpoint.cpp
+[150/2618] Linking CXX shared library lib/liblagom-wakelock.so
+[151/2618] Building CXX object Libraries/LibXML/CMakeFiles/libxml_rust_init.dir/libxml_rust_init.cpp.o
+[152/2618] Generating ../LibGfx/ImageFormats/TIFFMetadata.h, ../LibGfx/ImageFormats/TIFFTagHandler.cpp
+[153/2618] Generating CSS/DescriptorID.h, CSS/DescriptorID.cpp
+[154/2618] Generating CSS/Enums.h, CSS/Enums.cpp
+[155/2618] Generating CSS/MediaFeatureID.h
+[156/2618] Generating CSS/PropertyID.h, CSS/PropertyID.cpp
+[157/2618] Generating CSS/PseudoClass.h
+[158/2618] Generating CSS/PseudoElement.h, CSS/PseudoElement.cpp
+[159/2618] Generating CSS/TransformFunctions.h
+[160/2618] Generating CSS/Units.h, CSS/Units.cpp
+[161/2618] Generating CSS/Keyword.h, CSS/Keyword.cpp
+[162/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Highlighter.cpp.o
+[163/2618] Generating CSS/DefaultStyleSheetSource.cpp
+[164/2618] Generating CSS/QuirksModeStyleSheetSource.cpp
+[165/2618] Generating MathML/MathMLStyleSheetSource.cpp
+[166/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Document.cpp.o
+[167/2618] Generating SVG/SVGStyleSheetSource.cpp
+[168/2618] Generating WebExtensions/ExtensionAPISurfaceScriptSource.cpp
+[169/2618] Generating HTML/MediaControlsDOM.h, HTML/MediaControlsDOM.cpp
+[170/2618] Generating PictureInPicture/PictureInPicturePlayerDOM.h, PictureInPicture/PictureInPicturePlayerDOM.cpp
+[171/2618] Linking CXX shared library lib/liblagom-syntax.so
+[172/2618] Generating HubServerEndpoint.h, HubServerEndpoint.cpp
+[173/2618] Building CXX object Libraries/LibImageDecoders/CMakeFiles/libimagedecoders_rust_init.dir/libimagedecoders_rust_init.cpp.o
+[174/2618] Building CXX object Services/Compositor/CMakeFiles/compositor_core_init.dir/compositor_core_init.cpp.o
+[175/2618] Building CXX object Libraries/LibWeb/CMakeFiles/libweb_bindings_rust_init.dir/libweb_bindings_rust_init.cpp.o
+[176/2618] Building CXX object Services/RequestServer/CMakeFiles/requestserver_service_init.dir/requestserver_service_init.cpp.o
+[177/2618] Building CXX object Services/WebRTCClient/CMakeFiles/webrtcclient_service_init.dir/webrtcclient_service_init.cpp.o
+[178/2618] Generating ../../share/Lagom/fonts/SerenitySans-Regular.ttf
+[179/2618] Generating ../../share/Lagom/icons/16x16/ladybird.svg, ../../share/Lagom/icons/16x16/open-parent-directory.png, ../../share/Lagom/icons/16x16/page-bookmarks.svg, ../../share/Lagom/icons/16x16/page-certificate.svg, ../../share/Lagom/icons/16x16/page-crashes.svg, ../../share/Lagom/icons/16x16/page-downloads.svg, ../../share/Lagom/icons/16x16/page-extensions.svg, ../../share/Lagom/icons/16x16/page-history.svg, ../../share/Lagom/icons/16x16/page-info.svg, ../../share/Lagom/icons/16x16/page-licenses.svg, ../../share/Lagom/icons/16x16/page-newtab.svg, ../../share/Lagom/icons/16x16/page-settings.svg, ../../share/Lagom/icons/16x16/page-support.svg
+[180/2618] Generating ../../share/Lagom/icons/32x32/filetype-folder.png, ../../share/Lagom/icons/32x32/filetype-unknown.png
+[181/2618] Generating ../../share/Lagom/icons/48x48/app-browser.png
+[182/2618] Generating ../../share/Lagom/themes/Default.ini, ../../share/Lagom/themes/Dark.ini
+[183/2618] Generating ../../share/Lagom/ladybird/ladybird.css, ../../share/Lagom/ladybird/utils.js, ../../share/Lagom/ladybird/WebCompat.json
+[184/2618] Generating ../../share/Lagom/ladybird/about-pages/about.html, ../../share/Lagom/ladybird/about-pages/bookmarks.html, ../../share/Lagom/ladybird/about-pages/certificate.html, ../../share/Lagom/ladybird/about-pages/crashes.html, ../../share/Lagom/ladybird/about-pages/downloads.html, ../../share/Lagom/ladybird/about-pages/extensions.html, ../../share/Lagom/ladybird/about-pages/history.html, ../../share/Lagom/ladybird/about-pages/licenses.html, ../../share/Lagom/ladybird/about-pages/logomark-bright.svg, ../../share/Lagom/ladybird/about-pages/logomark-dark.svg, ../../share/Lagom/ladybird/about-pages/newtab.html, ../../share/Lagom/ladybird/about-pages/settings.html, ../../share/Lagom/ladybird/about-pages/support.html, ../../share/Lagom/ladybird/about-pages/version.html, ../../share/Lagom/ladybird/about-pages/version-logomark.js, ../../share/Lagom/ladybird/about-pages/webui.css, ../../share/Lagom/ladybird/about-pages/welcome.css, ../../share/Lagom/ladybird/about-pages/welcome.html, ../../share/Lagom/ladybird/about-pages/welcome.js
+[185/2618] Generating ../../share/Lagom/ladybird/templates/directory.html, ../../share/Lagom/ladybird/templates/error.html
+[186/2618] Generating ../../share/Lagom/ladybird/about-pages/settings/advanced.js, ../../share/Lagom/ladybird/about-pages/settings/appearance.js, ../../share/Lagom/ladybird/about-pages/settings/blocking.js, ../../share/Lagom/ladybird/about-pages/settings/browsing-behavior.js, ../../share/Lagom/ladybird/about-pages/settings/content.js, ../../share/Lagom/ladybird/about-pages/settings/dialog-deep-link.js, ../../share/Lagom/ladybird/about-pages/settings/feedback.js, ../../share/Lagom/ladybird/about-pages/settings/languages.js, ../../share/Lagom/ladybird/about-pages/settings/network.js, ../../share/Lagom/ladybird/about-pages/settings/permissions.js, ../../share/Lagom/ladybird/about-pages/settings/privacy.js, ../../share/Lagom/ladybird/about-pages/settings/search.js, ../../share/Lagom/ladybird/about-pages/settings/services.js, ../../share/Lagom/ladybird/about-pages/settings/startup.js, ../../share/Lagom/ladybird/about-pages/settings/tabs.js
+[187/2618] Generating ../../share/Lagom/ladybird/pdfjs/build/pdf.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.renderer.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.sandbox.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.worker.mjs
+[188/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-storage.mjs, ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-transport.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.css, ../../share/Lagom/ladybird/pdfjs/web/viewer.html
+[189/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/qcms_bg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.wasm
+[190/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/images/altText_add.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_disclaimer.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_done.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_spinner.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-comment.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-help.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-insert.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-key.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-newparagraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-noicon.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-note.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paperclip.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paragraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-pushpin.svg, ../../share/Lagom/ladybird/pdfjs/web/images/checkmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-actionsButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-popup-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorTextHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-delete.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-edit.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-next.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-previous.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-editor-toolbar-close.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/loading-icon.gif, ../../share/Lagom/ladybird/pdfjs/web/images/loading.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_closingButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_info.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_selected.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-documentProperties.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-firstPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-handTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-lastPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCcw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollHorizontal.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollVertical.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollWrapped.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-selectTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadEven.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadNone.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadOdd.svg, ../../share/Lagom/ladybird/pdfjs/web/images/signature-properties-row-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-bookmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-currentOutlineItem.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorSignature.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorStamp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrowNova.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-openFile.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageDown.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageUp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-presentationMode.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-print.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-search.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-secondaryToolbarToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesError.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesVerified.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewAttachments.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewLayers.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewOutline.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewThumbnail.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewsManagerToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomIn.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomOut.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-collapsed.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-expanded.svg
+[191/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/locale/locale.json
+[192/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/locale/en-US/viewer.ftl
+[193/2618] Building CXX object Libraries/LibMain/CMakeFiles/LibMain.dir/Main.cpp.o
+[194/2618] Linking CXX static library lib/liblagom-main.a
+[195/2618] Building CXX object UI/Android/CMakeFiles/ladybird_launcher.dir/src/main/cpp/IsolatedLauncher.cpp.o
+[196/2618] Linking CXX shared library lib/libladybird_launcher.so
+[197/2618] Generating BuildInformation.stamp
+[198/2618] Building Rust crate libtextcodec_rust
+[199/2618] Generating RustFFI.h
+[200/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Encoder.cpp.o
+[201/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Decoder.cpp.o
+[202/2618] Linking CXX shared library lib/liblagom-textcodec.so
+[203/2618] Generating LibWeb bindings
+[204/2618] Building Rust crate libunicode_rust
+[205/2618] Generating RustFFI.h
+[206/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendar.cpp.o
+[207/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CaseMapping.cpp.o
+[208/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Bidi.cpp.o
+[209/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendars/AdjustedEraCalendar.cpp.o
+[210/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendars/ChineseDangiCalendar.cpp.o
+[211/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CurrencyCode.cpp.o
+[212/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CharacterTypes.cpp.o
+[213/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DateTimeFormatExports.cpp.o
+[214/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DurationFormat.cpp.o
+[215/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DateTimeFormat.cpp.o
+[216/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DisplayNames.cpp.o
+[217/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Collator.cpp.o
+[218/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/FullwidthMapping.cpp.o
+[219/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/IDNA.cpp.o
+[220/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/ListFormat.cpp.o
+[221/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/ICU.cpp.o
+[222/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/IntlExports.cpp.o
+[223/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Normalize.cpp.o
+[224/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormatExports.cpp.o
+[225/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/PluralRules.cpp.o
+[226/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Locale.cpp.o
+[227/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormat.cpp.o
+[228/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/RelativeTimeFormatExports.cpp.o
+[229/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/RelativeTimeFormat.cpp.o
+[230/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/String.cpp.o
+[231/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Utf16String.cpp.o
+[232/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Segmenter.cpp.o
+[233/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/AddressInfoVector.cpp.o
+[234/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/TimeZone.cpp.o
+[235/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/UnicodeKeywords.cpp.o
+[236/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashReportData.cpp.o
+[237/2618] Building Rust crate libregex_rust
+[238/2618] Generating RustFFI.h
+[239/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ConfigFile.cpp.o
+[240/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirIterator.cpp.o
+[241/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirectoryEntry.cpp.o
+[242/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ArgsParser.cpp.o
+[243/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Directory.cpp.o
+[244/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Environment.cpp.o
+[245/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ElapsedTimer.cpp.o
+[246/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationAuthorization.cpp.o
+[247/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoopImplementation.cpp.o
+[248/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/File.cpp.o
+[249/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoop.cpp.o
+[250/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventReceiver.cpp.o
+[251/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationProvider.cpp.o
+[252/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/MimeData.cpp.o
+[253/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Notifier.cpp.o
+[254/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/InheritedHandles.cpp.o
+[255/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ImmutableBytes.cpp.o
+[256/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/SharedVersion.cpp.o
+[257/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Resource.cpp.o
+[258/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/SocketAddress.cpp.o
+[259/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ResourceImplementation.cpp.o
+[260/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ResourceImplementationFile.cpp.o
+[261/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StandardPaths.cpp.o
+[262/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Timer.cpp.o
+[263/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ThreadEventQueue.cpp.o
+[264/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StatsLog.cpp.o
+[265/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Version.cpp.o
+[266/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZone.cpp.o
+[267/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/AnonymousBuffer.cpp.o
+[268/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationProviderUnimplemented.cpp.o
+[269/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Handle.cpp.o
+[270/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FilePosix.cpp.o
+[271/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/LocalServer.cpp.o
+[272/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/MappedFile.cpp.o
+[273/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoopImplementationUnix.cpp.o
+[274/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Socket.cpp.o
+[275/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TCPServer.cpp.o
+[276/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Platform/MemoryPressureUnimplemented.cpp.o
+[277/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Process.cpp.o
+[278/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/UDPServer.cpp.o
+[279/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/System.cpp.o
+[280/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZoneWatcherUnimplemented.cpp.o
+[281/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Platform/ProcessStatisticsUnimplemented.cpp.o
+[282/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashHandler.cpp.o
+[283/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FileWatcherInotify.cpp.o
+[284/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashHandlerPOSIX.cpp.o
+[285/2618] Linking CXX shared library lib/liblagom-unicode.so
+[286/2618] Linking CXX shared library lib/liblagom-core.so
+[287/2618] Building CXX object Libraries/LibRegex/CMakeFiles/LibRegex.dir/RustRegex.cpp.o
+[288/2618] Building CXX object Libraries/LibThreading/CMakeFiles/LibThreading.dir/ThreadPool.cpp.o
+[289/2618] Building CXX object Libraries/LibThreading/CMakeFiles/LibThreading.dir/ThreadPOSIX.cpp.o
+[290/2618] Building CXX object Libraries/LibThreading/CMakeFiles/LibThreading.dir/Thread.cpp.o
+[291/2618] Building CXX object Libraries/LibRegex/CMakeFiles/LibRegex.dir/ECMAScriptRegex.cpp.o
+[292/2618] Linking CXX shared library lib/liblagom-threading.so
+[293/2618] Linking CXX shared library lib/liblagom-regex.so
+[294/2618] Building CXX object Libraries/LibFileSystem/CMakeFiles/LibFileSystem.dir/FileSystem.cpp.o
+[295/2618] Linking CXX shared library lib/liblagom-filesystem.so
+[296/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ConnectBroker.cpp.o
+[297/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Sandbox.cpp.o
+[298/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/FileBroker.cpp.o
+[299/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ExecutableMemory.cpp.o
+[300/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/GpuDriverPaths.cpp.o
+[301/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o
+[302/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/SandboxAndroid.cpp.o
+[303/2618] Linking CXX shared library lib/liblagom-sandbox.so
+[304/2618] Building CXX object Libraries/LibDatabase/CMakeFiles/LibDatabase.dir/Database.cpp.o
+[305/2618] Linking CXX shared library lib/liblagom-database.so
+[306/2618] Building Rust crate liburl_rust
+[307/2618] Generating RustFFI.h
+[308/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Host.cpp.o
+[309/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/PublicSuffixData.cpp.o
+[310/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Parser.cpp.o
+[311/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Origin.cpp.o
+[312/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/RustIntegration.cpp.o
+[313/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Site.cpp.o
+[314/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/URL.cpp.o
+[315/2618] Linking CXX shared library lib/liblagom-url.so
+[316/2618] Building Rust crate libipc_rust
+[317/2618] Generating RustFFI.h
+[318/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/File.cpp.o
+[319/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Encoder.cpp.o
+[320/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Message.cpp.o
+[321/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/RawAttachment.cpp.o
+[322/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Decoder.cpp.o
+[323/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/ReceivedMessageBytes.cpp.o
+[324/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Connection.cpp.o
+[325/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/RawMessage.cpp.o
+[326/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/ThreadSafeMessagePoster.cpp.o
+[327/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Attachment.cpp.o
+[328/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/Transport.cpp.o
+[329/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/StartupTransport.cpp.o
+[330/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/AudioFrameRingBase.cpp.o
+[331/2618] Building CXX object Libraries/LibIPC/CMakeFiles/LibIPC.dir/TransportHandle.cpp.o
+[332/2618] Building Rust crate libhttp_rust
+[333/2618] Linking CXX shared library lib/liblagom-ipc.so
+[334/2618] Generating RustFFI.h
+[335/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/OutputSession.cpp.o
+[336/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/NullPlaybackStream.cpp.o
+[337/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/AudioDevices.cpp.o
+[338/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cache/DiskCacheSettings.cpp.o
+[339/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cache/Utilities.cpp.o
+[340/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/ClientConnection.cpp.o
+[341/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/ContentDisposition.cpp.o
+[342/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cache/MemoryCache.cpp.o
+[343/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cookie/ParsedCookie.cpp.o
+[344/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/HSTS/ParsedHSTSPolicy.cpp.o
+[345/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cookie/Cookie.cpp.o
+[346/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Header.cpp.o
+[347/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Method.cpp.o
+[348/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/HTTP.cpp.o
+[349/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/HeaderList.cpp.o
+[350/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Port.cpp.o
+[351/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/HttpRequest.cpp.o
+[352/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/NetworkIsolationKey.cpp.o
+[353/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/HSTSPreloadData.cpp.o
+[354/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/PlaybackStream.cpp.o
+[355/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Proxy.cpp.o
+[356/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/Cookie/CookieCodecs.cpp.o
+[357/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/LibHTTP.dir/StructuredFields.cpp.o
+[358/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/RecordStream.cpp.o
+[359/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/SpscAudioFrameRing.cpp.o
+[360/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/RemoteRecordStream.cpp.o
+[361/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/RemotePlaybackStream.cpp.o
+[362/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/SampleSpecification.cpp.o
+[363/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/SharedAudioFrameRing.cpp.o
+[364/2618] Linking CXX shared library lib/liblagom-http.so
+[365/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/AudioClientEndpoint.cpp.o
+[366/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/__/__/Services/AudioServer/AudioServerControlClientEndpoint.cpp.o
+[367/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/__/__/Services/AudioServer/AudioServerControlEndpoint.cpp.o
+[368/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/CacheSizes.cpp.o
+[369/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/NetworkUsage.cpp.o
+[370/2618] Building CXX object Libraries/LibAudio/CMakeFiles/LibAudio.dir/AudioServerEndpoint.cpp.o
+[371/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/ExportedRequest.cpp.o
+[372/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/RequestTimingInfo.cpp.o
+[373/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/Request.cpp.o
+[374/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/RequestClient.cpp.o
+[375/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/WebSocket.cpp.o
+[376/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/RequestControlClient.cpp.o
+[377/2618] Linking CXX shared library lib/liblagom-audio.so
+[378/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/__/__/Services/RequestServer/RequestClientEndpoint.cpp.o
+[379/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/CaptureStream.cpp.o
+[380/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/__/__/Services/RequestServer/RequestServerEndpoint.cpp.o
+[381/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/DeviceInfo.cpp.o
+[382/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/ClientConnection.cpp.o
+[383/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/Devices.cpp.o
+[384/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/__/__/Services/RequestServer/RequestServerControlEndpoint.cpp.o
+[385/2618] Building CXX object Libraries/LibRequests/CMakeFiles/LibRequests.dir/__/__/Services/RequestServer/RequestServerControlClientEndpoint.cpp.o
+[386/2618] Linking CXX shared library lib/liblagom-requests.so
+[387/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/CameraClientEndpoint.cpp.o
+[388/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/CameraServerEndpoint.cpp.o
+[389/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/__/__/Services/CameraServer/CameraServerControlEndpoint.cpp.o
+[390/2618] Building CXX object Libraries/LibCamera/CMakeFiles/LibCamera.dir/__/__/Services/CameraServer/CameraServerControlClientEndpoint.cpp.o
+[391/2618] Linking CXX shared library lib/liblagom-camera.so
+[392/2618] Building CXX object Libraries/LibWebRTCClient/CMakeFiles/LibWebRTCClient.dir/Client.cpp.o
+[393/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/CaptureActivity.cpp.o
+[394/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/PlatformAudio.cpp.o
+[395/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/CaptureDevices.cpp.o
+[396/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/ControlConnection.cpp.o
+[397/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/ServerConnection.cpp.o
+[398/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/PlaybackStreamMixer.cpp.o
+[399/2618] Building CXX object Libraries/LibWebRTCClient/CMakeFiles/LibWebRTCClient.dir/__/__/Services/WebRTCClient/WebRTCClientServerEndpoint.cpp.o
+[400/2618] Building CXX object Libraries/LibWebRTCClient/CMakeFiles/LibWebRTCClient.dir/__/__/Services/WebRTCClient/WebRTCClientClientEndpoint.cpp.o
+[401/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/PlaybackStreamAAudio.cpp.o
+[402/2618] Linking CXX shared library lib/liblagom-webrtcclient.so
+[403/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/RecordStreamAAudio.cpp.o
+[404/2618] Building CXX object Services/AudioServer/CMakeFiles/audioserverservice.dir/Tabs.cpp.o
+[405/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/CameraBackend.cpp.o
+[406/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/CaptureSession.cpp.o
+[407/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/FrameConversion.cpp.o
+[408/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/ControlConnection.cpp.o
+[409/2618] Linking CXX static library lib/libaudioserverservice.a
+[410/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/SyntheticCameraBackend.cpp.o
+[411/2618] Building CXX object Services/AudioServer/CMakeFiles/AudioServer.dir/SandboxLinux.cpp.o
+[412/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/ServerConnection.cpp.o
+[413/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/AndroidCameraBackend.cpp.o
+[414/2618] Building CXX object Services/CameraServer/CMakeFiles/cameraserverservice.dir/Tabs.cpp.o
+[415/2618] Linking CXX static library lib/libcameraserverservice.a
+[416/2618] Building CXX object Services/AudioServer/CMakeFiles/AudioServer.dir/main.cpp.o
+[417/2618] Building CXX object Services/CameraServer/CMakeFiles/CameraServer.dir/SandboxLinux.cpp.o
+[418/2618] Linking CXX executable /home/runner/work/ladybird-android/ladybird-android/UI/Android/build/helpers/arm64-v8a/libladybird-audio.so
+[419/2618] Building CXX object Services/CameraServer/CMakeFiles/CameraServer.dir/main.cpp.o
+[420/2618] Linking CXX executable /home/runner/work/ladybird-android/ladybird-android/UI/Android/build/helpers/arm64-v8a/libladybird-camera.so
+[421/2618] Building Rust crate libgfx_rust
+[422/2618] Generating RustFFI.h
+[423/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/CMYKBitmap.cpp.o
+[424/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Bitmap.cpp.o
+[425/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/AffineTransform.cpp.o
+[426/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ColorConversion.cpp.o
+[427/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/BitmapSequence.cpp.o
+[428/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/AndroidHardwareBufferHandle.cpp.o
+[429/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ColorSpace.cpp.o
+[430/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Color.cpp.o
+[431/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Cursor.cpp.o
+[432/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FontSupport.cpp.o
+[433/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FaceDescription.cpp.o
+[434/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FontCatalog.cpp.o
+[435/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FontDatabase.cpp.o
+[436/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FontTable.cpp.o
+[437/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/Font.cpp.o
+[438/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/FontVariationSettings.cpp.o
+[439/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/SystemFallbackFonts.cpp.o
+[440/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/SystemFontMatcher.cpp.o
+[441/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/SharedFontProvider.cpp.o
+[442/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/WOFF/Loader.cpp.o
+[443/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/PathFontProvider.cpp.o
+[444/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/FontCascadeList.cpp.o
+[445/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/WOFF2/Loader.cpp.o
+[446/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/Typeface.cpp.o
+[447/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/GlyphOutlines.cpp.o
+[448/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/GainMap.cpp.o
+[449/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/GpuDeviceIdentity.cpp.o
+[450/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/RustProcessState.cpp.o
+[451/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/DecodedImageFrame.cpp.o
+[452/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/DrmRenderNode.cpp.o
+[453/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ImageFormats/JPEGWriter.cpp.o
+[454/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/LinuxDmaBufHandle.cpp.o
+[455/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ImageFormats/PNGWriter.cpp.o
+[456/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/PathData.cpp.o
+[457/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Point.cpp.o
+[458/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Palette.cpp.o
+[459/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Rect.cpp.o
+[460/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/SharedImageBuffer.cpp.o
+[461/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/SharedImage.cpp.o
+[462/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Size.cpp.o
+[463/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/TextLayout.cpp.o
+[464/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ImportedYCbCrVulkanImage.cpp.o
+[465/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ShapeFeature.cpp.o
+[466/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/VulkanImage.cpp.o
+[467/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/ShareableBitmap.cpp.o
+[468/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/SystemTheme.cpp.o
+[469/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/YUVData.cpp.o
+[470/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/VulkanContext.cpp.o
+[471/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/PointCodecs.cpp.o
+[472/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/RectCodecs.cpp.o
+[473/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/Font/SystemFontMatcherAndroid.cpp.o
+[474/2618] Building CXX object Libraries/LibGfx/CMakeFiles/LibGfx.dir/SizeCodecs.cpp.o
+[475/2618] Linking CXX shared library lib/liblagom-gfx.so
+[476/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/AlphaVideoDecoders.cpp.o
+[477/2618] Building Rust crate libwebcommon_rust
+[478/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/AudioDecoderRegistry.cpp.o
+[479/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/AAC.cpp.o
+[480/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/DolbyVision.cpp.o
+[481/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/CodecParameters.cpp.o
+[482/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/AV1.cpp.o
+[483/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/H264.cpp.o
+[484/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/HDR10Plus.cpp.o
+[485/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/MPEG4Audio.cpp.o
+[486/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/RawYUV.cpp.o
+[487/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/VP8.cpp.o
+[488/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/SupplementalEnhancementInformation.cpp.o
+[489/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/VideoBitstreamMetadataTracker.cpp.o
+[490/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/H265.cpp.o
+[491/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/VP9.cpp.o
+[492/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Codecs/StreamFormatTracker.cpp.o
+[493/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Color/ColorMetadata.cpp.o
+[494/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/FFmpeg/FFmpegFunctions.cpp.o
+[495/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/DecoderError.cpp.o
+[496/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/Color/CodingIndependentCodePoints.cpp.o
+[497/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/FFmpeg/MallocTuning.cpp.o
+[498/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/DecoderCapabilities.cpp.o
+[499/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/GpuDeviceFailure.cpp.o
+[500/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/FFmpeg/FFmpegVideoDecoder.cpp.o
+[501/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/FFmpeg/FFmpegHelpers.cpp.o
+[502/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/NonReferenceFrameDetector.cpp.o
+[503/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/HardwareVideoDecoders.cpp.o
+[504/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/FFmpeg/VideoFramesAwaitingOutput.cpp.o
+[505/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoDecoderRegistry.cpp.o
+[506/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/SeparateAlphaVideoDecoder.cpp.o
+[507/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/RawYUVVideoDecoder.cpp.o
+[508/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/PairedVideoDecoders.cpp.o
+[509/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoFrame.cpp.o
+[510/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoSurface.cpp.o
+[511/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoDecoderServerConnection.cpp.o
+[512/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoFrameMetadata.cpp.o
+[513/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoFramePool.cpp.o
+[514/2618] Generating RustFFI.h
+[515/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoDecoderClientEndpoint.cpp.o
+[516/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/VideoDecoderServerEndpoint.cpp.o
+[517/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Audio/WSOLAAlgorithm.cpp.o
+[518/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/__/__/Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.cpp.o
+[519/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Audio/AudioRingBuffer.cpp.o
+[520/2618] Building CXX object Libraries/LibMediaCodecs/CMakeFiles/LibMediaCodecs.dir/__/__/Services/VideoDecoderServer/VideoDecoderServerControlClientEndpoint.cpp.o
+[521/2618] Linking CXX shared library lib/liblagom-mediacodecs.so
+[522/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Audio/WSOLAInternals.cpp.o
+[523/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Audio/WSOLATimeStretcher.cpp.o
+[524/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/AudioDiscardIntervals.cpp.o
+[525/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Codecs/AudioPacketDurationParser.cpp.o
+[526/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/ContainerID.cpp.o
+[527/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Codecs/Vorbis.cpp.o
+[528/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Codecs/Opus.cpp.o
+[529/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Codecs/FLAC.cpp.o
+[530/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ADTS/FrameHeader.cpp.o
+[531/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ADTS/Reader.cpp.o
+[532/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ID3.cpp.o
+[533/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ADTS/ADTSDemuxer.cpp.o
+[534/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/FrameScanTimeline.cpp.o
+[535/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/FLAC/Reader.cpp.o
+[536/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/FLAC/FLACDemuxer.cpp.o
+[537/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ISOBMFF/FragmentSampleIterator.cpp.o
+[538/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ISOBMFF/Streamer.cpp.o
+[539/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ISOBMFF/SampleIterator.cpp.o
+[540/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Matroska/MatroskaDemuxer.cpp.o
+[541/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ISOBMFF/ISOBMFFDemuxer.cpp.o
+[542/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Matroska/SampleIterator.cpp.o
+[543/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/MP3/FrameHeader.cpp.o
+[544/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Matroska/Streamer.cpp.o
+[545/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/ISOBMFF/Reader.cpp.o
+[546/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/MP3/StreamInfo.cpp.o
+[547/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Matroska/TrackBlockContext.cpp.o
+[548/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/MP3/Reader.cpp.o
+[549/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Matroska/Reader.cpp.o
+[550/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/MP3/MP3Demuxer.cpp.o
+[551/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/WAV/Reader.cpp.o
+[552/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Ogg/Reader.cpp.o
+[553/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/DecoderRegistrations.cpp.o
+[554/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/WAV/WAVDemuxer.cpp.o
+[555/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/DecodeAudioStream.cpp.o
+[556/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/DemuxerRegistry.cpp.o
+[557/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/I420Picture.cpp.o
+[558/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Containers/Ogg/OggDemuxer.cpp.o
+[559/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/DemuxerScanState.cpp.o
+[560/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/IncrementallyPopulatedStream.cpp.o
+[561/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSourceExtensions/TrackBuffer.cpp.o
+[562/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSourceExtensions/ISOBMFFByteStreamParser.cpp.o
+[563/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/LiveDemuxer.cpp.o
+[564/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSourceExtensions/SourceBufferProcessor.cpp.o
+[565/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaTime.cpp.o
+[566/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSourceExtensions/SourceBufferDemuxer.cpp.o
+[567/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSupport.cpp.o
+[568/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MonotonicMediaClock.cpp.o
+[569/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/MediaSourceExtensions/WebMByteStreamParser.cpp.o
+[570/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/BufferingStateHandler.cpp.o
+[571/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackDebugInfo.cpp.o
+[572/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/EndedStateHandler.cpp.o
+[573/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/PausedStateHandler.cpp.o
+[574/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/ResumingStateHandler.cpp.o
+[575/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/PlaybackStateHandler.cpp.o
+[576/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/PlayingStateHandler.cpp.o
+[577/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/StartingStateHandler.cpp.o
+[578/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Processors/AudioTimeStretchProcessor.cpp.o
+[579/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackStates/SuspendedStateHandler.cpp.o
+[580/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Processors/AudioMixer.cpp.o
+[581/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/PlaybackManager.cpp.o
+[582/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Producers/DecodedAudioProducer.cpp.o
+[583/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Producers/RemoteVideoProducer.cpp.o
+[584/2618] Building Rust crate libweb_content_blocker_rust
+[585/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Producers/DecodedVideoProducer.cpp.o
+[586/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Sinks/AudioPlaybackSink.cpp.o
+[587/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Sinks/LiveAudioSink.cpp.o
+[588/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Sinks/DisplayingVideoSink.cpp.o
+[589/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/RemoteVideoDecoder.cpp.o
+[590/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Sinks/RemoteVideoSink.cpp.o
+[591/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/TimeRanges.cpp.o
+[592/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/Track.cpp.o
+[593/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/VideoPresentation/VideoPresentationClientConnection.cpp.o
+[594/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/VideoPresentation/VideoPresentationClientEndpoint.cpp.o
+[595/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/FFmpeg/FFmpegAudioConverter.cpp.o
+[596/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/VideoPresentation/VideoPresentationServerConnection.cpp.o
+[597/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/VideoPresentation/VideoPresentationServerEndpoint.cpp.o
+[598/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/FFmpeg/FFmpegAudioDecoder.cpp.o
+[599/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/FFmpeg/FFmpegAudioEncoder.cpp.o
+[600/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/FFmpeg/FFmpegChannelLayout.cpp.o
+[601/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Clipboard/SystemClipboard.cpp.o
+[602/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Directives/Directive.cpp.o
+[603/2618] Building CXX object Libraries/LibMedia/CMakeFiles/LibMedia.dir/FFmpeg/FFmpegVideoEncoder.cpp.o
+[604/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Directives/KeywordSources.cpp.o
+[605/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Directives/Names.cpp.o
+[606/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Directives/SerializedDirective.cpp.o
+[607/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Directives/SourceExpression.cpp.o
+[608/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/Policy.cpp.o
+[609/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/CSS/PreferredColorScheme.cpp.o
+[610/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/PolicyList.cpp.o
+[611/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Fetch/Infrastructure/HTTP/MIME.cpp.o
+[612/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/SerializedPolicy.cpp.o
+[613/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Fetch/Infrastructure/HTTP/Statuses.cpp.o
+[614/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/CSS/SystemColor.cpp.o
+[615/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Fetch/Infrastructure/DataURL.cpp.o
+[616/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/CSS/StyleSheetIdentifier.cpp.o
+[617/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Fetch/Infrastructure/URL.cpp.o
+[618/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/FileAPI/BlobURLStore.cpp.o
+[619/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/FileAPI/SerializedBlobURLEntry.cpp.o
+[620/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Gamepad/GamepadInput.cpp.o
+[621/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Gamepad/GamepadSharedState.cpp.o
+[622/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HighResolutionTime/Clocks.cpp.o
+[623/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/FileSystem/FileSystemRequest.cpp.o
+[624/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/AutoplayPolicy.cpp.o
+[625/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Gamepad/GamepadStateBuffer.cpp.o
+[626/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Gamepad/GamepadSnapshot.cpp.o
+[627/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/IndexedDB/Backend.cpp.o
+[628/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/NotificationsAPI/NotificationData.cpp.o
+[629/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/BroadcastChannelMessage.cpp.o
+[630/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/CrossOrigin/OpenerPolicy.cpp.o
+[631/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/BrowsingContext.cpp.o
+[632/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/CrossOrigin/OpenerPolicyEnforcement.cpp.o
+[633/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/CrossProcessId.cpp.o
+[634/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/DocumentLoading.cpp.o
+[635/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/EmbedderPolicy.cpp.o
+[636/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/FileFilter.cpp.o
+[637/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/NavigationSourceSnapshot.cpp.o
+[638/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/HistoryOperation.cpp.o
+[639/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/PolicyContainers.cpp.o
+[640/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/NavigationParamsDescriptor.cpp.o
+[641/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/POSTResource.cpp.o
+[642/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/NavigationPopulationRequest.cpp.o
+[643/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/PostedMessageDescriptor.cpp.o
+[644/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/RegistrableDomainSuffix.cpp.o
+[645/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SandboxingFlagSet.cpp.o
+[646/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SameDocumentNavigationEntry.cpp.o
+[647/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/PreparedNavigationDescriptor.cpp.o
+[648/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/Scripting/EnvironmentId.cpp.o
+[649/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/ReplicatedNavigableState.cpp.o
+[650/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/Scripting/ScriptRegistryTypes.cpp.o
+[651/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SelectItem.cpp.o
+[652/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SelectedFile.cpp.o
+[653/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SerializedPolicyContainer.cpp.o
+[654/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/AutofillForm.cpp.o
+[655/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/Scripting/SerializedEnvironmentSettingsObject.cpp.o
+[656/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SessionHistoryEntryIdentity.cpp.o
+[657/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SessionHistoryEntryDescriptor.cpp.o
+[658/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/URLRewriting.cpp.o
+[659/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/SerializationRecords.cpp.o
+[660/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/WorkerAgentTypes.cpp.o
+[661/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/WebViewHints.cpp.o
+[662/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Infra/Strings.cpp.o
+[663/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Loader/ContentBlocking.cpp.o
+[664/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/XFrameOptions.cpp.o
+[665/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Loader/DownloadFilename.cpp.o
+[666/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Loader/FileResponseHeaders.cpp.o
+[667/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Loader/LoaderConfigSnapshot.cpp.o
+[668/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/MediaSession/MediaSessionState.cpp.o
+[669/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Loader/SiteCompatibility.cpp.o
+[670/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/MimeSniff/MimeType.cpp.o
+[671/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/MimeSniff/Resource.cpp.o
+[672/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputRoutingDecision.cpp.o
+[673/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputTrace.cpp.o
+[674/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/DragEvent.cpp.o
+[675/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputEvent.cpp.o
+[676/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/MediaContextMenu.cpp.o
+[677/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/SpellingError.cpp.o
+[678/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/TextReplacement.cpp.o
+[679/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/WritingSuggestion.cpp.o
+[680/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/Translation.cpp.o
+[681/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Permissions/Permissions.cpp.o
+[682/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ReferrerPolicy/ReferrerPolicy.cpp.o
+[683/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/PixelUnits.cpp.o
+[684/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/StorageAPI/StorageEndpoint.cpp.o
+[685/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/SecureContexts/AbstractOperations.cpp.o
+[686/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/PermissionsPolicy/PermissionsPolicy.cpp.o
+[687/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/UIEvents/PhysicalKey.cpp.o
+[688/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/StorageAPI/StorageKey.cpp.o
+[689/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Error.cpp.o
+[690/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/BiDi.cpp.o
+[691/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/UpgradeInsecureRequests/InsecureRequestsPolicy.cpp.o
+[692/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Capabilities.cpp.o
+[693/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Input.cpp.o
+[694/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Screenshot.cpp.o
+[695/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Response.cpp.o
+[696/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Proxy.cpp.o
+[697/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Client.cpp.o
+[698/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/Network.cpp.o
+[699/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/TimeoutsConfiguration.cpp.o
+[700/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebExtensions/MatchPatternSet.cpp.o
+[701/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/Attribute.cpp.o
+[702/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/BrowsingBehavior.cpp.o
+[703/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/UserPrompt.cpp.o
+[704/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/ConsoleOutput.cpp.o
+[705/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/ConsoleOutputBuffer.cpp.o
+[706/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/AccessibilityNodeData.cpp.o
+[707/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebAuthentication/AuthenticatorMessages.cpp.o
+[708/2618] Building Rust crate libcompositing_rust
+[709/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/DOMNodeProperties.cpp.o
+[710/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/Utilities.cpp.o
+[711/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/Geolocation.cpp.o
+[712/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ContentSecurityPolicy/RemoteViolationDirectiveCodecs.cpp.o
+[713/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/Mutation.cpp.o
+[714/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/Debugger.cpp.o
+[715/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/MixedContent/ProhibitsMixedSecurityContextsCodecs.cpp.o
+[716/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/AsyncScrollNodeStableIDCodecs.cpp.o
+[717/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/HTML/NavigationResponseCodecs.cpp.o
+[718/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputRoutingDecisionCodecs.cpp.o
+[719/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputTraceCodecs.cpp.o
+[720/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/TextEditingCommandCodecs.cpp.o
+[721/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Page/InputEventCodecs.cpp.o
+[722/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/Fetch/Engine/NetworkActivityCodecs.cpp.o
+[723/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/PixelUnitsCodecs.cpp.o
+[724/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/UIEvents/MouseButtonCodecs.cpp.o
+[725/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/UIEvents/KeyCodeCodecs.cpp.o
+[726/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/UpgradeInsecureRequests/InsecureRequestsPolicyCodecs.cpp.o
+[727/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ServiceWorker/CacheStorageTypesCodecs.cpp.o
+[728/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/AccessibilityNodeDataCodecs.cpp.o
+[729/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebView/DictionaryLookupCodecs.cpp.o
+[730/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebExtensions/ContentScriptsCodecs.cpp.o
+[731/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/ServiceWorker/ServiceWorkerTypesCodecs.cpp.o
+[732/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/WebDriver/BiDiCodecs.cpp.o
+[733/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebContentTestServerEndpoint.cpp.o
+[734/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebDriver/WebDriverBrowserServerEndpoint.cpp.o
+[735/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebUIClientEndpoint.cpp.o
+[736/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebDriver/WebDriverBrowserClientEndpoint.cpp.o
+[737/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebUIServerEndpoint.cpp.o
+[738/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/CSS/PropertyList.cpp.o
+[739/2618] Generating ContentBlockerRustFFI.h
+[740/2618] Generating RustFFI.h, TypesRustFFI.h, DisplayList/DisplayListCommandsGenerated.h
+[741/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebContentTestClientEndpoint.cpp.o
+[742/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actor.cpp.o
+[743/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebWorkerClientEndpoint.cpp.o
+[744/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/AccessibilityNodeActor.cpp.o
+[745/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebWorkerServerEndpoint.cpp.o
+[746/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/AccessibilityActor.cpp.o
+[747/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/BlackboxingActor.cpp.o
+[748/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/AccessibilityWalkerActor.cpp.o
+[749/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ConsoleActor.cpp.o
+[750/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/BreakpointListActor.cpp.o
+[751/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/CSSPropertiesActor.cpp.o
+[752/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/DebuggerFrameActor.cpp.o
+[753/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/EnvironmentActor.cpp.o
+[754/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/DeviceActor.cpp.o
+[755/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/CookiesActor.cpp.o
+[756/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/HighlighterActor.cpp.o
+[757/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/IndexedDBActor.cpp.o
+[758/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/FrameActor.cpp.o
+[759/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/InspectorActor.cpp.o
+[760/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/NetworkParentActor.cpp.o
+[761/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/NetworkEventActor.cpp.o
+[762/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/LayoutInspectorActor.cpp.o
+[763/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ObjectActor.cpp.o
+[764/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/NodeActor.cpp.o
+[765/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ParentAccessibilityActor.cpp.o
+[766/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/PreferenceActor.cpp.o
+[767/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/PageStyleActor.cpp.o
+[768/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ProcessActor.cpp.o
+[769/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/PropertyIteratorActor.cpp.o
+[770/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/RootActor.cpp.o
+[771/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/StyleRuleActor.cpp.o
+[772/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/SourceActor.cpp.o
+[773/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/SymbolIteratorActor.cpp.o
+[774/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/StyleSheetsActor.cpp.o
+[775/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/TargetConfigurationActor.cpp.o
+[776/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/StorageActor.cpp.o
+[777/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/TabActor.cpp.o
+[778/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ThreadConfigurationActor.cpp.o
+[779/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/ThreadActor.cpp.o
+[780/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Connection.cpp.o
+[781/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/WalkerActor.cpp.o
+[782/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/Actors/WatcherActor.cpp.o
+[783/2618] Building Rust crate libwebview_rust
+[784/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/DevToolsServer.cpp.o
+[785/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/FirefoxClient.cpp.o
+[786/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/StorageHelpers.cpp.o
+[787/2618] Building CXX object Libraries/LibDevTools/CMakeFiles/LibDevTools.dir/IndexedDBSerialization.cpp.o
+[788/2618] Building CXX object Libraries/LibImageDecoderClient/CMakeFiles/LibImageDecoderClient.dir/__/__/Services/ImageDecoder/ImageDecoderControlEndpoint.cpp.o
+[789/2618] Building CXX object Libraries/LibImageDecoderClient/CMakeFiles/LibImageDecoderClient.dir/__/__/Services/ImageDecoder/ImageDecoderControlClientEndpoint.cpp.o
+[790/2618] Linking CXX shared library lib/liblagom-media.so
+[791/2618] Building CXX object Libraries/LibImageDecoderClient/CMakeFiles/LibImageDecoderClient.dir/__/__/Services/ImageDecoder/ImageDecoderClientEndpoint.cpp.o
+[792/2618] Building CXX object Libraries/LibImageDecoderClient/CMakeFiles/LibImageDecoderClient.dir/Client.cpp.o
+[793/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/RemoteMediaStream.cpp.o
+[794/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebContentServerEndpoint.cpp.o
+[795/2618] Building CXX object Libraries/LibImageDecoderClient/CMakeFiles/LibImageDecoderClient.dir/__/__/Services/ImageDecoder/ImageDecoderServerEndpoint.cpp.o
+[796/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/RemoteLiveSource.cpp.o
+[797/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/LibWebCommon.dir/__/__/Services/WebContent/WebContentClientEndpoint.cpp.o
+[798/2618] Linking CXX shared library lib/liblagom-webcommon.so
+[799/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/Client.cpp.o
+[800/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/RemoteSourceBuffer.cpp.o
+[801/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/RemotePlaybackManager.cpp.o
+[802/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/FetchIntegration.cpp.o
+[803/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/Directives/HTMLIntegration.cpp.o
+[804/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/Directives/FetchIntegration.cpp.o
+[805/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/HTMLIntegration.cpp.o
+[806/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/__/__/Services/MediaServer/MediaClientEndpoint.cpp.o
+[807/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/Directives/DirectiveOperations.cpp.o
+[808/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/FetchBodyDeliveryGate.cpp.o
+[809/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ContentSecurityPolicy/RequestViolation.cpp.o
+[810/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/FetchByteChannel.cpp.o
+[811/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/WholeBodyRead.cpp.o
+[812/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/FetchExecutor.cpp.o
+[813/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/NetworkTransportHandle.cpp.o
+[814/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/InlineFetchExecutor.cpp.o
+[815/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/FetchEngineRecord.cpp.o
+[816/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Engine/WholeBodyTransport.cpp.o
+[817/2618] Building CXX object Libraries/LibMediaClient/CMakeFiles/LibMediaClient.dir/__/__/Services/MediaServer/MediaServerEndpoint.cpp.o
+[818/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/Checks.cpp.o
+[819/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/RefCountedFlag.cpp.o
+[820/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/PendingResponse.cpp.o
+[821/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/NetworkBodyPump.cpp.o
+[822/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/RemoteClientContext.cpp.o
+[823/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/FetchEngine.cpp.o
+[824/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/NetworkObserverHooks.cpp.o
+[825/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/RequestHeaders.cpp.o
+[826/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/FetchTimingInfo.cpp.o
+[827/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/FetchParams.cpp.o
+[828/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/HTTP.cpp.o
+[829/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/HTTP/FetchBody.cpp.o
+[830/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/HTTP/CORS.cpp.o
+[831/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/KeepaliveQuotaAccountant.cpp.o
+[832/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/MimeTypeBlocking.cpp.o
+[833/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/HTTP/Requests.cpp.o
+[834/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/NetworkPartitionKey.cpp.o
+[835/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/HTTP/Responses.cpp.o
+[836/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/NoSniffBlocking.cpp.o
+[837/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/PortBlocking.cpp.o
+[838/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Loader/ContentBlocker.cpp.o
+[839/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Loader/LoaderConfig.cpp.o
+[840/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Infrastructure/PreflightCache.cpp.o
+[841/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/HTML/PolicyContainerFromFetchResponse.cpp.o
+[842/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Fetch/Fetching/Fetching.cpp.o
+[843/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Loader/GeneratedPagesLoader.cpp.o
+[844/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/Loader/LocalResources.cpp.o
+[845/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ReferrerPolicy/AbstractOperations.cpp.o
+[846/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/MixedContent/AbstractOperations.cpp.o
+[847/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/SRI/IntegrityPolicy.cpp.o
+[848/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/ResponseBodyReader.cpp.o
+[849/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/SRI/SRI.cpp.o
+[850/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/UpgradeInsecureRequests/AbstractOperations.cpp.o
+[851/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/FetchEventTypes.cpp.o
+[852/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/FetchEventChannel.cpp.o
+[853/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/ServiceWorkerFetchClientEndpoint.cpp.o
+[854/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.cpp.o
+[855/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/WebDriver/BiDiNetwork.cpp.o
+[856/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/FetchEventTypesCodecs.cpp.o
+[857/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/CanvasColorSpace.cpp.o
+[858/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.cpp.o
+[859/2618] Building CXX object Libraries/LibFetch/CMakeFiles/LibFetch.dir/ServiceWorker/ServiceWorkerFetchServerEndpoint.cpp.o
+[860/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/DisplayList/DisplayListResources.cpp.o
+[861/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/DisplayList/RegisteredImageFrames.cpp.o
+[862/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/DisplayList/DisplayListResourceEncoding.cpp.o
+[863/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/DisplayList/RegisteredTypefaces.cpp.o
+[864/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/DisplayList/RustFFIAssertions.cpp.o
+[865/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/Video/VideoFrameHold.cpp.o
+[866/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/Scrolling/SmoothScrollAnimation.cpp.o
+[867/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/Video/VideoFramePresentationPage.cpp.o
+[868/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/UIOverlays.cpp.o
+[869/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/FontServiceClient.cpp.o
+[870/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorPresentationServerEndpoint.cpp.o
+[871/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorControlClientEndpoint.cpp.o
+[872/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/RenderClockClientEndpoint.cpp.o
+[873/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/RenderClockServerEndpoint.cpp.o
+[874/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorControlServerEndpoint.cpp.o
+[875/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorWebContentClientEndpoint.cpp.o
+[876/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorPresentationClientEndpoint.cpp.o
+[877/2618] Generating RustFFI.h
+[878/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/FontClientEndpoint.cpp.o
+[879/2618] Linking CXX shared library lib/liblagom-devtools.so
+[880/2618] Linking CXX shared library lib/liblagom-imagedecoderclient.so
+[881/2618] Linking CXX shared library lib/liblagom-mediaclient.so
+[882/2618] Linking CXX shared library lib/liblagom-fetch.so
+[883/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/UIOverlaysCodecs.cpp.o
+[884/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/FontServerEndpoint.cpp.o
+[885/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/TypesCodecs.cpp.o
+[886/2618] Building Rust crate libgc_rust
+[887/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AccessibilityTreeManager.cpp.o
+[888/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/LibCompositing.dir/__/__/Services/Compositor/CompositorWebContentServerEndpoint.cpp.o
+[889/2618] Linking CXX shared library lib/liblagom-compositing.so
+[890/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AudioServerActivity.cpp.o
+[891/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AudioServerControlClient.cpp.o
+[892/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/BluetoothAdvertScanner.cpp.o
+[893/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Authenticator.cpp.o
+[894/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ApplyHistoryStep.cpp.o
+[895/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AutocompleteMuxer.cpp.o
+[896/2618] Building Rust crate libxml_rust
+[897/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Autocomplete.cpp.o
+[898/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AutocompleteRanker.cpp.o
+[899/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AutocompleteService.cpp.o
+[900/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CameraServerControlClient.cpp.o
+[901/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/BrowsingSession.cpp.o
+[902/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/AuthenticatorManager.cpp.o
+[903/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/BlobURLStore.cpp.o
+[904/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalEnvironmentSettingsObject.cpp.o
+[905/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalBrowsingContextGroup.cpp.o
+[906/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalBrowsingContext.cpp.o
+[907/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalDocument.cpp.o
+[908/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalSessionHistoryEntry.cpp.o
+[909/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalWindow.cpp.o
+[910/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CompositorClient.cpp.o
+[911/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/BrowserProcess.cpp.o
+[912/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Application.cpp.o
+[913/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CompositorPresentationClient.cpp.o
+[914/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReport.cpp.o
+[915/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReportDiagnostics.cpp.o
+[916/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReportReview.cpp.o
+[917/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReportOutbox.cpp.o
+[918/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalNavigable.cpp.o
+[919/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/DownloadStore.cpp.o
+[920/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReportStore.cpp.o
+[921/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CrashReportSubmission.cpp.o
+[922/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/DownloadSegmentation.cpp.o
+[923/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CookieJar.cpp.o
+[924/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/CanonicalTraversable.cpp.o
+[925/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionBackgroundPage.cpp.o
+[926/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionCookies.cpp.o
+[927/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionActions.cpp.o
+[928/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Extension.cpp.o
+[929/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionContentScripts.cpp.o
+[930/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionRegistry.cpp.o
+[931/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionPopup.cpp.o
+[932/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionToolbarIcons.cpp.o
+[933/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExternalURLHandler.cpp.o
+[934/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionPorts.cpp.o
+[935/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FaviconStore.cpp.o
+[936/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionWebNavigation.cpp.o
+[937/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionMenus.cpp.o
+[938/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionWebRequests.cpp.o
+[939/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FontServiceHost.cpp.o
+[940/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FontService.cpp.o
+[941/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FileSystemStore.cpp.o
+[942/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ExtensionTabs.cpp.o
+[943/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FetchController.cpp.o
+[944/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/FileDownloader.cpp.o
+[945/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HistoryDebug.cpp.o
+[946/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HSTSStore.cpp.o
+[947/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HistoryStore.cpp.o
+[948/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ImageDecoderControlClient.cpp.o
+[949/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HybridSession.cpp.o
+[950/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/LingeringIndicator.cpp.o
+[951/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/MediaSessionCoordinator.cpp.o
+[952/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HeadlessWebView.cpp.o
+[953/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/GamepadManager.cpp.o
+[954/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Omnibox.cpp.o
+[955/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ImageDecoderManager.cpp.o
+[956/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/OmniboxEngagement.cpp.o
+[957/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NotificationAttribution.cpp.o
+[958/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/HelperProcess.cpp.o
+[959/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NowPlayingInfo.cpp.o
+[960/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NotificationFreedesktopArguments.cpp.o
+[961/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NavigationRequest.cpp.o
+[962/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PageBackingStores.cpp.o
+[963/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NavigationLoader.cpp.o
+[964/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NotificationManager.cpp.o
+[965/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/NavigationParamsCreation.cpp.o
+[966/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PlatformAuthenticatorBackend.cpp.o
+[967/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PartitionedRequestServerClient.cpp.o
+[968/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PageTranslation.cpp.o
+[969/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PlatformFeatureDecisions.cpp.o
+[970/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PermissionManager.cpp.o
+[971/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PictureInPictureManager.cpp.o
+[972/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/PictureInPictureWindow.cpp.o
+[973/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TabIndicators.cpp.o
+[974/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SecurityKey.cpp.o
+[975/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Process.cpp.o
+[976/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TabPerformanceStats.cpp.o
+[977/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ProcessManager.cpp.o
+[978/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ProcessMonitor.cpp.o
+[979/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Profile.cpp.o
+[980/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/RecentLossCounter.cpp.o
+[981/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/RecordingNotificationBackend.cpp.o
+[982/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ProcessSnapshot.cpp.o
+[983/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ReportSubmission.cpp.o
+[984/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TabDiscarder.cpp.o
+[985/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SearchEngine.cpp.o
+[986/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TabPerformanceMonitor.cpp.o
+[987/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerNavigationBody.cpp.o
+[988/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerCacheStore.cpp.o
+[989/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerCacheStorage.cpp.o
+[990/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerNavigationPreload.cpp.o
+[991/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/RequestServerManager.cpp.o
+[992/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerStoredFiles.cpp.o
+[993/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerStore.cpp.o
+[994/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerStoredValues.cpp.o
+[995/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/RequestServerSiteBindings.cpp.o
+[996/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SessionHistoryTraversalQueue.cpp.o
+[997/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SiteCompatibility.cpp.o
+[998/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/IndexedDBRegistry.cpp.o
+[999/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerScriptFetch.cpp.o
+[1000/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/IndexedDBStore.cpp.o
+[1001/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/StorageAreaRegistry.cpp.o
+[1002/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/StorageJar.cpp.o
+[1003/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SystemDescription.cpp.o
+[1004/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Settings.cpp.o
+[1005/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TestSpellChecker.cpp.o
+[1006/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TestTranslator.cpp.o
+[1007/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Translator.cpp.o
+[1008/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SystemProbeClient.cpp.o
+[1009/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/SessionHistory.cpp.o
+[1010/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/UserAgent.cpp.o
+[1011/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/VideoDecoderServerControlClient.cpp.o
+[1012/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/Utilities.cpp.o
+[1013/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/URL.cpp.o
+[1014/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ServiceWorkerRegistry.cpp.o
+[1015/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/UpdateCheck.cpp.o
+[1016/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebContentTestClient.cpp.o
+[1017/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebCompatReport.cpp.o
+[1018/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebDriverBiDiNetwork.cpp.o
+[1019/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebContentClient.cpp.o
+[1020/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebDriverBiDi.cpp.o
+[1021/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/AboutUI.cpp.o
+[1022/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebDriverBiDiNetworkEvents.cpp.o
+[1023/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebDriverBrowserConnection.cpp.o
+[1024/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI.cpp.o
+[1025/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/CrashReportsUI.cpp.o
+[1026/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/ApplicationWebUI.cpp.o
+[1027/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/CertificateUI.cpp.o
+[1028/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/SupportUI.cpp.o
+[1029/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/ExtensionsUI.cpp.o
+[1030/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebContentPage.cpp.o
+[1031/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ViewImplementation.cpp.o
+[1032/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/IsolatedProcessesAndroid.cpp.o
+[1033/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebUI/SettingsUI.cpp.o
+[1034/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/ViewImplementationAndroid.cpp.o
+[1035/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebWorkerClient.cpp.o
+[1036/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TerminalInputParser.cpp.o
+[1037/2618] Generating RustFFI.h
+[1038/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WebContentPageAndroid.cpp.o
+[1039/2618] Generating RustFFI.h
+[1040/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/UIProcessServerEndpoint.cpp.o
+[1041/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/UIProcessClientEndpoint.cpp.o
+[1042/2618] Building CXX object Libraries/LibGC/CMakeFiles/LibGC.dir/Cell.cpp.o
+FAILED: Libraries/LibGC/CMakeFiles/LibGC.dir/Cell.cpp.o 
+/bin/ccache /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android30 --sysroot=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot -DENABLE_COMPILETIME_FORMAT_CHECK -DLibGC_EXPORTS -DUSE_VULKAN=1 -I/home/runner/work/ladybird-android/ladybird-android -I/home/runner/work/ladybird-android/ladybird-android/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Services -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Services -isystem /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries/LibGC -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -std=c++23 -O2 -g -DNDEBUG -std=c++23 -fPIC -fcolor-diagnostics -fno-omit-frame-pointer -Wcast-qual -Wformat=2 -Wimplicit-fallthrough -Wlogical-op -Wmissing-declarations -Wmissing-field-initializers -Wsuggest-override -Wno-invalid-offsetof -Wno-maybe-uninitialized -Wno-shorten-64-to-32 -Wno-unknown-warning-option -Wno-unused-command-line-argument -Wno-user-defined-literals -Werror -Wpadded-bitfield -Wall -Wextra -fno-exceptions -ffp-contract=off -fstrict-flex-arrays=2 -fstack-protector-strong -fsigned-char -ftrivial-auto-var-init=zero -ggnu-pubnames -fno-semantic-interposition -fvisibility-inlines-hidden -Wno-implicit-const-int-float-conversion -Wno-unqualified-std-cast-call -Wno-c23-extensions -fconstexpr-steps=16777216 -Wmissing-prototypes -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fstack-clash-protection -mbranch-protection=standard -O2 -g1 -fvisibility=hidden -MD -MT Libraries/LibGC/CMakeFiles/LibGC.dir/Cell.cpp.o -MF Libraries/LibGC/CMakeFiles/LibGC.dir/Cell.cpp.o.d -o Libraries/LibGC/CMakeFiles/LibGC.dir/Cell.cpp.o -c /home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/Cell.cpp
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/Cell.cpp:7:
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/BlockDescriptor.h:15:
+Libraries/LibGC/RustFFI.h:23:31: error: redefinition of 'MIN_CELL_SIZE'
+   23 | constexpr static const size_t MIN_CELL_SIZE = 16;
+      |                               ^
+Libraries/LibGC/RustFFI.h:21:31: note: previous definition is here
+   21 | constexpr static const size_t MIN_CELL_SIZE = 24;
+      |                               ^
+Libraries/LibGC/RustFFI.h:30:31: error: redefinition of 'CELL_BITMAP_WORDS'
+   30 | constexpr static const size_t CELL_BITMAP_WORDS = 17;
+      |                               ^
+Libraries/LibGC/RustFFI.h:28:31: note: previous definition is here
+   28 | constexpr static const size_t CELL_BITMAP_WORDS = 11;
+      |                               ^
+Libraries/LibGC/RustFFI.h:54:31: error: redefinition of 'IDENTITY_HASH_STATE_OFFSET'
+   54 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 4;
+      |                               ^
+Libraries/LibGC/RustFFI.h:52:31: note: previous definition is here
+   52 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 8;
+      |                               ^
+Libraries/LibGC/RustFFI.h:195:13: error: duplicate member 'reserved2'
+  195 |     uint8_t reserved2[64];
+      |             ^
+Libraries/LibGC/RustFFI.h:194:13: note: previous declaration is here
+  194 |     uint8_t reserved2[24];
+      |             ^
+4 errors generated.
+[1043/2618] Building CXX object Libraries/LibGC/CMakeFiles/LibGC.dir/BlockAllocator.cpp.o
+FAILED: Libraries/LibGC/CMakeFiles/LibGC.dir/BlockAllocator.cpp.o 
+/bin/ccache /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android30 --sysroot=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot -DENABLE_COMPILETIME_FORMAT_CHECK -DLibGC_EXPORTS -DUSE_VULKAN=1 -I/home/runner/work/ladybird-android/ladybird-android -I/home/runner/work/ladybird-android/ladybird-android/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Services -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Services -isystem /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries/LibGC -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -std=c++23 -O2 -g -DNDEBUG -std=c++23 -fPIC -fcolor-diagnostics -fno-omit-frame-pointer -Wcast-qual -Wformat=2 -Wimplicit-fallthrough -Wlogical-op -Wmissing-declarations -Wmissing-field-initializers -Wsuggest-override -Wno-invalid-offsetof -Wno-maybe-uninitialized -Wno-shorten-64-to-32 -Wno-unknown-warning-option -Wno-unused-command-line-argument -Wno-user-defined-literals -Werror -Wpadded-bitfield -Wall -Wextra -fno-exceptions -ffp-contract=off -fstrict-flex-arrays=2 -fstack-protector-strong -fsigned-char -ftrivial-auto-var-init=zero -ggnu-pubnames -fno-semantic-interposition -fvisibility-inlines-hidden -Wno-implicit-const-int-float-conversion -Wno-unqualified-std-cast-call -Wno-c23-extensions -fconstexpr-steps=16777216 -Wmissing-prototypes -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fstack-clash-protection -mbranch-protection=standard -O2 -g1 -fvisibility=hidden -MD -MT Libraries/LibGC/CMakeFiles/LibGC.dir/BlockAllocator.cpp.o -MF Libraries/LibGC/CMakeFiles/LibGC.dir/BlockAllocator.cpp.o.d -o Libraries/LibGC/CMakeFiles/LibGC.dir/BlockAllocator.cpp.o -c /home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/BlockAllocator.cpp
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/BlockAllocator.cpp:18:
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/BlockDescriptor.h:15:
+Libraries/LibGC/RustFFI.h:23:31: error: redefinition of 'MIN_CELL_SIZE'
+   23 | constexpr static const size_t MIN_CELL_SIZE = 16;
+      |                               ^
+Libraries/LibGC/RustFFI.h:21:31: note: previous definition is here
+   21 | constexpr static const size_t MIN_CELL_SIZE = 24;
+      |                               ^
+Libraries/LibGC/RustFFI.h:30:31: error: redefinition of 'CELL_BITMAP_WORDS'
+   30 | constexpr static const size_t CELL_BITMAP_WORDS = 17;
+      |                               ^
+Libraries/LibGC/RustFFI.h:28:31: note: previous definition is here
+   28 | constexpr static const size_t CELL_BITMAP_WORDS = 11;
+      |                               ^
+Libraries/LibGC/RustFFI.h:54:31: error: redefinition of 'IDENTITY_HASH_STATE_OFFSET'
+   54 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 4;
+      |                               ^
+Libraries/LibGC/RustFFI.h:52:31: note: previous definition is here
+   52 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 8;
+      |                               ^
+Libraries/LibGC/RustFFI.h:195:13: error: duplicate member 'reserved2'
+  195 |     uint8_t reserved2[64];
+      |             ^
+Libraries/LibGC/RustFFI.h:194:13: note: previous declaration is here
+  194 |     uint8_t reserved2[24];
+      |             ^
+4 errors generated.
+[1044/2618] Building CXX object Libraries/LibGC/CMakeFiles/LibGC.dir/CAPI.cpp.o
+FAILED: Libraries/LibGC/CMakeFiles/LibGC.dir/CAPI.cpp.o 
+/bin/ccache /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=aarch64-none-linux-android30 --sysroot=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot -DENABLE_COMPILETIME_FORMAT_CHECK -DLibGC_EXPORTS -DUSE_VULKAN=1 -I/home/runner/work/ladybird-android/ladybird-android -I/home/runner/work/ladybird-android/ladybird-android/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Services -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Services -isystem /home/runner/work/ladybird-android/ladybird-android/Build/android-arm64-v8a/Libraries/LibGC -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -Wformat -Werror=format-security  -std=c++23 -O2 -g -DNDEBUG -std=c++23 -fPIC -fcolor-diagnostics -fno-omit-frame-pointer -Wcast-qual -Wformat=2 -Wimplicit-fallthrough -Wlogical-op -Wmissing-declarations -Wmissing-field-initializers -Wsuggest-override -Wno-invalid-offsetof -Wno-maybe-uninitialized -Wno-shorten-64-to-32 -Wno-unknown-warning-option -Wno-unused-command-line-argument -Wno-user-defined-literals -Werror -Wpadded-bitfield -Wall -Wextra -fno-exceptions -ffp-contract=off -fstrict-flex-arrays=2 -fstack-protector-strong -fsigned-char -ftrivial-auto-var-init=zero -ggnu-pubnames -fno-semantic-interposition -fvisibility-inlines-hidden -Wno-implicit-const-int-float-conversion -Wno-unqualified-std-cast-call -Wno-c23-extensions -fconstexpr-steps=16777216 -Wmissing-prototypes -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fstack-clash-protection -mbranch-protection=standard -O2 -g1 -fvisibility=hidden -MD -MT Libraries/LibGC/CMakeFiles/LibGC.dir/CAPI.cpp.o -MF Libraries/LibGC/CMakeFiles/LibGC.dir/CAPI.cpp.o.d -o Libraries/LibGC/CMakeFiles/LibGC.dir/CAPI.cpp.o -c /home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/CAPI.cpp
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/CAPI.cpp:10:
+In file included from ../../../home/runner/work/ladybird-android/ladybird-android/Libraries/LibGC/BlockDescriptor.h:15:
+Libraries/LibGC/RustFFI.h:23:31: error: redefinition of 'MIN_CELL_SIZE'
+   23 | constexpr static const size_t MIN_CELL_SIZE = 16;
+      |                               ^
+Libraries/LibGC/RustFFI.h:21:31: note: previous definition is here
+   21 | constexpr static const size_t MIN_CELL_SIZE = 24;
+      |                               ^
+Libraries/LibGC/RustFFI.h:30:31: error: redefinition of 'CELL_BITMAP_WORDS'
+   30 | constexpr static const size_t CELL_BITMAP_WORDS = 17;
+      |                               ^
+Libraries/LibGC/RustFFI.h:28:31: note: previous definition is here
+   28 | constexpr static const size_t CELL_BITMAP_WORDS = 11;
+      |                               ^
+Libraries/LibGC/RustFFI.h:54:31: error: redefinition of 'IDENTITY_HASH_STATE_OFFSET'
+   54 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 4;
+      |                               ^
+Libraries/LibGC/RustFFI.h:52:31: note: previous definition is here
+   52 | constexpr static const size_t IDENTITY_HASH_STATE_OFFSET = 8;
+      |                               ^
+Libraries/LibGC/RustFFI.h:195:13: error: duplicate member 'reserved2'
+  195 |     uint8_t reserved2[64];
+      |             ^
+Libraries/LibGC/RustFFI.h:194:13: note: previous declaration is here
+  194 |     uint8_t reserved2[24];
+      |             ^
+4 errors generated.
+[1045/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/WorkerAgentManager.cpp.o
+[1046/2618] Building Rust crate libjs_embedding_headers
+[1047/2618] Building CXX object Libraries/LibWebView/CMakeFiles/LibWebView.dir/TerminalWebView.cpp.o
+ninja: build stopped: subcommand failed.
