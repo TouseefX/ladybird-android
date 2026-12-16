@@ -108,184 +108,184 @@ Additional packages (*) will be modified to complete this operation.
 Restored 60 package(s) from /home/runner/work/ladybird-android/ladybird-android/Build/caches/vcpkg-binary-cache in 3.3 s. Use --debug to see more details.
 Installing 1/60 vcpkg-cmake-config:x64-linux@2026-07-21...
 vcpkg-cmake-config:x64-linux@2026-07-21 package ABI: 6d77d441902a97d38e5fd0a735799e2dcc46d9dd689873f172cb532a77378203
-Elapsed time to handle vcpkg-cmake-config:x64-linux: 547 us
+Elapsed time to handle vcpkg-cmake-config:x64-linux: 766 us
 Installing 2/60 vcpkg-cmake:x64-linux@2026-11-09...
 vcpkg-cmake:x64-linux@2026-11-09 package ABI: f2b09e885429889d8872d1241d95e9df42a0f9f0af9d3584dce37b12f7e8d76d
-Elapsed time to handle vcpkg-cmake:x64-linux: 360 us
+Elapsed time to handle vcpkg-cmake:x64-linux: 734 us
 Installing 3/60 zlib:arm-android@1.4...
 zlib:arm-android@1.4 package ABI: 28aefe6c89e8fef12788be89b7c2192b084d1b10ac158ea31948a6958811437e
-Elapsed time to handle zlib:arm-android: 658 us
+Elapsed time to handle zlib:arm-android: 1.03 ms
 Installing 4/60 vcpkg-get-python-packages:x64-linux@2025-04-05#1...
 vcpkg-get-python-packages:x64-linux@2025-04-05#1 package ABI: bf8eadd949ad9213c164e05e43b49378c5f8b701f4709f16b40bde4aa9b38a01
-Elapsed time to handle vcpkg-get-python-packages:x64-linux: 435 us
+Elapsed time to handle vcpkg-get-python-packages:x64-linux: 601 us
 Installing 5/60 egl-registry:arm-android@2026-11-06...
 egl-registry:arm-android@2026-11-06 package ABI: 53585f533024a9cfa3fd6dd62160c7b703a0baeafd8b38122e25e880e933fafa
-Elapsed time to handle egl-registry:arm-android: 483 us
+Elapsed time to handle egl-registry:arm-android: 737 us
 Installing 6/60 opengl-registry:arm-android@2026-08-03...
 opengl-registry:arm-android@2026-08-03 package ABI: b3af312d5fd7fb7e3962c940fe2ad2f0a0c63f9f46f4780f93b24f9814d57b1a
-Elapsed time to handle opengl-registry:arm-android: 798 us
+Elapsed time to handle opengl-registry:arm-android: 1.14 ms
 Installing 7/60 angle:arm-android@chromium_7258#2...
 angle:arm-android@chromium_7258#2 package ABI: 367e2164bffa2c9164f935a7ed95d2c9aa6dd2bba012c0aa3ab9e0f44898e518
-Elapsed time to handle angle:arm-android: 789 us
+Elapsed time to handle angle:arm-android: 1.09 ms
 Installing 8/60 brotli:arm-android@1.2.1...
 brotli:arm-android@1.2.1 package ABI: f9b2b2e8d825e9b6ac4edac958f4e7f1fc2cce9fee03e7f9e25ebfcc8c616626
-Elapsed time to handle brotli:arm-android: 609 us
+Elapsed time to handle brotli:arm-android: 923 us
 Installing 9/60 zstd:arm-android@1.6.0...
 zstd:arm-android@1.6.0 package ABI: bd1903ad82f6c053cbe8dbcf5bc3e3b3d7c9c01c0dd5cec89f509ce15f1e2a8b
-Elapsed time to handle zstd:arm-android: 641 us
+Elapsed time to handle zstd:arm-android: 832 us
 Installing 10/60 vcpkg-cmake-get-vars:x64-linux@2026-12-07...
 vcpkg-cmake-get-vars:x64-linux@2026-12-07 package ABI: cef7c46010b9c583337d73639f0fa0412363ef74a7cd19b9ddc1cdea8110ea43
-Elapsed time to handle vcpkg-cmake-get-vars:x64-linux: 375 us
+Elapsed time to handle vcpkg-cmake-get-vars:x64-linux: 661 us
 Installing 11/60 openssl:arm-android@3.6.5#1...
 openssl:arm-android@3.6.5#1 package ABI: c1c210bec8ab8f17eb36ad33d2e3af32fb9230c85a3b82bc10df53b964eb38c8
-Elapsed time to handle openssl:arm-android: 1.97 ms
+Elapsed time to handle openssl:arm-android: 3.67 ms
 Installing 12/60 ngtcp2[core,openssl]:arm-android@1.26.0...
 ngtcp2[core,openssl]:arm-android@1.26.0 package ABI: b47928fbeabc2466817c0e0893ede96cd203c02c5953688e951eac1a23906279
-Elapsed time to handle ngtcp2:arm-android: 832 us
+Elapsed time to handle ngtcp2:arm-android: 1.18 ms
 Installing 13/60 sfparse:arm-android@2026-06-04...
 sfparse:arm-android@2026-06-04 package ABI: 3732ef03a289128d31adc42a3365ded526ad2c114800ac2852c58b4d27a34087
-Elapsed time to handle sfparse:arm-android: 749 us
+Elapsed time to handle sfparse:arm-android: 934 us
 Installing 14/60 nghttp3:arm-android@1.19.0...
 nghttp3:arm-android@1.19.0 package ABI: e0148e92a459c30e4fe5e53d6bf5d3c97f5343e805196e01e6252203ef898138
-Elapsed time to handle nghttp3:arm-android: 734 us
+Elapsed time to handle nghttp3:arm-android: 987 us
 Installing 15/60 nghttp2:arm-android@1.71.0...
 nghttp2:arm-android@1.71.0 package ABI: fd709b59ab432546016182ee41e8a8ff4d27cdf5a153cb158f99be4c13b2dafe
-Elapsed time to handle nghttp2:arm-android: 607 us
+Elapsed time to handle nghttp2:arm-android: 876 us
 Installing 16/60 curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm-android@8.24.0...
 curl[brotli,core,http2,http3,openssl,ssl,websockets,zstd]:arm-android@8.24.0 package ABI: ba54d3a6342fa2b98cc8022722934582623cdf86c43fa018fef194dae6674c82
-Elapsed time to handle curl:arm-android: 1.29 ms
+Elapsed time to handle curl:arm-android: 2.01 ms
 Installing 17/60 fast-float:arm-android@8.3.3...
 fast-float:arm-android@8.3.3 package ABI: e60716385a55392292c4a7215939a97a46ce8ab0be5f75b65bdb218390870ed7
-Elapsed time to handle fast-float:arm-android: 723 us
+Elapsed time to handle fast-float:arm-android: 1.03 ms
 Installing 18/60 libvpx:arm-android@1.16.0#3...
 libvpx:arm-android@1.16.0#3 package ABI: faca8fee37867b406a02c7ac380553cda76a3072a6ff00000287ff6011f1b230
-Elapsed time to handle libvpx:arm-android: 720 us
+Elapsed time to handle libvpx:arm-android: 1.08 ms
 Installing 19/60 opus:arm-android@1.6.1...
 opus:arm-android@1.6.1 package ABI: 7e80055d77d5cb70b7101f46f2d7034b57d03bc2901e8fb58abeb0fdef381b11
-Elapsed time to handle opus:arm-android: 689 us
+Elapsed time to handle opus:arm-android: 1.03 ms
 Installing 20/60 vcpkg-tool-meson:x64-linux@1.9.0#10...
 vcpkg-tool-meson:x64-linux@1.9.0#10 package ABI: 5dbd1c9fb000a9842a3edbbe16a16dd0b97af5c3e74f74364d7d39a87d86a0b8
-Elapsed time to handle vcpkg-tool-meson:x64-linux: 687 us
+Elapsed time to handle vcpkg-tool-meson:x64-linux: 869 us
 Installing 21/60 dav1d:arm-android@1.5.4...
 dav1d:arm-android@1.5.4 package ABI: c191d63bbfbefb04a6100fb193100ff9b85457e26273edacfd49fc5ee3286440
-Elapsed time to handle dav1d:arm-android: 793 us
+Elapsed time to handle dav1d:arm-android: 1.03 ms
 Installing 22/60 pkgconf:x64-linux@3.0.3#1...
 pkgconf:x64-linux@3.0.3#1 package ABI: d98267ee88e182ffc14a8d81d0d3b49598e987d0bb8de26e64a43b98412629d5
-Elapsed time to handle pkgconf:x64-linux: 963 us
+Elapsed time to handle pkgconf:x64-linux: 1.2 ms
 Installing 23/60 vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03...
 vcpkg-pkgconfig-get-modules:x64-linux@2024-04-03 package ABI: 931da54cec0a30b0d6e1fb35d51343879924f5cb6dec96fb501a5e6f22150af9
-Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-linux: 637 us
+Elapsed time to handle vcpkg-pkgconfig-get-modules:x64-linux: 765 us
 Installing 24/60 ffmpeg-bin2c:x64-linux@9.1...
 ffmpeg-bin2c:x64-linux@9.1 package ABI: 88b85a2de8440eb879a886ab3cf85c09ae4434b6c53d2eff401bb97a922c65c6
-Elapsed time to handle ffmpeg-bin2c:x64-linux: 649 us
+Elapsed time to handle ffmpeg-bin2c:x64-linux: 850 us
 Installing 25/60 ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm-android@9.1...
 ffmpeg[avcodec,avformat,core,dav1d,ladybird-components,opus,swresample,vpx,zlib]:arm-android@9.1 package ABI: 6387cb997f4341907a5dac9d7e007ca7dd4caa7e9a10be30501cc1fb1bf4ccbc
-Elapsed time to handle ffmpeg:arm-android: 2.62 ms
+Elapsed time to handle ffmpeg:arm-android: 4.23 ms
 Installing 26/60 vcpkg-make:x64-linux@2026-12-07...
 vcpkg-make:x64-linux@2026-12-07 package ABI: 6614aad73007e568e07705dd360f7e7092f95844d327d4f6d369d234264ddb39
-Elapsed time to handle vcpkg-make:x64-linux: 778 us
+Elapsed time to handle vcpkg-make:x64-linux: 1.1 ms
 Installing 27/60 icu[core,tools]:x64-linux@78.3#4...
 icu[core,tools]:x64-linux@78.3#4 package ABI: ff853e800f9150ca3cc5011b7bc3d632826511149e973f1e95236f178681b6f8
-Elapsed time to handle icu:x64-linux: 3 ms
+Elapsed time to handle icu:x64-linux: 5.66 ms
 Installing 28/60 icu:arm-android@78.3#4...
 icu:arm-android@78.3#4 package ABI: 623927e40d20236a77e6b1bd43c56c3de19b9f9c595209d78724b3be97476cfb
-Elapsed time to handle icu:arm-android: 3.27 ms
+Elapsed time to handle icu:arm-android: 5.46 ms
 Installing 29/60 libpng:arm-android@1.6.59...
 libpng:arm-android@1.6.59 package ABI: 1f79ff45eb80a4703d19a144332f70495e422296a92453f1014a33e126095487
-Elapsed time to handle libpng:arm-android: 1.03 ms
+Elapsed time to handle libpng:arm-android: 1.51 ms
 Installing 30/60 bzip2[core,tool]:arm-android@1.0.8#6...
 bzip2[core,tool]:arm-android@1.0.8#6 package ABI: 2baf4c92e8106bc4634b58558015f50f0b19db73da82728125abf7404e84e39f
-Elapsed time to handle bzip2:arm-android: 1.02 ms
+Elapsed time to handle bzip2:arm-android: 1.59 ms
 Installing 31/60 freetype[brotli,bzip2,core,png,zlib]:arm-android@2.13.3...
 freetype[brotli,bzip2,core,png,zlib]:arm-android@2.13.3 package ABI: 0ef61c20c5512c33c0da9347e1877932d42f815dc69cf1435605df39ab534831
-Elapsed time to handle freetype:arm-android: 1.81 ms
+Elapsed time to handle freetype:arm-android: 2.63 ms
 Installing 32/60 harfbuzz[core,freetype,icu]:arm-android@10.2.0...
 harfbuzz[core,freetype,icu]:arm-android@10.2.0 package ABI: 339512c7c59f11774eb62a8ec1f043fb6fb90b02b700f2d6e0cbf65534512ec3
-Elapsed time to handle harfbuzz:arm-android: 1.55 ms
+Elapsed time to handle harfbuzz:arm-android: 2.16 ms
 Installing 33/60 libspng:arm-android@0.7.4#1...
 libspng:arm-android@0.7.4#1 package ABI: 2163b6baa895fcda9fb3c46fd0b7c9935c9707ca53f2395316bd2fda06b31449
-Elapsed time to handle libspng:arm-android: 1.07 ms
+Elapsed time to handle libspng:arm-android: 1.54 ms
 Installing 34/60 libjpeg-turbo:arm-android@3.2.1...
 libjpeg-turbo:arm-android@3.2.1 package ABI: 55b0a307efe112a1d7b5f5686faa453ef06a21292c657ff4baaca1e0bd23c543
-Elapsed time to handle libjpeg-turbo:arm-android: 1.06 ms
+Elapsed time to handle libjpeg-turbo:arm-android: 1.6 ms
 Installing 35/60 libyuv:arm-android@1916...
 libyuv:arm-android@1916 package ABI: d1a89ff89f898cba8d47468328892ea604ce4375d7ceaa251423b06f6db386cb
-Elapsed time to handle libyuv:arm-android: 1.21 ms
+Elapsed time to handle libyuv:arm-android: 1.82 ms
 Installing 36/60 libavif[core,dav1d]:arm-android@1.4.2#1...
 libavif[core,dav1d]:arm-android@1.4.2#1 package ABI: 3e2f44ee33473784ad7ca8ca6a3f5079d1a5648783d982f9866416ae0e5f47c3
-Elapsed time to handle libavif:arm-android: 1.19 ms
+Elapsed time to handle libavif:arm-android: 1.67 ms
 Installing 37/60 libiconv:arm-android@1.19.1...
 libiconv:arm-android@1.19.1 package ABI: 024d1b92532a3a17cc955aae02ab9211be1c40c5c4430b88a1f7a0587950e9cc
-Elapsed time to handle libiconv:arm-android: 1 ms
+Elapsed time to handle libiconv:arm-android: 1.46 ms
 Installing 38/60 libunistring:arm-android@1.2#4...
 libunistring:arm-android@1.2#4 package ABI: 10275e312d5086c8babc0828730d40c4a5557f026ec8dd878ffe00c490568c10
-Elapsed time to handle libunistring:arm-android: 1.45 ms
+Elapsed time to handle libunistring:arm-android: 1.72 ms
 Installing 39/60 libidn2:arm-android@2.3.7#3...
 libidn2:arm-android@2.3.7#3 package ABI: f43b1c97873385fb7481f239c019ed6079715976f061ac2396d965d6ce9ad111
-Elapsed time to handle libidn2:arm-android: 1.17 ms
+Elapsed time to handle libidn2:arm-android: 1.61 ms
 Installing 40/60 libpsl[core,libidn2]:arm-android@0.23.3#1...
 libpsl[core,libidn2]:arm-android@0.23.3#1 package ABI: f4b2258f3095a8e17c8d24b7fdea3b337c3e09162fefad6832da5e7788948283
-Elapsed time to handle libpsl:arm-android: 1.11 ms
+Elapsed time to handle libpsl:arm-android: 1.75 ms
 Installing 41/60 liblzma:arm-android@5.8.5...
 liblzma:arm-android@5.8.5 package ABI: 05d2e6cae95a7f7e08f5c1701c15237aab0be2f1d589a9a3e278a8912e76c651
-Elapsed time to handle liblzma:arm-android: 1.4 ms
+Elapsed time to handle liblzma:arm-android: 1.96 ms
 Installing 42/60 tiff[core,jpeg,lzma,zip,zstd]:arm-android@4.7.2...
 tiff[core,jpeg,lzma,zip,zstd]:arm-android@4.7.2 package ABI: 6f43b6b345a0e85629bd0e6f1d7bb332d64cc7bb6a86e2ee00b2e6085bfbe349
-Elapsed time to handle tiff:arm-android: 1.67 ms
+Elapsed time to handle tiff:arm-android: 2.03 ms
 Installing 43/60 giflib:arm-android@6.1.3...
 giflib:arm-android@6.1.3 package ABI: 8a4308176306adc5931bf4020ef7e1d50635a92f9e7c7093776d0a363ede00e7
-Elapsed time to handle giflib:arm-android: 1.17 ms
+Elapsed time to handle giflib:arm-android: 1.55 ms
 Installing 44/60 libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm-android@1.6.0#3...
 libwebp[anim,core,img2webp,libwebpmux,mux,nearlossless,simd]:arm-android@1.6.0#3 package ABI: db4a4cda0008d29842d1e670239be8fdb7aec44a33848d1f56de3c770dc72872
-Elapsed time to handle libwebp:arm-android: 1.66 ms
+Elapsed time to handle libwebp:arm-android: 2.54 ms
 Installing 45/60 llvm-libc:arm-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0...
 llvm-libc:arm-android@e54169423e7ee5d8b41c2f1b6f7a59000c901ee0 package ABI: 760907418a75e119e2b9d99b087537d941399b5a2178dbddb5926fe5105f5819
-Elapsed time to handle llvm-libc:arm-android: 28.4 ms
+Elapsed time to handle llvm-libc:arm-android: 52.9 ms
 Installing 46/60 pdfjs:arm-android@6.5.438...
 pdfjs:arm-android@6.5.438 package ABI: 015eb76a2574f8cd6b6c8950588de78f2185ce6b58cc3dc10234efc3c7708092
-Elapsed time to handle pdfjs:arm-android: 4.47 ms
+Elapsed time to handle pdfjs:arm-android: 6.25 ms
 Installing 47/60 sdl3:arm-android@3.4.20...
 sdl3:arm-android@3.4.20 package ABI: f2939041caec9a780ef77e05f7366273b83722f7b1b621aa9ff1e21b58f60eea
-Elapsed time to handle sdl3:arm-android: 4.33 ms
+Elapsed time to handle sdl3:arm-android: 5.53 ms
 Installing 48/60 simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm-android@5.1.1...
 simdjson[core,deprecated,exceptions,threads,utf8-validation]:arm-android@5.1.1 package ABI: 1d60563cc509b7a0a210142f292ab30bbac64a0cb4233d09bbac101921053bdb
-Elapsed time to handle simdjson:arm-android: 3.77 ms
+Elapsed time to handle simdjson:arm-android: 5.12 ms
 Installing 49/60 simdutf:arm-android@9.5.0...
 simdutf:arm-android@9.5.0 package ABI: 769fda29abbcab67239c625c477bf263e60a4b53231d26516bf6eed3075dc7d7
-Elapsed time to handle simdutf:arm-android: 3.95 ms
+Elapsed time to handle simdutf:arm-android: 5.4 ms
 Installing 50/60 vulkan-memory-allocator:arm-android@3.5.0...
 vulkan-memory-allocator:arm-android@3.5.0 package ABI: dc87b989543bb4712020f5cd692239fd3795b84fbf4ae827a9479c22d584197e
-Elapsed time to handle vulkan-memory-allocator:arm-android: 3.3 ms
+Elapsed time to handle vulkan-memory-allocator:arm-android: 4.37 ms
 Installing 51/60 vulkan-headers:arm-android@1.4.363.0...
 vulkan-headers:arm-android@1.4.363.0 package ABI: 95c460f328a3652f5652427f9d5f6501540623421c3ec39742f3dd13cdacc603
-Elapsed time to handle vulkan-headers:arm-android: 4.38 ms
+Elapsed time to handle vulkan-headers:arm-android: 6.54 ms
 Installing 52/60 vcpkg-tool-gn:x64-linux@2025-08-05#1...
 vcpkg-tool-gn:x64-linux@2025-08-05#1 package ABI: f94e54b70308f7e15afe7cfa81fa86c023d5e3e9a01df54be69628aea408758a
-Elapsed time to handle vcpkg-tool-gn:x64-linux: 1.49 ms
+Elapsed time to handle vcpkg-tool-gn:x64-linux: 1.69 ms
 Installing 53/60 vcpkg-gn:x64-linux@2025-08-05...
 vcpkg-gn:x64-linux@2025-08-05 package ABI: 06edc7ce6b1bb39c3751dabdacc7d462d3e4160f698a5b83354111fe92597e3e
-Elapsed time to handle vcpkg-gn:x64-linux: 1.22 ms
+Elapsed time to handle vcpkg-gn:x64-linux: 1.6 ms
 Installing 54/60 expat:arm-android@2.11.0...
 expat:arm-android@2.11.0 package ABI: 7cb4e109cbf5efc3ab91627d04d146e117a2f55ed615095cf610b896c168a06b
-Elapsed time to handle expat:arm-android: 4.23 ms
+Elapsed time to handle expat:arm-android: 5.04 ms
 Installing 55/60 abseil:arm-android@20260107.1#4...
 abseil:arm-android@20260107.1#4 package ABI: eac24c543be2b8c539a7c4a836577f9329be0e6aa5697edad34cfaa80fc98d26
-Elapsed time to handle abseil:arm-android: 9.91 ms
+Elapsed time to handle abseil:arm-android: 17.6 ms
 Installing 56/60 skia[core,freetype,harfbuzz,icu,vulkan]:arm-android@148#3...
 skia[core,freetype,harfbuzz,icu,vulkan]:arm-android@148#3 package ABI: a725288293f5f2894108ed466f6f1dce1c6e937adae9a6c28fcf21a936a55e00
-Elapsed time to handle skia:arm-android: 23.1 ms
+Elapsed time to handle skia:arm-android: 39.9 ms
 Installing 57/60 sqlite3[core,json1]:arm-android@3.54.1...
 sqlite3[core,json1]:arm-android@3.54.1 package ABI: e8331672b580dcfa6e882e2954ca0ebc0bd6eb039c483cb7907b6e1a44116df3
-Elapsed time to handle sqlite3:arm-android: 5.13 ms
+Elapsed time to handle sqlite3:arm-android: 6.69 ms
 Installing 58/60 vulkan:arm-android@2023-12-17...
 vulkan:arm-android@2023-12-17 package ABI: 95a0e4cb10bce18eedb1988c4e73a3d872bf9cd9378a58128ff833b4750f0fef
-Elapsed time to handle vulkan:arm-android: 5.71 ms
+Elapsed time to handle vulkan:arm-android: 6.08 ms
 Installing 59/60 wuffs:arm-android@0.3.5...
 wuffs:arm-android@0.3.5 package ABI: cb1419815056ff941b50ad24404c3be0f2f262144f4a5d8c7f5166e4c4b5b6cc
-Elapsed time to handle wuffs:arm-android: 4.93 ms
+Elapsed time to handle wuffs:arm-android: 6.19 ms
 Installing 60/60 zmij:arm-android@1.2#3...
 zmij:arm-android@1.2#3 package ABI: 4af0d4485f4da932595c601e1cc1f5081807b4aa1920ef726595766d7d8632d0
-Elapsed time to handle zmij:arm-android: 5.01 ms
+Elapsed time to handle zmij:arm-android: 6.7 ms
 Installed contents are licensed to you by owners. Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
 Some packages did not declare an SPDX license. Check the `copyright` file for each package for more information about their licensing.
 Packages installed in this vcpkg installation declare the following licenses:
@@ -313,7 +313,7 @@ bzip2-1.0.6
 curl
 libpng-2.0
 libtiff
-All requested installations completed successfully in: 165 ms
+All requested installations completed successfully in: 257 ms
 -- Running vcpkg install - done
 -- The C compiler identification is Clang 20.0.0
 -- The CXX compiler identification is Clang 20.0.0
@@ -403,8 +403,8 @@ CMake Warning in CMakeLists.txt:
   been specified
 
 
--- Configuring done (10.1s)
--- Generating done (0.4s)
+-- Configuring done (10.7s)
+-- Generating done (0.5s)
 -- Build files have been written to: /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a
 + cmake_status=0
 + set +x
@@ -414,195 +414,195 @@ ladybird-android: cmake exited 0
 + ninja -C /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a ladybird ladybird_launcher AudioServer CameraServer Compositor Hub ImageDecoder MediaServer RequestServer SystemProbe VideoDecoderServer WebContent WebRTCClient
 ninja: Entering directory `/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a'
 [1/2618] Building CXX object AK/CMakeFiles/AK.dir/ByteStringImpl.cpp.o
-[2/2618] Building CXX object AK/CMakeFiles/AK.dir/Assertions.cpp.o
-[3/2618] Building CXX object AK/CMakeFiles/AK.dir/ByteString.cpp.o
+[2/2618] Building CXX object AK/CMakeFiles/AK.dir/ByteString.cpp.o
+[3/2618] Building CXX object AK/CMakeFiles/AK.dir/Assertions.cpp.o
 [4/2618] Building CXX object AK/CMakeFiles/AK.dir/CircularBuffer.cpp.o
-[5/2618] Building CXX object AK/CMakeFiles/AK.dir/Demangle.cpp.o
-[6/2618] Building CXX object AK/CMakeFiles/AK.dir/Error.cpp.o
-[7/2618] Building CXX object AK/CMakeFiles/AK.dir/Base64.cpp.o
+[5/2618] Building CXX object AK/CMakeFiles/AK.dir/Base64.cpp.o
+[6/2618] Building CXX object AK/CMakeFiles/AK.dir/Demangle.cpp.o
+[7/2618] Building CXX object AK/CMakeFiles/AK.dir/Error.cpp.o
 [8/2618] Building CXX object AK/CMakeFiles/AK.dir/Hex.cpp.o
 [9/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonArray.cpp.o
 [10/2618] Building CXX object AK/CMakeFiles/AK.dir/FFIHelpers.cpp.o
-[11/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonObject.cpp.o
-[12/2618] Building CXX object AK/CMakeFiles/AK.dir/Format.cpp.o
-[13/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonParser.cpp.o
-[14/2618] Building CXX object AK/CMakeFiles/AK.dir/MemoryStream.cpp.o
-[15/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonValue.cpp.o
-[16/2618] Building CXX object AK/CMakeFiles/AK.dir/OptionParser.cpp.o
-[17/2618] Building CXX object AK/CMakeFiles/AK.dir/StackInfo.cpp.o
-[18/2618] Building CXX object AK/CMakeFiles/AK.dir/NumberFormat.cpp.o
+[11/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonParser.cpp.o
+[12/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonObject.cpp.o
+[13/2618] Building CXX object AK/CMakeFiles/AK.dir/Format.cpp.o
+[14/2618] Building CXX object AK/CMakeFiles/AK.dir/JsonValue.cpp.o
+[15/2618] Building CXX object AK/CMakeFiles/AK.dir/MemoryStream.cpp.o
+[16/2618] Building CXX object AK/CMakeFiles/AK.dir/NumberFormat.cpp.o
+[17/2618] Building CXX object AK/CMakeFiles/AK.dir/OptionParser.cpp.o
+[18/2618] Building CXX object AK/CMakeFiles/AK.dir/StackInfo.cpp.o
 [19/2618] Building CXX object AK/CMakeFiles/AK.dir/Random.cpp.o
 [20/2618] Building CXX object AK/CMakeFiles/AK.dir/StackUnwinder.cpp.o
 [21/2618] Building CXX object AK/CMakeFiles/AK.dir/Stream.cpp.o
 [22/2618] Building CXX object AK/CMakeFiles/AK.dir/StringBase.cpp.o
-[23/2618] Building CXX object AK/CMakeFiles/AK.dir/String.cpp.o
-[24/2618] Building CXX object AK/CMakeFiles/AK.dir/StringBuilder.cpp.o
+[23/2618] Building CXX object AK/CMakeFiles/AK.dir/StringBuilder.cpp.o
+[24/2618] Building CXX object AK/CMakeFiles/AK.dir/String.cpp.o
 [25/2618] Building CXX object AK/CMakeFiles/AK.dir/StringUtils.cpp.o
-[26/2618] Building CXX object AK/CMakeFiles/AK.dir/ThreadID.cpp.o
-[27/2618] Building CXX object AK/CMakeFiles/AK.dir/StringView.cpp.o
+[26/2618] Building CXX object AK/CMakeFiles/AK.dir/StringView.cpp.o
+[27/2618] Building CXX object AK/CMakeFiles/AK.dir/ThreadID.cpp.o
 [28/2618] Building CXX object AK/CMakeFiles/AK.dir/Time.cpp.o
 [29/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16FlyString.cpp.o
-[30/2618] Building CXX object AK/CMakeFiles/AK.dir/MathFunctions.cpp.o
-[31/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16String.cpp.o
+[30/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16String.cpp.o
+[31/2618] Building CXX object AK/CMakeFiles/AK.dir/MathFunctions.cpp.o
 [32/2618] Building CXX object AK/CMakeFiles/AK.dir/StringConversions.cpp.o
-[33/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16StringBuilder.cpp.o
-[34/2618] Building CXX object AK/CMakeFiles/AK.dir/kmalloc.cpp.o
+[33/2618] Building CXX object AK/CMakeFiles/AK.dir/kmalloc.cpp.o
+[34/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16StringBuilder.cpp.o
 [35/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16StringData.cpp.o
 [36/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf8View.cpp.o
 [37/2618] Building CXX object AK/CMakeFiles/AK.dir/LexicalPath.cpp.o
-[38/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/libtextcodec_rust_init.dir/libtextcodec_rust_init.cpp.o
-[39/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/libunicode_rust_init.dir/libunicode_rust_init.cpp.o
+[38/2618] Building CXX object AK/CMakeFiles/AK.dir/MutexPOSIX.cpp.o
+[39/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/libtextcodec_rust_init.dir/libtextcodec_rust_init.cpp.o
 [40/2618] Building CXX object Libraries/LibRegex/CMakeFiles/libregex_rust_init.dir/libregex_rust_init.cpp.o
 [41/2618] Building C object CMakeFiles/lagom-openssl.dir/lagom-openssl.c.o
-[42/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16View.cpp.o
+[42/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/libunicode_rust_init.dir/libunicode_rust_init.cpp.o
 [43/2618] Building CXX object Libraries/LibURL/CMakeFiles/liburl_rust_init.dir/liburl_rust_init.cpp.o
-[44/2618] Building CXX object AK/CMakeFiles/AK.dir/MutexPOSIX.cpp.o
-[45/2618] Linking C shared library lib/liblagom-openssl.so
-[46/2618] Building CXX object AK/CMakeFiles/AK.dir/RWLockPOSIX.cpp.o
-[47/2618] Building CXX object AK/CMakeFiles/AK.dir/ConditionVariablePOSIX.cpp.o
-[48/2618] Linking CXX shared library lib/liblagom-ak.so
-[49/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/OpenSSLRandom.cpp.o
-[50/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Authentication/HMAC.cpp.o
-[51/2618] Building CXX object Libraries/LibIPC/CMakeFiles/libipc_rust_init.dir/libipc_rust_init.cpp.o
-[52/2618] Generating Cookie/CookieCodecs.h, Cookie/CookieCodecs.cpp
-[53/2618] Generating PointCodecs.h, PointCodecs.cpp
-[54/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Hash/Hash.cpp.o
+[44/2618] Building CXX object AK/CMakeFiles/AK.dir/Utf16View.cpp.o
+[45/2618] Building CXX object AK/CMakeFiles/AK.dir/RWLockPOSIX.cpp.o
+[46/2618] Building CXX object AK/CMakeFiles/AK.dir/ConditionVariablePOSIX.cpp.o
+[47/2618] Linking CXX shared library lib/liblagom-ak.so
+[48/2618] Linking C shared library lib/liblagom-openssl.so
+[49/2618] Generating Cookie/CookieCodecs.h, Cookie/CookieCodecs.cpp
+[50/2618] Building CXX object Libraries/LibIPC/CMakeFiles/libipc_rust_init.dir/libipc_rust_init.cpp.o
+[51/2618] Generating PointCodecs.h, PointCodecs.cpp
+[52/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Hash/Hash.cpp.o
+[53/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/OpenSSLRandom.cpp.o
+[54/2618] Generating SizeCodecs.h, SizeCodecs.cpp
 [55/2618] Generating RectCodecs.h, RectCodecs.cpp
-[56/2618] Generating SizeCodecs.h, SizeCodecs.cpp
-[57/2618] Generating AudioClientEndpoint.h, AudioClientEndpoint.cpp
+[56/2618] Generating AudioClientEndpoint.h, AudioClientEndpoint.cpp
+[57/2618] Building CXX object Libraries/LibCrypto/CMakeFiles/LibCrypto.dir/Authentication/HMAC.cpp.o
 [58/2618] Generating AudioServerEndpoint.h, AudioServerEndpoint.cpp
 [59/2618] Linking CXX shared library lib/liblagom-crypto.so
-[60/2618] Generating ../../Services/AudioServer/AudioServerControlEndpoint.h, ../../Services/AudioServer/AudioServerControlEndpoint.cpp
-[61/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/libhttp_rust_init.dir/libhttp_rust_init.cpp.o
-[62/2618] Generating ../../Services/AudioServer/AudioServerControlClientEndpoint.h, ../../Services/AudioServer/AudioServerControlClientEndpoint.cpp
+[60/2618] Building CXX object Libraries/LibHTTP/CMakeFiles/libhttp_rust_init.dir/libhttp_rust_init.cpp.o
+[61/2618] Generating ../../Services/AudioServer/AudioServerControlClientEndpoint.h, ../../Services/AudioServer/AudioServerControlClientEndpoint.cpp
+[62/2618] Generating ../../Services/AudioServer/AudioServerControlEndpoint.h, ../../Services/AudioServer/AudioServerControlEndpoint.cpp
 [63/2618] Generating ../../Services/RequestServer/RequestServerControlClientEndpoint.h, ../../Services/RequestServer/RequestServerControlClientEndpoint.cpp
-[64/2618] Generating ../../Services/RequestServer/RequestServerControlEndpoint.h, ../../Services/RequestServer/RequestServerControlEndpoint.cpp
-[65/2618] Generating ../../Services/RequestServer/RequestClientEndpoint.h, ../../Services/RequestServer/RequestClientEndpoint.cpp
-[66/2618] Generating ../../Services/RequestServer/RequestServerEndpoint.h, ../../Services/RequestServer/RequestServerEndpoint.cpp
-[67/2618] Building CXX object Libraries/LibGfx/CMakeFiles/libgfx_rust_init.dir/libgfx_rust_init.cpp.o
+[64/2618] Generating ../../Services/RequestServer/RequestClientEndpoint.h, ../../Services/RequestServer/RequestClientEndpoint.cpp
+[65/2618] Generating ../../Services/RequestServer/RequestServerEndpoint.h, ../../Services/RequestServer/RequestServerEndpoint.cpp
+[66/2618] Building CXX object Libraries/LibGfx/CMakeFiles/libgfx_rust_init.dir/libgfx_rust_init.cpp.o
+[67/2618] Generating ../../Services/RequestServer/RequestServerControlEndpoint.h, ../../Services/RequestServer/RequestServerControlEndpoint.cpp
 [68/2618] Generating VideoDecoderClientEndpoint.h, VideoDecoderClientEndpoint.cpp
 [69/2618] Generating VideoDecoderServerEndpoint.h, VideoDecoderServerEndpoint.cpp
 [70/2618] Generating ../../Services/VideoDecoderServer/VideoDecoderServerControlClientEndpoint.h, ../../Services/VideoDecoderServer/VideoDecoderServerControlClientEndpoint.cpp
-[71/2618] Generating HSTSPreloadData.h, HSTSPreloadData.cpp
-[72/2618] Generating ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.h, ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.cpp
-[73/2618] Generating CSS/GeneratedCSSNumericFactoryMethods.idl
-[74/2618] Generating VideoPresentation/VideoPresentationClientEndpoint.h, VideoPresentation/VideoPresentationClientEndpoint.cpp
-[75/2618] Generating CSS/PseudoElement.h
-[76/2618] Generating VideoPresentation/VideoPresentationServerEndpoint.h, VideoPresentation/VideoPresentationServerEndpoint.cpp
+[71/2618] Generating ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.h, ../../Services/VideoDecoderServer/VideoDecoderServerControlEndpoint.cpp
+[72/2618] Generating CSS/GeneratedCSSNumericFactoryMethods.idl
+[73/2618] Generating VideoPresentation/VideoPresentationClientEndpoint.h, VideoPresentation/VideoPresentationClientEndpoint.cpp
+[74/2618] Generating VideoPresentation/VideoPresentationServerEndpoint.h, VideoPresentation/VideoPresentationServerEndpoint.cpp
+[75/2618] Generating HSTSPreloadData.h, HSTSPreloadData.cpp
+[76/2618] Generating CSS/PseudoElement.h
 [77/2618] Generating CSS/PropertyList.h, CSS/PropertyList.cpp
 [78/2618] Generating ContentSecurityPolicy/RemoteViolationDirectiveCodecs.h, ContentSecurityPolicy/RemoteViolationDirectiveCodecs.cpp
-[79/2618] Generating Fetch/Engine/NetworkActivityCodecs.h, Fetch/Engine/NetworkActivityCodecs.cpp
-[80/2618] Generating HTML/NavigationResponseCodecs.h, HTML/NavigationResponseCodecs.cpp
-[81/2618] Generating MixedContent/ProhibitsMixedSecurityContextsCodecs.h, MixedContent/ProhibitsMixedSecurityContextsCodecs.cpp
-[82/2618] Generating Page/AsyncScrollNodeStableIDCodecs.h, Page/AsyncScrollNodeStableIDCodecs.cpp
+[79/2618] Generating HTML/NavigationResponseCodecs.h, HTML/NavigationResponseCodecs.cpp
+[80/2618] Generating Fetch/Engine/NetworkActivityCodecs.h, Fetch/Engine/NetworkActivityCodecs.cpp
+[81/2618] Generating Page/AsyncScrollNodeStableIDCodecs.h, Page/AsyncScrollNodeStableIDCodecs.cpp
+[82/2618] Generating MixedContent/ProhibitsMixedSecurityContextsCodecs.h, MixedContent/ProhibitsMixedSecurityContextsCodecs.cpp
 [83/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/Feature.cpp.o
 [84/2618] Generating Page/InputEventCodecs.h, Page/InputEventCodecs.cpp
-[85/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/ProcessFeatures.cpp.o
+[85/2618] Generating Page/InputRoutingDecisionCodecs.h, Page/InputRoutingDecisionCodecs.cpp
 [86/2618] Generating Page/InputTraceCodecs.h, Page/InputTraceCodecs.cpp
-[87/2618] Generating Page/InputRoutingDecisionCodecs.h, Page/InputRoutingDecisionCodecs.cpp
-[88/2618] Generating PixelUnitsCodecs.h, PixelUnitsCodecs.cpp
-[89/2618] Generating ServiceWorker/ServiceWorkerTypesCodecs.h, ServiceWorker/ServiceWorkerTypesCodecs.cpp
-[90/2618] Generating Page/TextEditingCommandCodecs.h, Page/TextEditingCommandCodecs.cpp
-[91/2618] Generating UIEvents/MouseButtonCodecs.h, UIEvents/MouseButtonCodecs.cpp
-[92/2618] Generating ServiceWorker/CacheStorageTypesCodecs.h, ServiceWorker/CacheStorageTypesCodecs.cpp
+[87/2618] Generating PixelUnitsCodecs.h, PixelUnitsCodecs.cpp
+[88/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/ProcessFeatures.cpp.o
+[89/2618] Generating Page/TextEditingCommandCodecs.h, Page/TextEditingCommandCodecs.cpp
+[90/2618] Generating ServiceWorker/CacheStorageTypesCodecs.h, ServiceWorker/CacheStorageTypesCodecs.cpp
+[91/2618] Generating ServiceWorker/ServiceWorkerTypesCodecs.h, ServiceWorker/ServiceWorkerTypesCodecs.cpp
+[92/2618] Generating UIEvents/MouseButtonCodecs.h, UIEvents/MouseButtonCodecs.cpp
 [93/2618] Generating UIEvents/KeyCodeCodecs.h, UIEvents/KeyCodeCodecs.cpp
-[94/2618] Generating WebView/AccessibilityNodeDataCodecs.h, WebView/AccessibilityNodeDataCodecs.cpp
+[94/2618] Generating WebView/DictionaryLookupCodecs.h, WebView/DictionaryLookupCodecs.cpp
 [95/2618] Generating UpgradeInsecureRequests/InsecureRequestsPolicyCodecs.h, UpgradeInsecureRequests/InsecureRequestsPolicyCodecs.cpp
-[96/2618] Generating WebView/DictionaryLookupCodecs.h, WebView/DictionaryLookupCodecs.cpp
+[96/2618] Generating WebView/AccessibilityNodeDataCodecs.h, WebView/AccessibilityNodeDataCodecs.cpp
 [97/2618] Generating WebDriver/BiDiCodecs.h, WebDriver/BiDiCodecs.cpp
 [98/2618] Generating WebExtensions/ContentScriptsCodecs.h, WebExtensions/ContentScriptsCodecs.cpp
-[99/2618] Generating ../../Services/WebContent/WebContentTestServerEndpoint.h, ../../Services/WebContent/WebContentTestServerEndpoint.cpp
-[100/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/SystemFacts.cpp.o
-[101/2618] Generating ../../Services/WebContent/WebContentServerEndpoint.h, ../../Services/WebContent/WebContentServerEndpoint.cpp
-[102/2618] Generating ../../Services/WebContent/WebContentTestClientEndpoint.h, ../../Services/WebContent/WebContentTestClientEndpoint.cpp
-[103/2618] Generating ../../Services/WebDriver/WebDriverBrowserClientEndpoint.h, ../../Services/WebDriver/WebDriverBrowserClientEndpoint.cpp
-[104/2618] Linking CXX shared library lib/liblagom-platformfeatures.so
-[105/2618] Generating ../../Services/WebContent/WebContentClientEndpoint.h, ../../Services/WebContent/WebContentClientEndpoint.cpp
-[106/2618] Generating ../../Services/WebDriver/WebDriverBrowserServerEndpoint.h, ../../Services/WebDriver/WebDriverBrowserServerEndpoint.cpp
-[107/2618] Generating ../../Services/WebContent/WebUIServerEndpoint.h, ../../Services/WebContent/WebUIServerEndpoint.cpp
-[108/2618] Generating ../../Services/WebContent/WebUIClientEndpoint.h, ../../Services/WebContent/WebUIClientEndpoint.cpp
-[109/2618] Generating ../../Services/WebContent/WebWorkerClientEndpoint.h, ../../Services/WebContent/WebWorkerClientEndpoint.cpp
-[110/2618] Generating ../../Services/WebContent/WebWorkerServerEndpoint.h, ../../Services/WebContent/WebWorkerServerEndpoint.cpp
+[99/2618] Generating ../../Services/WebContent/WebContentTestClientEndpoint.h, ../../Services/WebContent/WebContentTestClientEndpoint.cpp
+[100/2618] Generating ../../Services/WebContent/WebContentServerEndpoint.h, ../../Services/WebContent/WebContentServerEndpoint.cpp
+[101/2618] Generating ../../Services/WebContent/WebContentClientEndpoint.h, ../../Services/WebContent/WebContentClientEndpoint.cpp
+[102/2618] Generating ../../Services/WebContent/WebContentTestServerEndpoint.h, ../../Services/WebContent/WebContentTestServerEndpoint.cpp
+[103/2618] Generating ../../Services/WebDriver/WebDriverBrowserServerEndpoint.h, ../../Services/WebDriver/WebDriverBrowserServerEndpoint.cpp
+[104/2618] Generating ../../Services/WebDriver/WebDriverBrowserClientEndpoint.h, ../../Services/WebDriver/WebDriverBrowserClientEndpoint.cpp
+[105/2618] Building CXX object Libraries/LibPlatformFeatures/CMakeFiles/LibPlatformFeatures.dir/SystemFacts.cpp.o
+[106/2618] Generating ../../Services/WebContent/WebUIClientEndpoint.h, ../../Services/WebContent/WebUIClientEndpoint.cpp
+[107/2618] Linking CXX shared library lib/liblagom-platformfeatures.so
+[108/2618] Generating ../../Services/WebContent/WebUIServerEndpoint.h, ../../Services/WebContent/WebUIServerEndpoint.cpp
+[109/2618] Generating ../../Services/WebContent/WebWorkerServerEndpoint.h, ../../Services/WebContent/WebWorkerServerEndpoint.cpp
+[110/2618] Generating ../../Services/WebContent/WebWorkerClientEndpoint.h, ../../Services/WebContent/WebWorkerClientEndpoint.cpp
 [111/2618] Generating ../../Services/ImageDecoder/ImageDecoderClientEndpoint.h, ../../Services/ImageDecoder/ImageDecoderClientEndpoint.cpp
-[112/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlEndpoint.cpp
-[113/2618] Generating ../../Services/ImageDecoder/ImageDecoderServerEndpoint.h, ../../Services/ImageDecoder/ImageDecoderServerEndpoint.cpp
-[114/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.cpp
+[112/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlClientEndpoint.cpp
+[113/2618] Generating ../../Services/ImageDecoder/ImageDecoderControlEndpoint.h, ../../Services/ImageDecoder/ImageDecoderControlEndpoint.cpp
+[114/2618] Generating ../../Services/ImageDecoder/ImageDecoderServerEndpoint.h, ../../Services/ImageDecoder/ImageDecoderServerEndpoint.cpp
 [115/2618] Generating CameraServerEndpoint.h, CameraServerEndpoint.cpp
-[116/2618] Generating ../../Services/CameraServer/CameraServerControlEndpoint.h, ../../Services/CameraServer/CameraServerControlEndpoint.cpp
-[117/2618] Generating CameraClientEndpoint.h, CameraClientEndpoint.cpp
-[118/2618] Generating ../../Services/CameraServer/CameraServerControlClientEndpoint.h, ../../Services/CameraServer/CameraServerControlClientEndpoint.cpp
-[119/2618] Generating ../../Services/MediaServer/MediaClientEndpoint.h, ../../Services/MediaServer/MediaClientEndpoint.cpp
-[120/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/libwebcommon_rust_init.dir/libwebcommon_rust_init.cpp.o
-[121/2618] Generating ../../Services/MediaServer/MediaServerEndpoint.h, ../../Services/MediaServer/MediaServerEndpoint.cpp
-[122/2618] Generating ServiceWorker/ServiceWorkerFetchServerEndpoint.h, ServiceWorker/ServiceWorkerFetchServerEndpoint.cpp
-[123/2618] Generating ServiceWorker/FetchEventTypesCodecs.h, ServiceWorker/FetchEventTypesCodecs.cpp
-[124/2618] Generating ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.cpp
-[125/2618] Generating ServiceWorker/ServiceWorkerFetchClientEndpoint.h, ServiceWorker/ServiceWorkerFetchClientEndpoint.cpp
-[126/2618] Generating ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.cpp
-[127/2618] Generating ../../Services/Compositor/CompositorControlClientEndpoint.h, ../../Services/Compositor/CompositorControlClientEndpoint.cpp
+[116/2618] Generating CameraClientEndpoint.h, CameraClientEndpoint.cpp
+[117/2618] Generating ../../Services/CameraServer/CameraServerControlEndpoint.h, ../../Services/CameraServer/CameraServerControlEndpoint.cpp
+[118/2618] Generating ../../Services/MediaServer/MediaServerEndpoint.h, ../../Services/MediaServer/MediaServerEndpoint.cpp
+[119/2618] Generating ../../Services/CameraServer/CameraServerControlClientEndpoint.h, ../../Services/CameraServer/CameraServerControlClientEndpoint.cpp
+[120/2618] Generating ../../Services/MediaServer/MediaClientEndpoint.h, ../../Services/MediaServer/MediaClientEndpoint.cpp
+[121/2618] Building CXX object Libraries/LibWebCommon/CMakeFiles/libwebcommon_rust_init.dir/libwebcommon_rust_init.cpp.o
+[122/2618] Generating ServiceWorker/FetchEventTypesCodecs.h, ServiceWorker/FetchEventTypesCodecs.cpp
+[123/2618] Generating ServiceWorker/ServiceWorkerFetchClientEndpoint.h, ServiceWorker/ServiceWorkerFetchClientEndpoint.cpp
+[124/2618] Generating ServiceWorker/ServiceWorkerFetchServerEndpoint.h, ServiceWorker/ServiceWorkerFetchServerEndpoint.cpp
+[125/2618] Generating ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySinkEndpoint.cpp
+[126/2618] Generating ../../Services/Compositor/CompositorControlClientEndpoint.h, ../../Services/Compositor/CompositorControlClientEndpoint.cpp
+[127/2618] Generating ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.h, ServiceWorker/ServiceWorkerResponseBodySourceEndpoint.cpp
 [128/2618] Generating ../../Services/Compositor/CompositorControlServerEndpoint.h, ../../Services/Compositor/CompositorControlServerEndpoint.cpp
 [129/2618] Generating ../../Services/Compositor/CompositorPresentationServerEndpoint.h, ../../Services/Compositor/CompositorPresentationServerEndpoint.cpp
 [130/2618] Generating ../../Services/Compositor/CompositorPresentationClientEndpoint.h, ../../Services/Compositor/CompositorPresentationClientEndpoint.cpp
 [131/2618] Generating ../../Services/Compositor/CompositorWebContentClientEndpoint.h, ../../Services/Compositor/CompositorWebContentClientEndpoint.cpp
-[132/2618] Generating ../../Services/Compositor/CompositorWebContentServerEndpoint.h, ../../Services/Compositor/CompositorWebContentServerEndpoint.cpp
-[133/2618] Generating ../../Services/Compositor/RenderClockClientEndpoint.h, ../../Services/Compositor/RenderClockClientEndpoint.cpp
-[134/2618] Generating ../../Services/Compositor/RenderClockServerEndpoint.h, ../../Services/Compositor/RenderClockServerEndpoint.cpp
-[135/2618] Generating TypesCodecs.h, TypesCodecs.cpp
-[136/2618] Generating FontServerEndpoint.h, FontServerEndpoint.cpp
-[137/2618] Generating UIOverlaysCodecs.h, UIOverlaysCodecs.cpp
-[138/2618] Building CXX object Libraries/LibFetch/CMakeFiles/libweb_content_blocker_rust_init.dir/libweb_content_blocker_rust_init.cpp.o
-[139/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/libcompositing_rust_init.dir/libcompositing_rust_init.cpp.o
-[140/2618] Generating FontClientEndpoint.h, FontClientEndpoint.cpp
+[132/2618] Generating ../../Services/Compositor/RenderClockServerEndpoint.h, ../../Services/Compositor/RenderClockServerEndpoint.cpp
+[133/2618] Generating UIOverlaysCodecs.h, UIOverlaysCodecs.cpp
+[134/2618] Generating ../../Services/Compositor/CompositorWebContentServerEndpoint.h, ../../Services/Compositor/CompositorWebContentServerEndpoint.cpp
+[135/2618] Generating ../../Services/Compositor/RenderClockClientEndpoint.h, ../../Services/Compositor/RenderClockClientEndpoint.cpp
+[136/2618] Generating TypesCodecs.h, TypesCodecs.cpp
+[137/2618] Building CXX object Libraries/LibFetch/CMakeFiles/libweb_content_blocker_rust_init.dir/libweb_content_blocker_rust_init.cpp.o
+[138/2618] Building CXX object Libraries/LibCompositing/CMakeFiles/libcompositing_rust_init.dir/libcompositing_rust_init.cpp.o
+[139/2618] Generating FontClientEndpoint.h, FontClientEndpoint.cpp
+[140/2618] Generating FontServerEndpoint.h, FontServerEndpoint.cpp
 [141/2618] Generating UIProcessServerEndpoint.h, UIProcessServerEndpoint.cpp
 [142/2618] Generating UIProcessClientEndpoint.h, UIProcessClientEndpoint.cpp
 [143/2618] Building CXX object Libraries/LibWebView/CMakeFiles/libwebview_rust_init.dir/libwebview_rust_init.cpp.o
-[144/2618] Generating ../../Services/WebRTCClient/WebRTCClientClientEndpoint.h, ../../Services/WebRTCClient/WebRTCClientClientEndpoint.cpp
+[144/2618] Building CXX object Libraries/LibWakeLock/CMakeFiles/LibWakeLock.dir/DisplaySleepInhibitorNoOp.cpp.o
 [145/2618] Generating ../../Services/WebRTCClient/WebRTCClientServerEndpoint.h, ../../Services/WebRTCClient/WebRTCClientServerEndpoint.cpp
 [146/2618] Building CXX object Libraries/LibWakeLock/CMakeFiles/LibWakeLock.dir/SystemSleepInhibitorNoOp.cpp.o
-[147/2618] Building CXX object Libraries/LibWakeLock/CMakeFiles/LibWakeLock.dir/DisplaySleepInhibitorNoOp.cpp.o
-[148/2618] Generating HubClientEndpoint.h, HubClientEndpoint.cpp
-[149/2618] Building CXX object Libraries/LibGC/CMakeFiles/libgc_rust_init.dir/libgc_rust_init.cpp.o
-[150/2618] Linking CXX shared library lib/liblagom-wakelock.so
+[147/2618] Generating ../../Services/WebRTCClient/WebRTCClientClientEndpoint.h, ../../Services/WebRTCClient/WebRTCClientClientEndpoint.cpp
+[148/2618] Linking CXX shared library lib/liblagom-wakelock.so
+[149/2618] Generating HubClientEndpoint.h, HubClientEndpoint.cpp
+[150/2618] Building CXX object Libraries/LibGC/CMakeFiles/libgc_rust_init.dir/libgc_rust_init.cpp.o
 [151/2618] Building CXX object Libraries/LibXML/CMakeFiles/libxml_rust_init.dir/libxml_rust_init.cpp.o
 [152/2618] Generating ../LibGfx/ImageFormats/TIFFMetadata.h, ../LibGfx/ImageFormats/TIFFTagHandler.cpp
 [153/2618] Generating CSS/DescriptorID.h, CSS/DescriptorID.cpp
 [154/2618] Generating CSS/Enums.h, CSS/Enums.cpp
 [155/2618] Generating CSS/MediaFeatureID.h
-[156/2618] Generating CSS/PropertyID.h, CSS/PropertyID.cpp
-[157/2618] Generating CSS/PseudoClass.h
-[158/2618] Generating CSS/PseudoElement.h, CSS/PseudoElement.cpp
+[156/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Highlighter.cpp.o
+[157/2618] Generating CSS/PropertyID.h, CSS/PropertyID.cpp
+[158/2618] Generating CSS/PseudoClass.h
 [159/2618] Generating CSS/TransformFunctions.h
-[160/2618] Generating CSS/Units.h, CSS/Units.cpp
-[161/2618] Generating CSS/Keyword.h, CSS/Keyword.cpp
+[160/2618] Generating CSS/PseudoElement.h, CSS/PseudoElement.cpp
+[161/2618] Generating CSS/Units.h, CSS/Units.cpp
 [162/2618] Generating CSS/DefaultStyleSheetSource.cpp
-[163/2618] Generating CSS/QuirksModeStyleSheetSource.cpp
-[164/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Highlighter.cpp.o
-[165/2618] Generating MathML/MathMLStyleSheetSource.cpp
-[166/2618] Generating SVG/SVGStyleSheetSource.cpp
-[167/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Document.cpp.o
+[163/2618] Generating CSS/Keyword.h, CSS/Keyword.cpp
+[164/2618] Building CXX object Libraries/LibSyntax/CMakeFiles/LibSyntax.dir/Document.cpp.o
+[165/2618] Generating CSS/QuirksModeStyleSheetSource.cpp
+[166/2618] Generating MathML/MathMLStyleSheetSource.cpp
+[167/2618] Generating SVG/SVGStyleSheetSource.cpp
 [168/2618] Generating WebExtensions/ExtensionAPISurfaceScriptSource.cpp
-[169/2618] Generating HTML/MediaControlsDOM.h, HTML/MediaControlsDOM.cpp
-[170/2618] Generating PictureInPicture/PictureInPicturePlayerDOM.h, PictureInPicture/PictureInPicturePlayerDOM.cpp
+[169/2618] Generating PictureInPicture/PictureInPicturePlayerDOM.h, PictureInPicture/PictureInPicturePlayerDOM.cpp
+[170/2618] Generating HTML/MediaControlsDOM.h, HTML/MediaControlsDOM.cpp
 [171/2618] Linking CXX shared library lib/liblagom-syntax.so
-[172/2618] Building CXX object Libraries/LibImageDecoders/CMakeFiles/libimagedecoders_rust_init.dir/libimagedecoders_rust_init.cpp.o
-[173/2618] Building CXX object Libraries/LibWeb/CMakeFiles/libweb_bindings_rust_init.dir/libweb_bindings_rust_init.cpp.o
-[174/2618] Building CXX object Services/Compositor/CMakeFiles/compositor_core_init.dir/compositor_core_init.cpp.o
-[175/2618] Generating HubServerEndpoint.h, HubServerEndpoint.cpp
-[176/2618] Building CXX object Services/RequestServer/CMakeFiles/requestserver_service_init.dir/requestserver_service_init.cpp.o
+[172/2618] Generating HubServerEndpoint.h, HubServerEndpoint.cpp
+[173/2618] Building CXX object Libraries/LibImageDecoders/CMakeFiles/libimagedecoders_rust_init.dir/libimagedecoders_rust_init.cpp.o
+[174/2618] Building CXX object Libraries/LibWeb/CMakeFiles/libweb_bindings_rust_init.dir/libweb_bindings_rust_init.cpp.o
+[175/2618] Building CXX object Services/RequestServer/CMakeFiles/requestserver_service_init.dir/requestserver_service_init.cpp.o
+[176/2618] Building CXX object Services/Compositor/CMakeFiles/compositor_core_init.dir/compositor_core_init.cpp.o
 [177/2618] Generating ../../share/Lagom/fonts/SerenitySans-Regular.ttf
 [178/2618] Generating ../../share/Lagom/icons/16x16/ladybird.svg, ../../share/Lagom/icons/16x16/open-parent-directory.png, ../../share/Lagom/icons/16x16/page-bookmarks.svg, ../../share/Lagom/icons/16x16/page-certificate.svg, ../../share/Lagom/icons/16x16/page-crashes.svg, ../../share/Lagom/icons/16x16/page-downloads.svg, ../../share/Lagom/icons/16x16/page-extensions.svg, ../../share/Lagom/icons/16x16/page-history.svg, ../../share/Lagom/icons/16x16/page-info.svg, ../../share/Lagom/icons/16x16/page-licenses.svg, ../../share/Lagom/icons/16x16/page-newtab.svg, ../../share/Lagom/icons/16x16/page-settings.svg, ../../share/Lagom/icons/16x16/page-support.svg
-[179/2618] Building CXX object Services/WebRTCClient/CMakeFiles/webrtcclient_service_init.dir/webrtcclient_service_init.cpp.o
-[180/2618] Generating ../../share/Lagom/icons/32x32/filetype-folder.png, ../../share/Lagom/icons/32x32/filetype-unknown.png
-[181/2618] Generating ../../share/Lagom/icons/48x48/app-browser.png
-[182/2618] Generating ../../share/Lagom/themes/Default.ini, ../../share/Lagom/themes/Dark.ini
-[183/2618] Generating ../../share/Lagom/ladybird/ladybird.css, ../../share/Lagom/ladybird/utils.js, ../../share/Lagom/ladybird/WebCompat.json
-[184/2618] Generating ../../share/Lagom/ladybird/about-pages/about.html, ../../share/Lagom/ladybird/about-pages/bookmarks.html, ../../share/Lagom/ladybird/about-pages/certificate.html, ../../share/Lagom/ladybird/about-pages/crashes.html, ../../share/Lagom/ladybird/about-pages/downloads.html, ../../share/Lagom/ladybird/about-pages/extensions.html, ../../share/Lagom/ladybird/about-pages/history.html, ../../share/Lagom/ladybird/about-pages/licenses.html, ../../share/Lagom/ladybird/about-pages/logomark-bright.svg, ../../share/Lagom/ladybird/about-pages/logomark-dark.svg, ../../share/Lagom/ladybird/about-pages/newtab.html, ../../share/Lagom/ladybird/about-pages/settings.html, ../../share/Lagom/ladybird/about-pages/support.html, ../../share/Lagom/ladybird/about-pages/version.html, ../../share/Lagom/ladybird/about-pages/version-logomark.js, ../../share/Lagom/ladybird/about-pages/webui.css, ../../share/Lagom/ladybird/about-pages/welcome.css, ../../share/Lagom/ladybird/about-pages/welcome.html, ../../share/Lagom/ladybird/about-pages/welcome.js
-[185/2618] Generating ../../share/Lagom/ladybird/about-pages/settings/advanced.js, ../../share/Lagom/ladybird/about-pages/settings/appearance.js, ../../share/Lagom/ladybird/about-pages/settings/blocking.js, ../../share/Lagom/ladybird/about-pages/settings/browsing-behavior.js, ../../share/Lagom/ladybird/about-pages/settings/content.js, ../../share/Lagom/ladybird/about-pages/settings/dialog-deep-link.js, ../../share/Lagom/ladybird/about-pages/settings/feedback.js, ../../share/Lagom/ladybird/about-pages/settings/languages.js, ../../share/Lagom/ladybird/about-pages/settings/network.js, ../../share/Lagom/ladybird/about-pages/settings/permissions.js, ../../share/Lagom/ladybird/about-pages/settings/privacy.js, ../../share/Lagom/ladybird/about-pages/settings/search.js, ../../share/Lagom/ladybird/about-pages/settings/services.js, ../../share/Lagom/ladybird/about-pages/settings/startup.js, ../../share/Lagom/ladybird/about-pages/settings/tabs.js
-[186/2618] Generating ../../share/Lagom/ladybird/templates/directory.html, ../../share/Lagom/ladybird/templates/error.html
-[187/2618] Generating ../../share/Lagom/ladybird/pdfjs/build/pdf.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.renderer.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.sandbox.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.worker.mjs
-[188/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-storage.mjs, ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-transport.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.css, ../../share/Lagom/ladybird/pdfjs/web/viewer.html
-[189/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/qcms_bg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.wasm
-[190/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/images/altText_add.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_disclaimer.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_done.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_spinner.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-comment.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-help.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-insert.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-key.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-newparagraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-noicon.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-note.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paperclip.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paragraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-pushpin.svg, ../../share/Lagom/ladybird/pdfjs/web/images/checkmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-actionsButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-popup-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorTextHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-delete.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-edit.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-next.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-previous.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-editor-toolbar-close.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/loading-icon.gif, ../../share/Lagom/ladybird/pdfjs/web/images/loading.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_closingButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_info.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_selected.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-documentProperties.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-firstPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-handTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-lastPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCcw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollHorizontal.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollVertical.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollWrapped.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-selectTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadEven.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadNone.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadOdd.svg, ../../share/Lagom/ladybird/pdfjs/web/images/signature-properties-row-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-bookmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-currentOutlineItem.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorSignature.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorStamp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrowNova.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-openFile.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageDown.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageUp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-presentationMode.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-print.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-search.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-secondaryToolbarToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesError.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesVerified.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewAttachments.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewLayers.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewOutline.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewThumbnail.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewsManagerToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomIn.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomOut.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-collapsed.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-expanded.svg
+[179/2618] Generating ../../share/Lagom/icons/32x32/filetype-folder.png, ../../share/Lagom/icons/32x32/filetype-unknown.png
+[180/2618] Generating ../../share/Lagom/icons/48x48/app-browser.png
+[181/2618] Generating ../../share/Lagom/themes/Default.ini, ../../share/Lagom/themes/Dark.ini
+[182/2618] Generating ../../share/Lagom/ladybird/ladybird.css, ../../share/Lagom/ladybird/utils.js, ../../share/Lagom/ladybird/WebCompat.json
+[183/2618] Generating ../../share/Lagom/ladybird/about-pages/about.html, ../../share/Lagom/ladybird/about-pages/bookmarks.html, ../../share/Lagom/ladybird/about-pages/certificate.html, ../../share/Lagom/ladybird/about-pages/crashes.html, ../../share/Lagom/ladybird/about-pages/downloads.html, ../../share/Lagom/ladybird/about-pages/extensions.html, ../../share/Lagom/ladybird/about-pages/history.html, ../../share/Lagom/ladybird/about-pages/licenses.html, ../../share/Lagom/ladybird/about-pages/logomark-bright.svg, ../../share/Lagom/ladybird/about-pages/logomark-dark.svg, ../../share/Lagom/ladybird/about-pages/newtab.html, ../../share/Lagom/ladybird/about-pages/settings.html, ../../share/Lagom/ladybird/about-pages/support.html, ../../share/Lagom/ladybird/about-pages/version.html, ../../share/Lagom/ladybird/about-pages/version-logomark.js, ../../share/Lagom/ladybird/about-pages/webui.css, ../../share/Lagom/ladybird/about-pages/welcome.css, ../../share/Lagom/ladybird/about-pages/welcome.html, ../../share/Lagom/ladybird/about-pages/welcome.js
+[184/2618] Generating ../../share/Lagom/ladybird/about-pages/settings/advanced.js, ../../share/Lagom/ladybird/about-pages/settings/appearance.js, ../../share/Lagom/ladybird/about-pages/settings/blocking.js, ../../share/Lagom/ladybird/about-pages/settings/browsing-behavior.js, ../../share/Lagom/ladybird/about-pages/settings/content.js, ../../share/Lagom/ladybird/about-pages/settings/dialog-deep-link.js, ../../share/Lagom/ladybird/about-pages/settings/feedback.js, ../../share/Lagom/ladybird/about-pages/settings/languages.js, ../../share/Lagom/ladybird/about-pages/settings/network.js, ../../share/Lagom/ladybird/about-pages/settings/permissions.js, ../../share/Lagom/ladybird/about-pages/settings/privacy.js, ../../share/Lagom/ladybird/about-pages/settings/search.js, ../../share/Lagom/ladybird/about-pages/settings/services.js, ../../share/Lagom/ladybird/about-pages/settings/startup.js, ../../share/Lagom/ladybird/about-pages/settings/tabs.js
+[185/2618] Generating ../../share/Lagom/ladybird/templates/directory.html, ../../share/Lagom/ladybird/templates/error.html
+[186/2618] Generating ../../share/Lagom/ladybird/pdfjs/build/pdf.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.renderer.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.sandbox.mjs, ../../share/Lagom/ladybird/pdfjs/build/pdf.worker.mjs
+[187/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-storage.mjs, ../../share/Lagom/ladybird/pdfjs/web/pdfjs-ladybird-transport.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.mjs, ../../share/Lagom/ladybird/pdfjs/web/viewer.css, ../../share/Lagom/ladybird/pdfjs/web/viewer.html
+[188/2618] Building CXX object Services/WebRTCClient/CMakeFiles/webrtcclient_service_init.dir/webrtcclient_service_init.cpp.o
+[189/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/images/altText_add.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_disclaimer.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_done.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_spinner.svg, ../../share/Lagom/ladybird/pdfjs/web/images/altText_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-comment.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-help.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-insert.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-key.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-newparagraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-noicon.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-note.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paperclip.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-paragraph.svg, ../../share/Lagom/ladybird/pdfjs/web/images/annotation-pushpin.svg, ../../share/Lagom/ladybird/pdfjs/web/images/checkmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-actionsButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/comment-popup-editButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/cursor-editorTextHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-delete.svg, ../../share/Lagom/ladybird/pdfjs/web/images/editor-toolbar-edit.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-next.svg, ../../share/Lagom/ladybird/pdfjs/web/images/findbarButton-previous.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-editor-toolbar-close.svg, ../../share/Lagom/ladybird/pdfjs/web/images/gv-toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/loading-icon.gif, ../../share/Lagom/ladybird/pdfjs/web/images/loading.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_closingButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_info.svg, ../../share/Lagom/ladybird/pdfjs/web/images/messageBar_warning.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_closeButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_selected.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/pages_viewButton.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-documentProperties.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-firstPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-handTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-lastPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCcw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-rotateCw.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollHorizontal.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollPage.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollVertical.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-scrollWrapped.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-selectTool.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadEven.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadNone.svg, ../../share/Lagom/ladybird/pdfjs/web/images/secondaryToolbarButton-spreadOdd.svg, ../../share/Lagom/ladybird/pdfjs/web/images/signature-properties-row-check.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-bookmark.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-currentOutlineItem.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-download.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorFreeText.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorHighlight.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorInk.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorSignature.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-editorStamp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrow.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-menuArrowNova.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-openFile.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageDown.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-pageUp.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-presentationMode.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-print.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-search.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-secondaryToolbarToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesError.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-signaturePropertiesVerified.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewAttachments.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewLayers.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewOutline.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewThumbnail.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-viewsManagerToggle.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomIn.svg, ../../share/Lagom/ladybird/pdfjs/web/images/toolbarButton-zoomOut.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-collapsed.svg, ../../share/Lagom/ladybird/pdfjs/web/images/treeitem-expanded.svg
+[190/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_JBIG2, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_OPENJPEG, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_PDFJS_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QCMS, ../../share/Lagom/ladybird/pdfjs/web/wasm/LICENSE_QUICKJS, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/jbig2_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/openjpeg_nowasm_fallback.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/qcms_bg.wasm, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.js, ../../share/Lagom/ladybird/pdfjs/web/wasm/quickjs-eval.wasm
 [191/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/locale/locale.json
 [192/2618] Generating ../../share/Lagom/ladybird/pdfjs/web/locale/en-US/viewer.ftl
 [193/2618] Building CXX object Libraries/LibMain/CMakeFiles/LibMain.dir/Main.cpp.o
@@ -612,91 +612,91 @@ ninja: Entering directory `/home/runner/work/ladybird-android/ladybird-android/B
 [197/2618] Generating BuildInformation.stamp
 [198/2618] Building Rust crate libtextcodec_rust
 [199/2618] Generating RustFFI.h
-[200/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Decoder.cpp.o
-[201/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Encoder.cpp.o
+[200/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Encoder.cpp.o
+[201/2618] Building CXX object Libraries/LibTextCodec/CMakeFiles/LibTextCodec.dir/Decoder.cpp.o
 [202/2618] Linking CXX shared library lib/liblagom-textcodec.so
 [203/2618] Generating LibWeb bindings
 [204/2618] Building Rust crate libunicode_rust
 [205/2618] Generating RustFFI.h
-[206/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Bidi.cpp.o
-[207/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendar.cpp.o
+[206/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendar.cpp.o
+[207/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Bidi.cpp.o
 [208/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendars/AdjustedEraCalendar.cpp.o
-[209/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CaseMapping.cpp.o
-[210/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendars/ChineseDangiCalendar.cpp.o
+[209/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Calendars/ChineseDangiCalendar.cpp.o
+[210/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CaseMapping.cpp.o
 [211/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CurrencyCode.cpp.o
-[212/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Collator.cpp.o
+[212/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CharacterTypes.cpp.o
 [213/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DateTimeFormatExports.cpp.o
-[214/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/CharacterTypes.cpp.o
-[215/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DateTimeFormat.cpp.o
+[214/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DateTimeFormat.cpp.o
+[215/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Collator.cpp.o
 [216/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DisplayNames.cpp.o
-[217/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/FullwidthMapping.cpp.o
-[218/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DurationFormat.cpp.o
-[219/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/ICU.cpp.o
-[220/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/IDNA.cpp.o
+[217/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/DurationFormat.cpp.o
+[218/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/FullwidthMapping.cpp.o
+[219/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/IDNA.cpp.o
+[220/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/ICU.cpp.o
 [221/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/ListFormat.cpp.o
 [222/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/IntlExports.cpp.o
 [223/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Normalize.cpp.o
-[224/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormatExports.cpp.o
-[225/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormat.cpp.o
-[226/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/PluralRules.cpp.o
+[224/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/PluralRules.cpp.o
+[225/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormatExports.cpp.o
+[226/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Locale.cpp.o
 [227/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/RelativeTimeFormatExports.cpp.o
 [228/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/RelativeTimeFormat.cpp.o
-[229/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/String.cpp.o
+[229/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/NumberFormat.cpp.o
 [230/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Segmenter.cpp.o
-[231/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Locale.cpp.o
-[232/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/TimeZone.cpp.o
+[231/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/String.cpp.o
+[232/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Utf16String.cpp.o
 [233/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/AddressInfoVector.cpp.o
-[234/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/Utf16String.cpp.o
-[235/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/UnicodeKeywords.cpp.o
-[236/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashReportData.cpp.o
-[237/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirIterator.cpp.o
-[238/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ArgsParser.cpp.o
-[239/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ConfigFile.cpp.o
-[240/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirectoryEntry.cpp.o
-[241/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Directory.cpp.o
-[242/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Environment.cpp.o
-[243/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoopImplementation.cpp.o
+[234/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/TimeZone.cpp.o
+[235/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashReportData.cpp.o
+[236/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirIterator.cpp.o
+[237/2618] Building CXX object Libraries/LibUnicode/CMakeFiles/LibUnicode.dir/UnicodeKeywords.cpp.o
+[238/2618] Building Rust crate libregex_rust
+[239/2618] Generating RustFFI.h
+[240/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ConfigFile.cpp.o
+[241/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ArgsParser.cpp.o
+[242/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/DirectoryEntry.cpp.o
+[243/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Directory.cpp.o
 [244/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ElapsedTimer.cpp.o
-[245/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationAuthorization.cpp.o
-[246/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoop.cpp.o
-[247/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationProvider.cpp.o
-[248/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/File.cpp.o
-[249/2618] Building Rust crate libregex_rust
-[250/2618] Generating RustFFI.h
+[245/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Environment.cpp.o
+[246/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationAuthorization.cpp.o
+[247/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoop.cpp.o
+[248/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoopImplementation.cpp.o
+[249/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventReceiver.cpp.o
+[250/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/File.cpp.o
 [251/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ImmutableBytes.cpp.o
-[252/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventReceiver.cpp.o
-[253/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Notifier.cpp.o
-[254/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/InheritedHandles.cpp.o
+[252/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationProvider.cpp.o
+[253/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/InheritedHandles.cpp.o
+[254/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Notifier.cpp.o
 [255/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/MimeData.cpp.o
 [256/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Resource.cpp.o
 [257/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ResourceImplementationFile.cpp.o
 [258/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/SharedVersion.cpp.o
 [259/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ResourceImplementation.cpp.o
-[260/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ThreadEventQueue.cpp.o
-[261/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/SocketAddress.cpp.o
-[262/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Timer.cpp.o
-[263/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Version.cpp.o
-[264/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StandardPaths.cpp.o
-[265/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZone.cpp.o
-[266/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StatsLog.cpp.o
+[260/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/SocketAddress.cpp.o
+[261/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/ThreadEventQueue.cpp.o
+[262/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StatsLog.cpp.o
+[263/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZone.cpp.o
+[264/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Timer.cpp.o
+[265/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/StandardPaths.cpp.o
+[266/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Version.cpp.o
 [267/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/GeolocationProviderUnimplemented.cpp.o
 [268/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/AnonymousBuffer.cpp.o
-[269/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Handle.cpp.o
-[270/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FilePosix.cpp.o
-[271/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/MappedFile.cpp.o
-[272/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/LocalServer.cpp.o
+[269/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FilePosix.cpp.o
+[270/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Handle.cpp.o
+[271/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/LocalServer.cpp.o
+[272/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/MappedFile.cpp.o
 [273/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/EventLoopImplementationUnix.cpp.o
 [274/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Socket.cpp.o
-[275/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/System.cpp.o
-[276/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Process.cpp.o
+[275/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Process.cpp.o
+[276/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TCPServer.cpp.o
 [277/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Platform/MemoryPressureUnimplemented.cpp.o
-[278/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/UDPServer.cpp.o
-[279/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TCPServer.cpp.o
-[280/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FileWatcherInotify.cpp.o
-[281/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Platform/ProcessStatisticsUnimplemented.cpp.o
-[282/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZoneWatcherUnimplemented.cpp.o
-[283/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashHandler.cpp.o
-[284/2618] Linking CXX shared library lib/liblagom-unicode.so
+[278/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/System.cpp.o
+[279/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashHandler.cpp.o
+[280/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/TimeZoneWatcherUnimplemented.cpp.o
+[281/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/UDPServer.cpp.o
+[282/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/Platform/ProcessStatisticsUnimplemented.cpp.o
+[283/2618] Linking CXX shared library lib/liblagom-unicode.so
+[284/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/FileWatcherInotify.cpp.o
 [285/2618] Building CXX object Libraries/LibCore/CMakeFiles/LibCore.dir/CrashHandlerPOSIX.cpp.o
 [286/2618] Linking CXX shared library lib/liblagom-core.so
 [287/2618] Building CXX object Libraries/LibRegex/CMakeFiles/LibRegex.dir/ECMAScriptRegex.cpp.o
@@ -708,73 +708,56 @@ ninja: Entering directory `/home/runner/work/ladybird-android/ladybird-android/B
 [293/2618] Linking CXX shared library lib/liblagom-threading.so
 [294/2618] Building CXX object Libraries/LibFileSystem/CMakeFiles/LibFileSystem.dir/FileSystem.cpp.o
 [295/2618] Linking CXX shared library lib/liblagom-filesystem.so
-[296/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ConnectBroker.cpp.o
-[297/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Sandbox.cpp.o
+[296/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Sandbox.cpp.o
+[297/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ConnectBroker.cpp.o
 [298/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/FileBroker.cpp.o
-[299/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o
-FAILED: Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o 
-/bin/ccache /usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi30 --sysroot=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/sysroot -DENABLE_COMPILETIME_FORMAT_CHECK -DLibSandbox_EXPORTS -DUSE_VULKAN=1 -I/home/runner/work/ladybird-android/ladybird-android -I/home/runner/work/ladybird-android/ladybird-android/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Services -I/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a -I/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/Libraries -I/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/Services -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security  -std=c++23 -O2 -g -DNDEBUG -std=c++23 -fPIC -fcolor-diagnostics -fno-omit-frame-pointer -Wcast-qual -Wformat=2 -Wimplicit-fallthrough -Wlogical-op -Wmissing-declarations -Wmissing-field-initializers -Wsuggest-override -Wno-invalid-offsetof -Wno-maybe-uninitialized -Wno-shorten-64-to-32 -Wno-unknown-warning-option -Wno-unused-command-line-argument -Wno-user-defined-literals -Werror -Wpadded-bitfield -Wall -Wextra -fno-exceptions -ffp-contract=off -fstrict-flex-arrays=2 -fstack-protector-strong -fsigned-char -ftrivial-auto-var-init=zero -ggnu-pubnames -fno-semantic-interposition -fvisibility-inlines-hidden -Wno-implicit-const-int-float-conversion -Wno-unqualified-std-cast-call -Wno-c23-extensions -fconstexpr-steps=16777216 -Wmissing-prototypes -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fstack-clash-protection -O2 -g1 -MD -MT Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o -MF Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o.d -o Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o -c /home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:58:6: error: "Add 64-bit seccomp audit architecture for this Linux architecture"
-   58 | #    error "Add 64-bit seccomp audit architecture for this Linux architecture"
-      |      ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:1215:11: error: unused variable 'machine_context' [-Werror,-Wunused-variable]
- 1215 |     auto& machine_context = static_cast<ucontext_t*>(context)->uc_mcontext;
-      |           ^~~~~~~~~~~~~~~
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:1646:48: error: comparison of integers of different signs: 'socklen_t' (aka 'int') and 'unsigned int' [-Werror,-Wsign-compare]
- 1646 |     if (length < sizeof(sa_family_t) || length > sizeof(sockaddr_storage))
-      |                                         ~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:1646:16: error: comparison of integers of different signs: 'socklen_t' (aka 'int') and 'unsigned int' [-Werror,-Wsign-compare]
- 1646 |     if (length < sizeof(sa_family_t) || length > sizeof(sockaddr_storage))
-      |         ~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:1838:10: error: use of undeclared identifier '__NR_newfstatat'
- 1838 |     case __NR_newfstatat:
-      |          ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2058:58: error: use of undeclared identifier 'audit_architecture'
- 2058 |     if (info->si_code == SYS_SECCOMP && info->si_arch == audit_architecture) {
-      |                                                          ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2186:45: error: use of undeclared identifier 'audit_architecture'
- 2186 |         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, audit_architecture, 1, 0),
-      |                                             ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2196:44: error: no matching function for call to 'array_size'
- 2196 |         .len = static_cast<unsigned short>(array_size(filter)),
-      |                                            ^~~~~~~~~~
-/home/runner/work/ladybird-android/ladybird-android/AK/StdLibExtras.h:53:20: note: candidate template ignored: could not match 'T[N]' against 'sock_filter[]'
-   53 | constexpr SizeType array_size(T (&)[N])
-      |                    ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2260:48: error: use of undeclared identifier 'audit_architecture'
- 2260 |     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, audit_architecture, 1, 0));
-      |                                                ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2941:48: error: use of undeclared identifier '__NR_mmap'
- 2941 |     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
-      |                                                ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:2994:48: error: use of undeclared identifier '__NR_mmap'
- 2994 |     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 8));
-      |                                                ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:3029:48: error: use of undeclared identifier '__NR_mmap'
- 3029 |     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
-      |                                                ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:3058:48: error: use of undeclared identifier '__NR_mmap'
- 3058 |     append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mmap, 0, 5));
-      |                                                ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:3295:5: error: use of undeclared identifier '__NR_getrlimit'
- 3295 |     SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED(*this, getrlimit);
-      |     ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:112:23: note: expanded from macro 'SECCOMP_APPEND_ALLOW_SYSCALL_IF_DEFINED'
-  112 |     IF_DEFINED_##name(SECCOMP_APPEND_ALLOW_SYSCALL(policy, name), (policy).append(SECCOMP_ALLOW_NOTHING))
-      |                       ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:108:61: note: expanded from macro 'SECCOMP_APPEND_ALLOW_SYSCALL'
-  108 |         (policy).append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_##name, 0, 1)); \
-      |                                                             ^
-<scratch space>:57:1: note: expanded from here
-   57 | __NR_getrlimit
-      | ^
-/home/runner/work/ladybird-android/ladybird-android/Libraries/LibSandbox/Seccomp.cpp:3783:63: error: use of undeclared identifier 'audit_architecture'
- 3783 |     TRY(filter.try_append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, audit_architecture, 1, 0)));
-      |                                                               ^
-15 errors generated.
-[300/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ExecutableMemory.cpp.o
-[301/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/GpuDriverPaths.cpp.o
+[299/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/ExecutableMemory.cpp.o
+[300/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/GpuDriverPaths.cpp.o
+[301/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/Seccomp.cpp.o
 [302/2618] Building CXX object Libraries/LibSandbox/CMakeFiles/LibSandbox.dir/SandboxAndroid.cpp.o
-[303/2618] Building CXX object Libraries/LibDatabase/CMakeFiles/LibDatabase.dir/Database.cpp.o
-[304/2618] Building Rust crate liburl_rust
+[303/2618] Linking CXX shared library lib/liblagom-sandbox.so
+[304/2618] Building CXX object Libraries/LibDatabase/CMakeFiles/LibDatabase.dir/Database.cpp.o
+[305/2618] Linking CXX shared library lib/liblagom-database.so
+[306/2618] Building Rust crate liburl_rust
+[307/2618] Generating RustFFI.h
+[308/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Parser.cpp.o
+[309/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/PublicSuffixData.cpp.o
+[310/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Host.cpp.o
+[311/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Origin.cpp.o
+[312/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/RustIntegration.cpp.o
+[313/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/Site.cpp.o
+[314/2618] Building CXX object Libraries/LibURL/CMakeFiles/LibURL.dir/URL.cpp.o
+[315/2618] Linking CXX shared library lib/liblagom-url.so
+[316/2618] Building Rust crate libipc_rust
+FAILED: cargo/build/armv7-linux-androideabi/release/liblibipc_rust.a /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/cargo/build/armv7-linux-androideabi/release/liblibipc_rust.a 
+cd /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/Libraries/LibIPC && /usr/local/lib/android/sdk/cmake/3.31.6/bin/cmake -DLOG=/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/cargo/build/armv7-linux-androideabi/release/cargo-libipc_rust.log -P /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/run_quiet.cmake -- /usr/local/lib/android/sdk/cmake/3.31.6/bin/cmake -E env CC_armv7_linux_androideabi=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi30-clang CXX_armv7_linux_androideabi=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi30-clang++ CARGO_BUILD_RUSTC=/home/runner/.cargo/bin/rustc CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS=-Dwarnings\ -Cforce-frame-pointers=yes FFI_OUTPUT_DIR=/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/Libraries/LibIPC LADYBIRD_LINKS_AK=1 LLVM_LIBC_INCLUDE_DIR=/home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/vcpkg_installed/arm-android/include/llvm-libc CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi30-clang AR_armv7_linux_androideabi=/usr/local/lib/android/sdk/ndk/29.0.13599879/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar CARGO_TERM_PROGRESS_WHEN=never TERM=dumb /home/runner/.cargo/bin/cargo rustc --lib --features=allocator,cpp_transport --target=armv7-linux-androideabi --package libipc_rust --manifest-path /home/runner/work/ladybird-android/ladybird-android/Libraries/LibIPC/Rust/Cargo.toml --target-dir /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/cargo/build --release -- -Cdefault-linker-libraries=yes --emit=dep-info && /usr/local/lib/android/sdk/cmake/3.31.6/bin/cmake -E cmake_transform_depfile Ninja gccdepfile /home/runner/work/ladybird-android/ladybird-android /home/runner/work/ladybird-android/ladybird-android/Libraries/LibIPC /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/Libraries/LibIPC /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/cargo/build/armv7-linux-androideabi/release/liblibipc_rust.d /home/runner/work/ladybird-android/ladybird-android/Build/android-armeabi-v7a/CMakeFiles/d/f76ab66fa7fa42f3c3192f1e1253590b845d236c9ea46511b95a1f37c4a01486.d
+   Compiling syn v2.0.117
+   Compiling serde_derive v1.0.228
+   Compiling libipc_rust_macros v0.1.0 (/home/runner/work/ladybird-android/ladybird-android/Libraries/LibIPC/Rust/macros)
+   Compiling serde v1.0.228
+   Compiling cbindgen v0.29.2
+   Compiling ladybird_build_support v0.1.0 (/home/runner/work/ladybird-android/ladybird-android/Meta/RustBuildSupport)
+   Compiling ak v0.1.0 (/home/runner/work/ladybird-android/ladybird-android/AK/Rust)
+   Compiling libipc_rust v0.1.0 (/home/runner/work/ladybird-android/ladybird-android/Libraries/LibIPC/Rust)
+error[E0308]: mismatched types
+  --> Libraries/LibIPC/Rust/src/transport.rs:53:5
+   |
+49 | pub(crate) fn clock_monotonic_nanoseconds() -> i64 {
+   |                                                --- expected `i64` because of return type
+...
+53 |     now.tv_sec * 1_000_000_000 + now.tv_nsec
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `i64`, found `i32`
+   |
+help: you can convert an `i32` to an `i64`
+   |
+53 |     (now.tv_sec * 1_000_000_000 + now.tv_nsec).into()
+   |     +                                        ++++++++
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `libipc_rust` (lib) due to 1 previous error
+
+CMake Error at /home/runner/work/ladybird-android/ladybird-android/Meta/CMake/run_quiet.cmake:23 (message):
+  exec failed (exit 101)
+
+
 ninja: build stopped: subcommand failed.
