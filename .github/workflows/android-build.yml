@@ -139,7 +139,14 @@ jobs:
           if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
             echo "::notice::vcpkg manifest log:"
             head -40 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::notice::/'
+            echo "::error::manifest log: $(wc -l < "Build/android-$ABI/vcpkg-manifest-install.log") lines"
+            grep -n -i 'error\|failed\|considered\|expected\|cmake' "Build/android-$ABI/vcpkg-manifest-install.log" | tail -30 | sed 's/^/::error::mline: /'
+            tail -15 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::error::mend: /'
           fi
+          find Build/vcpkg-release -maxdepth 3 -name '*tool*.json' -o -maxdepth 3 -name 'vcpkgTools*' 2>/dev/null | sed 's/^/::error::toolcfg: /'
+          for f in $(find Build/vcpkg-release -maxdepth 3 -name '*tool*.json' 2>/dev/null); do
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); e=[x for x in (d if isinstance(d,list) else d.get('tools',d)) if isinstance(x,dict) and x.get('name')=='cmake']; print(sys.argv[1], json.dumps(e,indent=1)[:900])" "$f" 2>&1 | sed 's/^/::error::cmakedata: /' || true
+          done
           echo "::notice::log lines: $(wc -l < build.log)"
           grep -n 'ladybird-android:\|cmake exited\|ninja exited\|Configuring done\|ninja: \|sha512\|cmake version\|tool name' build.log | head -30 | sed 's/^/::notice::/' || true
           # Where the disk stood when the build stopped, and what the log says around the
