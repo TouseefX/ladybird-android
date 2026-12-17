@@ -477,9 +477,12 @@ pub(crate) const ARM_REGS: TargetRegisterInfo = TargetRegisterInfo {
         Some(arm::R6),
         Some(arm::R9),
     ],
-    // r12 is the intra-procedure-call scratch register, which a call may clobber but nothing
-    // else holds state in, so it is free; r0-r3 carry arguments and results.
-    temporaries: &[arm::R0, arm::R1, arm::R2, arm::R3, arm::R12],
+    // r0-r3 carry arguments and results and are the allocatable temporaries; on ARMv7 each
+    // allocated value occupies an even-odd pair (the allocator hands out only the even bases),
+    // so these four registers are two units. r12 is the intra-procedure-call scratch the
+    // descriptions declare and the backend uses undeclared, so it stays out of the pool; lr
+    // (the handler's return address, saved in the frame) is its pair.
+    temporaries: &[arm::R0, arm::R1, arm::R2, arm::R3],
     fp_temporaries: &[arm::D0, arm::D1, arm::D2, arm::D3],
     caller_saved_gpr: &[arm::R0, arm::R1, arm::R2, arm::R3, arm::R12, arm::LR],
     caller_saved_fpr: &[

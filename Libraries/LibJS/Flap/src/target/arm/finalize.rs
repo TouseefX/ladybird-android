@@ -31,7 +31,7 @@ use crate::target::finalize_support::{
 };
 use crate::target::ir::{AllocatedOperand, MachineMemoryAddress};
 use crate::target::machine_verify::emit_machine_instructions as emit;
-use crate::target::registers::{PhysicalRegister, RegisterClass, arm as registers};
+use crate::target::registers::{PhysicalRegister, arm as registers};
 use crate::CompileError;
 use crate::intrinsic::IntegerSignedness;
 
@@ -101,44 +101,13 @@ fn with_saved_scratch(
     avoid: &[PhysicalRegister],
     body: impl FnOnce(&mut Emit<'_>, PhysicalRegister, PhysicalRegister),
 ) {
-    if let Some((low, high)) = declared_scratch_pair(operands, avoid) {
-        body(emit, low, high);
-        return;
-    }
-    let candidates = [(registers::R0, registers::R1), (registers::R2, registers::R3), (registers::R12, registers::LR)];
-    let chosen = candidates.into_iter().find(|(low, high)| !avoid.contains(low) && !avoid.contains(high));
-    let Some((low, high)) = chosen else {
-        let (low, high) = declared_scratch_pair(operands, &[]).unwrap_or((registers::R12, registers::LR));
-        body(emit, low, high);
-        return;
-    };
-    // Saving the pair itself keeps whatever the allocator placed in it intact: strd the pair
-    // below sp, then restore in the same order with ldrd.
-    emit!(emit.output, Arm; Opcode::Generic("strd", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Literal("[sp]")), None]) => [register low, register high];);
-    emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Subtract, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 8];);
-    body(emit, low, high);
-    emit!(emit.output, Arm; Opcode::Generic("ldrd", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Literal("[sp]")), None]) => [register low, register high];);
-    emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 8];);
-}
-
-/// The trailing scratch pair when the instruction declared one and it does not collide with
-/// `avoid`.
-fn declared_scratch_pair(
-    operands: &[AllocatedOperand],
-    avoid: &[PhysicalRegister],
-) -> Option<(PhysicalRegister, PhysicalRegister)> {
-    let mut gprs = operands.iter().rev().filter_map(|operand| match operand {
-        AllocatedOperand::PhysicalRegister(register) if register.class() == RegisterClass::GeneralPurpose => {
-            Some(*register)
-        }
-        _ => None,
-    });
-    let high = gprs.next()?;
-    let low = gprs.next()?;
-    if avoid.contains(&low) || avoid.contains(&high) {
-        return None;
-    }
-    Some((low, high))
+    // r12 and lr both sit outside the allocator's pool -- r12 is the scratch the
+    // descriptions declare and lr's only job (the return address) lives in the handler
+    // frame from entry to exit -- so the pair is always free. Saving on the stack is not
+    // an option: the allocator addresses spill slots from sp and never sees finalize-time
+    // stack adjustments.
+    let _ = (operands, avoid);
+    body(emit, registers::R12, registers::LR);
 }
 
 /// Load the opcode byte for the pc and jump to its handler.

@@ -281,64 +281,64 @@ define_machine_opcodes! {
         };
     }
     [Pseudo] => Self::Pseudo => any;
-    [Label] => Self::Label => [[L]];
-    [Branch] => Self::Branch => [[L]] printing simple!("b"; SimpleOperand::Label(0));
-    [BranchRegister] => Self::BranchRegister => [[R]] printing simple!("bx"; native(0));
-    [BranchToExit] => Self::BranchToExit => [[]] printing simple!("b"; SimpleOperand::Literal(".Lexit"));
-    [BranchLink] => Self::BranchLink => [[F]] encoding {
+    [Label] => Self::Label => any;
+    [Branch] => Self::Branch => any printing simple!("b"; SimpleOperand::Label(0));
+    [BranchRegister] => Self::BranchRegister => any printing simple!("bx"; native(0));
+    [BranchToExit] => Self::BranchToExit => any printing simple!("b"; SimpleOperand::Literal(".Lexit"));
+    [BranchLink] => Self::BranchLink => any encoding {
         matches!(
             operands,
             [Operand::Relocation(relocation)]
                 if relocation.kind() == crate::low_ir::RelocationKind::FunctionCall
         )
     } printing simple!("bl"; SimpleOperand::Relocation(0));
-    [BranchCondition(ArmCondition)] => Self::BranchCondition(condition) => [[L]] printing simple!(branch_mnemonic(condition); SimpleOperand::Label(0));
-    [UndefinedInstruction] => Self::UndefinedInstruction => [[]] printing simple!("udf"; SimpleOperand::Value(0));
-    [SetInstructionPointer] => Self::SetInstructionPointer => [[R]] printing simple!("mov"; SimpleOperand::Literal("r4"), word(0));
-    [MoveRegister(IntegerWidth)] => Self::MoveRegister(width) => [[R, R]] printing simple!("mov"; integer(0, width), integer(1, width));
-    [MoveWideZero] => Self::MoveWideZero => [[R, I]] encoding {
+    [BranchCondition(ArmCondition)] => Self::BranchCondition(condition) => any printing simple!(branch_mnemonic(condition); SimpleOperand::Label(0));
+    [UndefinedInstruction] => Self::UndefinedInstruction => any printing simple!("udf"; SimpleOperand::Value(0));
+    [SetInstructionPointer] => Self::SetInstructionPointer => any printing simple!("mov"; SimpleOperand::Literal("r4"), word(0));
+    [MoveRegister(IntegerWidth)] => Self::MoveRegister(width) => any printing simple!("mov"; integer(0, width), integer(1, width));
+    [MoveWideZero] => Self::MoveWideZero => any encoding {
         immediate(1).is_some_and(|value| (0..=u16::MAX as i64).contains(&value))
     } printing simple!("movw"; word(0), SimpleOperand::HashImmediate(1, false));
-    [MoveWideKeep] => Self::MoveWideKeep => [[R, I]] encoding {
+    [MoveWideKeep] => Self::MoveWideKeep => any encoding {
         immediate(1).is_some_and(|value| (0..=u16::MAX as i64).contains(&value))
     } printing simple!("movt"; word(0), SimpleOperand::HashImmediate(1, false));
-    [AddSubtract { operation: AddSubtractOperation, flags: FlagUpdate }] => Self::AddSubtract { operation, flags } => [[R, R, R]] printing simple!(add_subtract_mnemonic(operation, flags); native(0), native(1), native(2));
-    [AddSubtractImmediate { operation: AddSubtractOperation, flags: FlagUpdate }] => Self::AddSubtractImmediate { operation, flags } => [[R, R, I]] encoding {
+    [AddSubtract { operation: AddSubtractOperation, flags: FlagUpdate }] => Self::AddSubtract { operation, flags } => any printing simple!(add_subtract_mnemonic(operation, flags); native(0), native(1), native(2));
+    [AddSubtractImmediate { operation: AddSubtractOperation, flags: FlagUpdate }] => Self::AddSubtractImmediate { operation, flags } => any encoding {
         immediate(2).or_else(|| immediate(1)).is_some_and(rotated_imm8)
     } printing simple!(add_subtract_mnemonic(operation, flags); native(0), native(1), SimpleOperand::HashImmediate(2, false));
-    [AddSubtractCarry(AddSubtractOperation)] => Self::AddSubtractCarry(operation) => [[R, R, R]] printing simple!(match operation {
+    [AddSubtractCarry(AddSubtractOperation)] => Self::AddSubtractCarry(operation) => any printing simple!(match operation {
         AddSubtractOperation::Add => "adc",
         AddSubtractOperation::Subtract => "sbc",
     }; native(0), native(1), native(2));
-    [AddSubtractCarryImmediate(AddSubtractOperation)] => Self::AddSubtractCarryImmediate(operation) => [[R, R, I]] encoding {
+    [AddSubtractCarryImmediate(AddSubtractOperation)] => Self::AddSubtractCarryImmediate(operation) => any encoding {
         immediate(2).or_else(|| immediate(1)).is_some_and(rotated_imm8)
     } printing simple!(match operation {
         AddSubtractOperation::Add => "adc",
         AddSubtractOperation::Subtract => "sbc",
     }; native(0), native(1), SimpleOperand::HashImmediate(2, false));
-    [Logical { operation: LogicalOperation }] => Self::Logical { operation } => [[R, R, R]] printing simple!(operation.mnemonic(); native(0), native(1), native(2));
-    [LogicalImmediate { operation: LogicalOperation }] => Self::LogicalImmediate { operation } => [[R, R, I]] encoding {
+    [Logical { operation: LogicalOperation }] => Self::Logical { operation } => any printing simple!(operation.mnemonic(); native(0), native(1), native(2));
+    [LogicalImmediate { operation: LogicalOperation }] => Self::LogicalImmediate { operation } => any encoding {
         immediate(2).or_else(|| immediate(1)).is_some_and(rotated_imm8)
     } printing simple!(operation.mnemonic(); native(0), native(1), SimpleOperand::HashImmediate(2, false));
-    [Multiply] => Self::Multiply => [[R, R, R]] printing simple!("mul"; native(0), native(1), native(2));
-    [CountLeadingZeros(IntegerWidth)] => Self::CountLeadingZeros(width) => [[R, R]] printing simple!("clz"; integer(0, width), integer(1, width));
-    [MultiplyLong] => Self::MultiplyLong => [[R, R, R, R]] printing simple!("umull"; native(0), native(1), native(2), native(3));
-    [MultiplyAccumulateLong] => Self::MultiplyAccumulateLong => [[R, R, R, R]] printing simple!("umlal"; native(0), native(1), native(2), native(3));
-    [Divide { signed: bool }] => Self::Divide { signed } => [[R, R, R]] printing simple!(if signed { "sdiv" } else { "udiv" }; native(0), native(1), native(2));
-    [CompareRegister(IntegerWidth)] => Self::CompareRegister(width) => [[R, R]] printing simple!("cmp"; integer(0, width), integer(1, width));
-    [CompareImmediate(IntegerWidth)] => Self::CompareImmediate(width) => [[R, I]] encoding {
+    [Multiply] => Self::Multiply => any printing simple!("mul"; native(0), native(1), native(2));
+    [CountLeadingZeros(IntegerWidth)] => Self::CountLeadingZeros(width) => any printing simple!("clz"; integer(0, width), integer(1, width));
+    [MultiplyLong] => Self::MultiplyLong => any printing simple!("umull"; native(0), native(1), native(2), native(3));
+    [MultiplyAccumulateLong] => Self::MultiplyAccumulateLong => any printing simple!("umlal"; native(0), native(1), native(2), native(3));
+    [Divide { signed: bool }] => Self::Divide { signed } => any printing simple!(if signed { "sdiv" } else { "udiv" }; native(0), native(1), native(2));
+    [CompareRegister(IntegerWidth)] => Self::CompareRegister(width) => any printing simple!("cmp"; integer(0, width), integer(1, width));
+    [CompareImmediate(IntegerWidth)] => Self::CompareImmediate(width) => any encoding {
         immediate(1).is_some_and(rotated_imm8)
     } printing simple!("cmp"; integer(0, width), SimpleOperand::HashImmediate(1, false));
-    [TestImmediate] => Self::TestImmediate => [[R, I]] encoding {
+    [TestImmediate] => Self::TestImmediate => any encoding {
         immediate(1).is_some_and(rotated_imm8)
     } printing simple!("tst"; native(0), SimpleOperand::HashImmediate(1, false));
-    [Negate] => Self::Negate => [[R]];
-    [BitwiseNot(IntegerWidth)] => Self::BitwiseNot(width) => [[R]] printing simple!("mvn"; integer(0, width), integer(0, width));
-    [SignExtend32To64] => Self::SignExtend32To64 => [[R, R]];
-    [Shift { operation: ShiftOperation, width: IntegerWidth }] => Self::Shift { operation, width } => [[R, R, R]] encoding {
+    [Negate] => Self::Negate => any;
+    [BitwiseNot(IntegerWidth)] => Self::BitwiseNot(width) => any printing simple!("mvn"; integer(0, width), integer(0, width));
+    [SignExtend32To64] => Self::SignExtend32To64 => any;
+    [Shift { operation: ShiftOperation, width: IntegerWidth }] => Self::Shift { operation, width } => any encoding {
         matches!(width, IntegerWidth::U32 | IntegerWidth::U64)
     } printing simple!(shift_mnemonic(operation); integer(0, width), integer(1, width), integer(2, width));
-    [ShiftImmediate { operation: ShiftOperation, width: IntegerWidth }] => Self::ShiftImmediate { operation, width } => [[R, R, I]] encoding {
+    [ShiftImmediate { operation: ShiftOperation, width: IntegerWidth }] => Self::ShiftImmediate { operation, width } => any encoding {
         matches!(width, IntegerWidth::U32 | IntegerWidth::U64)
             && immediate(2).is_some_and(|value| (0..32).contains(&value))
     } printing simple!(shift_mnemonic(operation); integer(0, width), integer(1, width), SimpleOperand::HashImmediate(2, false));
@@ -361,17 +361,17 @@ define_machine_opcodes! {
         let Self::Store { width, addressing } = opcode else { unreachable!() };
         address(0).is_some_and(|address| memory_address_is_encodable(width, addressing, address))
     } printing store_instruction(width, addressing);
-    [MoveFloatBits] => Self::MoveFloatBits => [[AR, AR]];
-    [MoveVector] => Self::MoveVector => [[FR, FR]] printing simple!("vmov"; native(0), native(1));
-    [CompareDouble] => Self::CompareDouble => [[FR, FR]] printing simple!("vcmp.f64"; native(0), native(1));
-    [MoveFloatStatus] => Self::MoveFloatStatus => [[]] printing simple!("vmrs"; SimpleOperand::Literal("APSR_nzcv"), SimpleOperand::Literal("fpscr"));
-    [FloatArithmetic(FloatBinaryOperation)] => Self::FloatArithmetic(operation) => [[FR, FR, FR]] printing simple!(match operation {
+    [MoveFloatBits] => Self::MoveFloatBits => any;
+    [MoveVector] => Self::MoveVector => any printing simple!("vmov"; native(0), native(1));
+    [CompareDouble] => Self::CompareDouble => any printing simple!("vcmp.f64"; native(0), native(1));
+    [MoveFloatStatus] => Self::MoveFloatStatus => any printing simple!("vmrs"; SimpleOperand::Literal("APSR_nzcv"), SimpleOperand::Literal("fpscr"));
+    [FloatArithmetic(FloatBinaryOperation)] => Self::FloatArithmetic(operation) => any printing simple!(match operation {
         FloatBinaryOperation::Add => "vadd.f64",
         FloatBinaryOperation::Subtract => "vsub.f64",
         FloatBinaryOperation::Multiply => "vmul.f64",
         FloatBinaryOperation::Divide => "vdiv.f64",
     }; native(0), native(1), native(2));
-    [FloatUnarySqrt] => Self::FloatUnarySqrt => [[FR, FR]] printing simple!("vsqrt.f64"; native(0), native(1));
+    [FloatUnarySqrt] => Self::FloatUnarySqrt => any printing simple!("vsqrt.f64"; native(0), native(1));
     [FloatConversion(IntrinsicFloatConversion)] => Self::FloatConversion(conversion) => {
         match conversion {
             IntrinsicFloatConversion::Int32ToFloat64 | IntrinsicFloatConversion::Uint32ToFloat64
@@ -392,7 +392,7 @@ define_machine_opcodes! {
         IntrinsicFloatConversion::Float64ToInt64 => simple!("vcvt.s64.f64"; native(0), native(1)),
         IntrinsicFloatConversion::JavaScriptToInt32 => simple!("vcvt.s32.f64"; word(0), native(1)),
     };
-    [DecompressCellPointer] => Self::DecompressCellPointer => [[R, R]];
+    [DecompressCellPointer] => Self::DecompressCellPointer => any;
     [Generic(&'static str, [Option<Slot>; 4])] => Self::Generic(mnemonic, slots) => any printing generic_instruction(mnemonic, slots);
 }
 

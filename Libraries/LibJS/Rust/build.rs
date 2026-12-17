@@ -173,7 +173,17 @@ fn main() {
             panic!("the Rust interpreter layout does not match the one the interpreter expects:\n{problems}");
         }
     }
-    write_if_changed(&output_directory.join("layout.conf"), &layout.text);
+    // The ARMv7 interpreter keeps handler spill slots at the bottom of each handler frame;
+    // without the constants the allocator stays spill-free and hard-errors on handlers whose
+    // pressure exceeds the five allocatable temporaries (every callee-saved register is a
+    // pinned interpreter register on that target).
+    let mut layout_text = layout.text;
+    if pointer_width == "32" {
+        layout_text.push_str(
+            "\n# Handler spill area, at the bottom of each handler frame (see target/spill.rs).\nconst SPILL_AREA_OFFSET = 0\nconst SPILL_AREA_SLOTS = 32\n",
+        );
+    }
+    write_if_changed(&output_directory.join("layout.conf"), &layout_text);
     write_if_changed(
         &output_directory.join("layout_static_assertions.rs"),
         &layout.static_assertions,
@@ -199,7 +209,7 @@ fn main() {
         },
         constants: Some(flapc::SourceInput {
             name: "layout.conf",
-            contents: &layout.text,
+            contents: &layout_text,
         }),
     };
     let mut functions: Vec<flapc::runtime_interface::RuntimeFunction> = Vec::new();

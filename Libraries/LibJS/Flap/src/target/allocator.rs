@@ -893,7 +893,14 @@ fn allocate(
 
     // Build candidate physical-register pools.
     let mapping = register_info_for(arch);
-    let gpr_pool = mapping.temporaries.to_vec();
+    let mut gpr_pool = mapping.temporaries.to_vec();
+    if arch == Architecture::Arm {
+        // An ARMv7 value occupies the pair (rN, rN+1) -- the backend reads the high half from
+        // the neighbouring register -- so only even bases are handed out and the odd halves
+        // stay reserved as high halves. r12 (the undeclared scratch) and lr are not in the
+        // pool to begin with.
+        gpr_pool.retain(|register| register.number % 2 == 0);
+    }
     let fpr_pool = mapping.fp_temporaries.to_vec();
 
     // On x86_64 each saved use of a low-cost register saves an encoding
