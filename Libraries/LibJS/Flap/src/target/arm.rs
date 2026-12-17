@@ -98,24 +98,6 @@ pub(crate) enum ArmCondition {
 }
 
 impl ArmCondition {
-    fn suffix(self) -> &'static str {
-        match self {
-            Self::Equal => "eq",
-            Self::NotEqual => "ne",
-            Self::CarrySet => "cs",
-            Self::CarryClear => "cc",
-            Self::Minus => "mi",
-            Self::Plus => "pl",
-            Self::OverflowSet => "vs",
-            Self::OverflowClear => "vc",
-            Self::Higher => "hi",
-            Self::LowerOrSame => "ls",
-            Self::GreaterOrEqual => "ge",
-            Self::LessThan => "lt",
-            Self::GreaterThan => "gt",
-            Self::LessOrEqual => "le",
-        }
-    }
 
     pub(crate) fn inverse(self) -> Self {
         match self {
@@ -133,15 +115,6 @@ impl ArmCondition {
             Self::LessThan => Self::GreaterOrEqual,
             Self::GreaterThan => Self::LessOrEqual,
             Self::LessOrEqual => Self::GreaterThan,
-        }
-    }
-
-    /// Pick between two texts according to this condition, like `select("beq", "bne")`.
-    pub(crate) fn select<T>(self, when_true: T, when_false: T) -> T {
-        match self {
-            Self::Equal | Self::CarrySet | Self::Minus | Self::OverflowSet | Self::Higher | Self::GreaterOrEqual
-            | Self::GreaterThan => when_true,
-            _ => when_false,
         }
     }
 }
@@ -323,7 +296,6 @@ define_machine_opcodes! {
     [UndefinedInstruction] => Self::UndefinedInstruction => [[]] printing simple!("udf"; SimpleOperand::Value(0));
     [SetInstructionPointer] => Self::SetInstructionPointer => [[R]] printing simple!("mov"; SimpleOperand::Literal("r4"), word(0));
     [MoveRegister(IntegerWidth)] => Self::MoveRegister(width) => [[R, R]] printing simple!("mov"; integer(0, width), integer(1, width));
-    [MoveRegisterConditional(ArmCondition)] => Self::MoveRegisterConditional(condition) => [[R, R]] printing simple!(conditional_mnemonic(condition); integer(0, IntegerWidth::U32), integer(1, IntegerWidth::U32));
     [MoveWideZero] => Self::MoveWideZero => [[R, I]] encoding {
         immediate(1).is_some_and(|value| (0..=u16::MAX as i64).contains(&value))
     } printing simple!("movw"; word(0), SimpleOperand::HashImmediate(1, false));
@@ -443,24 +415,6 @@ fn branch_mnemonic(condition: ArmCondition) -> &'static str {
     }
 }
 
-fn conditional_mnemonic(condition: ArmCondition) -> &'static str {
-    match condition {
-        ArmCondition::Equal => "moveq",
-        ArmCondition::NotEqual => "movne",
-        ArmCondition::CarrySet => "movcs",
-        ArmCondition::CarryClear => "movcc",
-        ArmCondition::Minus => "movmi",
-        ArmCondition::Plus => "movpl",
-        ArmCondition::OverflowSet => "movvs",
-        ArmCondition::OverflowClear => "movvc",
-        ArmCondition::Higher => "movhi",
-        ArmCondition::LowerOrSame => "movls",
-        ArmCondition::GreaterOrEqual => "movge",
-        ArmCondition::LessThan => "movlt",
-        ArmCondition::GreaterThan => "movgt",
-        ArmCondition::LessOrEqual => "movle",
-    }
-}
 
 impl Opcode {
     pub(crate) fn select_for_operands(
@@ -512,9 +466,8 @@ impl Opcode {
                     _ => Opcode::MoveRegister(IntegerWidth::U64),
                 }
             }
-            Operation::Float(_) | Operation::IntegerBinary { .. } | Operation::LoadEffectiveAddress => {
-                Self::select(operation)
-            }
+            Operation::Float(_) | Operation::IntegerBinary { .. } => Self::select(operation),
+            Operation::LoadEffectiveAddress => Self::Pseudo,
             Operation::FloatMove => {
                 let is_floating_point = |operand: &super::ir::Operand| match operand {
                     super::ir::Operand::VirtualRegister(register) => {
@@ -588,8 +541,7 @@ impl Opcode {
             Operation::Float(_) => Opcode::Pseudo,
             Operation::Memory(MemoryOperation::Load { .. } | MemoryOperation::Store(_))
             | Operation::Move(_)
-            | Operation::FloatMove
-            | Operation::LoadEffectiveAddress => {
+            | Operation::IntegerBinary { .. } => {
                 unreachable!("operand-sensitive operation must use select_for_operands")
             }
             _ => Self::Pseudo,
@@ -605,7 +557,6 @@ fn runtime(program: &Program) -> &RuntimeConstants {
     &program.runtime
 }
 
-const ARM_FRAME_SIZE: u32 = 40;
 
 fn emit_handler_alignment(out: &mut String, _fmt: ObjectFormat) {
     w!(out, ".p2align 4");
