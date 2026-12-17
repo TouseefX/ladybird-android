@@ -52,7 +52,7 @@ DecoderErrorOr<FixedArray<u8>> Streamer::read_bytes(size_t size)
 
 DecoderErrorOr<void> Streamer::skip(size_t size)
 {
-    if (size > NumericLimits<i64>::max())
+    if (exceeds_i64_limits(size))
         return DecoderError::corrupted("Cannot skip past the end of the stream"sv);
     return m_stream_cursor->skip(static_cast<i64>(size));
 }

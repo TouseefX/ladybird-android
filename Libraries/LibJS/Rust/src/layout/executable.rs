@@ -53,7 +53,12 @@ pub struct ExecutableHead {
     pub object_shape_caches: BlockSlice<ObjectShapeCache>,
 }
 
-const _: () = assert!(size_of::<ExecutableHead>() == 120);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ExecutableHead>() == 120);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<ExecutableHead>() == 104);
+};
 
 /// The final shape of an object literal and the named storage offset of each property in source order.
 /// The VM's sweep callback clears the shape when it dies or moves.

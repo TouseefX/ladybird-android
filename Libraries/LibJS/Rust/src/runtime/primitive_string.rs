@@ -57,7 +57,12 @@ pub struct RopeString {
     rhs: NullableMember<PrimitiveString>,
 }
 
-const _: () = assert!(size_of::<RopeString>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<RopeString>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<RopeString>() == 28);
+};
 
 /// Where a rope string keeps its two halves, for JIT code that creates rope strings itself.
 pub const ROPE_STRING_LHS_OFFSET: usize = core::mem::offset_of!(RopeString, lhs);
@@ -76,7 +81,12 @@ pub struct Substring {
     code_unit_offset: u32,
 }
 
-const _: () = assert!(size_of::<Substring>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<Substring>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<Substring>() == 28);
+};
 
 // SAFETY: The characters hold no cells.
 unsafe impl Trace for InlineString {

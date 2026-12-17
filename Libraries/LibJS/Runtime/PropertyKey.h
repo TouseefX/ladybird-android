@@ -77,7 +77,7 @@ public:
                 return;
             }
         }
-        m_number = static_cast<u64>(index) << 2 | NUMBER_FLAG;
+        m_number = static_cast<uintptr_t>(index) << 2 | NUMBER_FLAG;
     }
 
     PropertyKey(Utf16FlyString string, StringMayBeNumber string_may_be_number = StringMayBeNumber::Yes)
@@ -87,7 +87,7 @@ public:
             if (is_ascii_digit(first_code_unit) && !(first_code_unit == '0' && string.length_in_code_units() > 1)) {
                 auto property_index = string.to_number<u32>(TrimWhitespace::No);
                 if (property_index.has_value() && property_index.value() < NumericLimits<u32>::max()) {
-                    m_number = static_cast<u64>(property_index.release_value()) << 2 | NUMBER_FLAG;
+                    m_number = static_cast<uintptr_t>(property_index.release_value()) << 2 | NUMBER_FLAG;
                     return;
                 }
             }
@@ -147,7 +147,7 @@ public:
     Symbol const* as_symbol() const
     {
         VERIFY(is_symbol());
-        return reinterpret_cast<Symbol const*>(m_bits & ~3ULL);
+        return reinterpret_cast<Symbol const*>(m_bits & ~uintptr_t(3));
     }
 
     Value to_value(VM& vm) const
@@ -202,7 +202,7 @@ private:
 
     union {
         Utf16FlyString m_string;
-        u64 m_number;
+        uintptr_t m_number;
         Symbol const* m_symbol;
         uintptr_t m_bits;
     };

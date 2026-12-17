@@ -256,7 +256,12 @@ pub(crate) fn allocate_handler(
         Ok(assignments) => assignments,
         Err(error) => match crate::target::spill::SpillArea::of(runtime) {
             Some(area) => return allocate_with_spills(handler, runtime, area, error),
-            None => return Err(error),
+            None => {
+                return Err(allocation_error(
+                    &handler.name,
+                    format!("{error} [no spill area in the layout constants]"),
+                ));
+            }
         },
     };
     finish_allocation(handler, &assignments, runtime)
@@ -327,7 +332,10 @@ fn allocate_with_spills(
             return finish_allocation(&function, &assignments, runtime);
         }
     }
-    Err(original_error)
+    Err(allocation_error(
+        &function.name,
+        format!("{original_error} [spilled {slot} slots and still no coloring]"),
+    ))
 }
 
 /// For each instruction of `function`, the indices of the virtual registers live right after it. Cold annotations
@@ -893,7 +901,14 @@ fn allocate(
 
     // Build candidate physical-register pools.
     let mapping = register_info_for(arch);
-    let gpr_pool = mapping.temporaries.to_vec();
+    let mut gpr_pool = mapping.temporaries.to_vec();
+    if arch == Architecture::Arm {
+        // An ARMv7 value occupies the pair (rN, rN+1) -- the backend reads the high half from
+        // the neighbouring register -- so only even bases are handed out and the odd halves
+        // stay reserved as high halves. r12 (the undeclared scratch) and lr are not in the
+        // pool to begin with.
+        gpr_pool.retain(|register| register.number() % 2 == 0);
+    }
     let fpr_pool = mapping.fp_temporaries.to_vec();
 
     // On x86_64 each saved use of a low-cost register saves an encoding

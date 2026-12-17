@@ -75,7 +75,7 @@ public:
         u64 frame_count { 0 };
         Core::AnonymousBuffer planar_samples;
 
-        ReadonlySpan<float> channel(u32 index) const { return { planar_samples.data<float>() + static_cast<size_t>(index) * frame_count, frame_count }; }
+        ReadonlySpan<float> channel(u32 index) const { return { planar_samples.data<float>() + static_cast<size_t>(index) * frame_count, static_cast<size_t>(frame_count) }; }
     };
     using DecodeAudioDataCallback = Function<void(Media::DecoderErrorOr<DecodedAudioData>)>;
     // The callback runs on this event loop once the server answers, or at once with an error if it cannot be asked.

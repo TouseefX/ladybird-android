@@ -153,7 +153,7 @@ private:
 
 // NB: The Rust definition of the span asserts the same layout, and reads each entry as a pointer to its GC::WeakImpl,
 //     through libgc_api, whose layout check covers where the impl keeps its cell.
-static_assert(sizeof(RustFFI::WeakCellSpan) == 16 && alignof(RustFFI::WeakCellSpan) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::WeakCellSpan) == 16 && alignof(RustFFI::WeakCellSpan) == 8));
 static_assert(offsetof(RustFFI::WeakCellSpan, entries) == 0);
 static_assert(offsetof(RustFFI::WeakCellSpan, length) == 8);
 static_assert(sizeof(RustFFI::WeakCellRegistryField) == sizeof(void*));

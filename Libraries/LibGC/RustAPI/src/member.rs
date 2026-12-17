@@ -14,8 +14,14 @@
 /// How far a cell's offset into the heap region is shifted right to compress it: cells are 8-byte aligned.
 pub const COMPRESSED_POINTER_SHIFT: u32 = 3;
 
-/// The size of the heap region, which a compressed pointer covers whatever its 32 bits are.
-pub const COMPRESSED_POINTER_RANGE: u64 = 1 << (32 + COMPRESSED_POINTER_SHIFT);
+/// The size of the heap region, which a compressed pointer covers whatever its 32 bits are: 32
+/// GiB where the address space is 64 bits wide, and the 512 MiB of GC::HEAP_REGION_SIZE where
+/// it is 32 bits wide, which the shifted offset still fits in.
+pub const COMPRESSED_POINTER_RANGE: u64 = if cfg!(target_pointer_width = "32") {
+    512 * 1024 * 1024
+} else {
+    1 << (32 + COMPRESSED_POINTER_SHIFT)
+};
 
 /// The compressed pointer of the cell at `address` in the heap region at `base`.
 #[inline(always)]

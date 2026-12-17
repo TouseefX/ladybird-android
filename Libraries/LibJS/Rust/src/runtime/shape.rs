@@ -188,7 +188,12 @@ pub struct ShapeStorage {
 const SHAPE_EXTRA_TAG: usize = 1;
 
 // NB: Every shape has these bytes.
-const _: () = assert!(size_of::<Shape>() == 40);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<Shape>() == 40);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<Shape>() == 36);
+};
 
 enum ShapeStorageState<'a> {
     Empty,

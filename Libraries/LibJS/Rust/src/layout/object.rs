@@ -83,7 +83,12 @@ const _: () = {
     assert!(offset_of!(Object, kind) == offset_of!(CellHeader, kind));
 };
 
-const _: () = assert!(size_of::<Object>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<Object>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<Object>() == 24);
+};
 const _: () = assert!(core::mem::offset_of!(Object, inline_named_storage) == size_of::<Object>());
 
 /// Mirrors the Variant<Auto, Detached, size_t> the interpreter reads: the length first, then the alternative's index.

@@ -71,7 +71,7 @@ public:
 private:
     // array_length() reads the runtime's [[ArrayLength]] slot as a ByteLength, whose Variant<Auto, Detached, size_t> keeps
     // the length first and then the index of its alternative, as the slot does.
-    static_assert(sizeof(ByteLength) == 16 && alignof(ByteLength) == alignof(size_t));
+    static_assert(sizeof(ByteLength) == 2 * sizeof(size_t) && alignof(ByteLength) == alignof(size_t));
     static_assert(JS_LAYOUT_TYPED_ARRAY_ARRAY_LENGTH_SIZE == sizeof(size_t));
     static_assert(JS_LAYOUT_TYPED_ARRAY_ARRAY_LENGTH_OFFSET % alignof(ByteLength) == 0);
     static_assert(JS_LAYOUT_TYPED_ARRAY_ARRAY_LENGTH_ALTERNATIVE_INDEX_OFFSET == JS_LAYOUT_TYPED_ARRAY_ARRAY_LENGTH_OFFSET + sizeof(size_t));

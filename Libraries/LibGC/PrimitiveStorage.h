@@ -31,21 +31,33 @@ public:
         Yes,
     };
 
-#if defined(AK_OS_ANDROID)
+#if defined(AK_ARCH_64_BIT)
+#    if defined(AK_OS_ANDROID)
     // NB: Many Android kernels give a process 39 bits of addresses, 512 GiB in all, which a larger cage doesn't fit in.
     //     Libraries/LibJS/Rust/build.rs mirrors this.
     static constexpr size_t default_cage_size = 128ull * GiB;
-#else
+#    else
     static constexpr size_t default_cage_size = 4ull * TiB;
-#endif
-    static_assert(is_power_of_two(default_cage_size));
-    static constexpr size_t cage_offset_mask = default_cage_size - 1;
+#    endif
     static constexpr size_t minimum_cage_size = 16ull * GiB;
     // NB: JIT code accesses typed array elements at a masked offset plus a
     //     zero-extended 32-bit index scaled by at most 8, which this keeps in
     //     inaccessible memory past the cage.
     static constexpr size_t cage_guard_size = 32ull * GiB;
     static_assert(cage_guard_size >= (1ull << 32) * 8, "JIT typed array accesses reach a 32-bit index times 8 bytes past a masked offset");
+#else
+    // A 32-bit process has 4 GiB of address space at most, and the cage reservation has to fit in it beside the heap
+    // region, the libraries, and the stacks, so the cage is far smaller here. Libraries/LibJS/Rust/build.rs mirrors
+    // this. The halving loop in ensure_cage() can still shrink it further when a smaller address space refuses the
+    // whole of it, down to the minimum below.
+    static constexpr size_t default_cage_size = 512ull * MiB;
+    static constexpr size_t minimum_cage_size = 32ull * MiB;
+    // No JIT runs on a 32-bit target, so nothing scales a 32-bit index past the cage from a masked offset; the guard
+    // keeps a masked fixed-width access at the top edge of the cage from reaching an unrelated mapping, as on 64-bit.
+    static constexpr size_t cage_guard_size = 64ull * MiB;
+#endif
+    static_assert(is_power_of_two(default_cage_size));
+    static constexpr size_t cage_offset_mask = default_cage_size - 1;
     static constexpr size_t invalid_offset = NumericLimits<size_t>::max();
 
     static PrimitiveStorage& the();

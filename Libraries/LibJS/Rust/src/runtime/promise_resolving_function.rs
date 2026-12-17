@@ -41,7 +41,12 @@ pub struct PromiseResolvingFunction {
     kind: PromiseResolvingFunctionKind,
 }
 
-const _: () = assert!(size_of::<PromiseResolvingFunction>() == 88);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<PromiseResolvingFunction>() == 88);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<PromiseResolvingFunction>() == 72);
+};
 
 static PROMISE_RESOLVING_FUNCTION_VIRTUAL_METHODS: NativeFunctionMethods = NativeFunctionMethods {
     call: PromiseResolvingFunction::call,

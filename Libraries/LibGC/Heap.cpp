@@ -758,7 +758,9 @@ static void add_possible_value(PossiblePointers& possible_pointers, FlatPtr data
     // A compiler may keep only a compressed cell pointer alive across a collection, in a register or in a spill slot that
     // shares a word with other data, so either half of a word may be one.
     add_possible_compressed_pointer(possible_pointers, static_cast<u32>(data), origin, bounds);
-    add_possible_compressed_pointer(possible_pointers, static_cast<u32>(data >> 32), origin, bounds);
+    // On a 32-bit target the whole word arrives as data, and its other half as a word of its own.
+    if constexpr (sizeof(FlatPtr) == 8)
+        add_possible_compressed_pointer(possible_pointers, static_cast<u32>(data >> 32), origin, bounds);
 
     // Because NanBoxedValue stores heap offsets in the payload, decode
     // pointer-backed values relative to the heap region before checking the

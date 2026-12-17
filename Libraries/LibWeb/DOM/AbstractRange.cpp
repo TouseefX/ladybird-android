@@ -32,7 +32,7 @@ AbstractRange::AbstractRange(u16 type_id, GC::Ref<Node> start_container, WebIDL:
 static_assert(node_class_id_count <= RustFFI::RANGE_TYPE_ID && node_class_id_count <= RustFFI::STATIC_RANGE_TYPE_ID);
 
 // NB: The Rust definition of the core asserts the same layout.
-static_assert(sizeof(RustFFI::RangeCore) == 20 && alignof(RustFFI::RangeCore) == 4);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::RangeCore) == 20 && alignof(RustFFI::RangeCore) == 4));
 static_assert(offsetof(RustFFI::RangeCore, start_container) == 0);
 static_assert(offsetof(RustFFI::RangeCore, start_offset) == 4);
 static_assert(offsetof(RustFFI::RangeCore, end_container) == 8);

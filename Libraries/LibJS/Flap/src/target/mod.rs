@@ -8,6 +8,7 @@
 
 pub(crate) mod aarch64;
 pub(crate) mod allocator;
+pub(crate) mod arm;
 pub(crate) mod backend;
 pub(crate) mod description;
 pub(crate) mod emitter;

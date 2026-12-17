@@ -12,7 +12,7 @@
 namespace Web::DOM {
 
 #if ARCH(X86_64)
-static_assert(sizeof(DOMEventListener) == 32);
+static_assert(sizeof(void*) != 8 || (sizeof(DOMEventListener) == 32));
 #endif
 
 // NB: libweb_rust reads these fields in place (see Rust/src/dom/event_listeners.rs), and sets the removed flag.

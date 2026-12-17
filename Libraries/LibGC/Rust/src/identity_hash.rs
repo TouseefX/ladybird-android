@@ -24,8 +24,12 @@ use std::collections::HashMap;
 use crate::block::{BLOCK_SIZE, descriptor_for};
 use crate::marker::COMPRESSED_POINTER_SHIFT;
 
-/// Where a cell keeps its identity hash state, the header byte that LibGC leaves free.
+/// Where a cell keeps its identity hash state, the header byte that LibGC leaves free, past the word that holds the
+/// vtable pointer of a C++ cell, which is half as wide on 32-bit.
+#[cfg(target_pointer_width = "64")]
 pub const IDENTITY_HASH_STATE_OFFSET: usize = 8;
+#[cfg(not(target_pointer_width = "64"))]
+pub const IDENTITY_HASH_STATE_OFFSET: usize = 4;
 /// Set once the cell has been hashed, so its identity hash must survive moves.
 pub const IDENTITY_HASH_HASHED: u8 = 1 << 0;
 /// Set on a hashed cell that moved since it was hashed, whose hash is then in the side table of its heap.

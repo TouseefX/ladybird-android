@@ -141,9 +141,11 @@ struct CAPI {
         return heap.allocate_large_cell(descriptor, size, Heap::TriggersCollection::No);
     }
 
+    // NB: Foreign code reads these counters as Rust reads them: the two of a collection as usize, which size_t is on
+    //     every architecture, and the total as u64, so a 32-bit build counts past 4 GB.
     static_assert(sizeof(Heap::m_allocated_bytes_since_last_gc) == sizeof(size_t));
     static_assert(sizeof(Heap::m_gc_bytes_threshold) == sizeof(size_t));
-    static_assert(sizeof(Heap::m_total_allocated_bytes) == sizeof(size_t));
+    static_assert(sizeof(Heap::m_total_allocated_bytes) == sizeof(u64));
 
     // Foreign code reads and writes the head of the list, the cursor and the end as plain pointers.
     static_assert(sizeof(Ptr<Cell>) == sizeof(Cell*));

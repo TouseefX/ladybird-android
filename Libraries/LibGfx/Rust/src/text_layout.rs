@@ -450,7 +450,13 @@ pub struct GlyphBuffer {
     baseline_y: f32,
 }
 
-const _: () = assert!(size_of::<GlyphBuffer>() == 40);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<GlyphBuffer>() == 40);
+    #[cfg(target_pointer_width = "32")]
+    // The storage, the optional box, and the baseline: four bytes apiece, with nothing to pad around.
+    assert!(size_of::<GlyphBuffer>() == 20);
+};
 
 impl<T> GlyphStorage<T> {
     fn heap_bytes(&self, first_sight: &mut impl FnMut(*const ()) -> bool) -> usize {
@@ -890,7 +896,13 @@ struct ShapesForText {
 #[derive(Default)]
 struct MoreShapes(Vec<ShapeForParams>);
 
-const _: () = assert!(size_of::<ShapesForText>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ShapesForText>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    // The arc and the optional box lose four bytes each to the narrower pointers.
+    assert!(size_of::<ShapesForText>() == 24);
+};
 
 impl ShapesForText {
     /// About what the entry for `text` holds: the text, the entry, and its shapes.

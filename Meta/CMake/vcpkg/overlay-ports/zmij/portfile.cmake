@@ -13,11 +13,17 @@ vcpkg_from_github(
         001-explicit-array-sizes.patch # https://github.com/vitaut/zmij/commit/5b87a80c60
 )
 
+set(ZMIJ_OPTIONS -DZMIJ_TEST=OFF -DZMIJ_EXAMPLE=OFF)
+if(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm")
+    # zmij's NEON path calls aarch64-only intrinsics (vqtbl1q_u8, vcgtzq_s8), so on 32-bit
+    # ARM the supported scalar path is selected; ZMIJ_USE_SIMD=0 propagates to ZMIJ_USE_NEON.
+    list(APPEND ZMIJ_OPTIONS -DZMIJ_USE_SIMD=OFF)
+endif()
+
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
-        -DZMIJ_TEST=OFF
-        -DZMIJ_EXAMPLE=OFF
+        ${ZMIJ_OPTIONS}
 )
 
 vcpkg_cmake_install()

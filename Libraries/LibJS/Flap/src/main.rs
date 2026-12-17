@@ -97,6 +97,7 @@ fn parse_command_line() -> Result<CommandLine, String> {
                 architecture = match required_value(&mut args, "--arch")?.as_str() {
                     "x86_64" => Architecture::X86_64,
                     "aarch64" => Architecture::Aarch64,
+                    "arm" | "armv7" | "armeabi-v7a" => Architecture::Arm,
                     other => return Err(format!("Unknown architecture: {other}")),
                 };
             }

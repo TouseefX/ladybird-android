@@ -43,7 +43,12 @@ pub struct DeclarativeEnvironment {
     pub rare_data: NullableMember<DeclarativeEnvironmentRareData>,
 }
 
-const _: () = assert!(size_of::<DeclarativeEnvironment>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<DeclarativeEnvironment>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<DeclarativeEnvironment>() == 28);
+};
 
 /// The declarative environment of a global environment. Caches of global variables hold on to its serial number, which
 /// changes when the bindings do.

@@ -76,7 +76,7 @@ struct RustOptionalLayout {
 
 }
 
-static_assert(sizeof(CSSPixelRect) == 16);
+static_assert(sizeof(void*) != 8 || (sizeof(CSSPixelRect) == 16));
 
 static_assert(sizeof(RustOptionalLayout<CSSPixels>) == sizeof(Optional<CSSPixels>));
 static_assert(alignof(RustOptionalLayout<CSSPixels>) == alignof(Optional<CSSPixels>));

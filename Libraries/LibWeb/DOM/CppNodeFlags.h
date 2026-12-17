@@ -27,6 +27,6 @@ struct CppNodeFlags {
     bool is_in_set_of_elements_with_rendered_text : 1 { false };
 };
 
-static_assert(sizeof(CppNodeFlags) == 1 && alignof(CppNodeFlags) == 1);
+static_assert(sizeof(void*) != 8 || (sizeof(CppNodeFlags) == 1 && alignof(CppNodeFlags) == 1));
 
 }

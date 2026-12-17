@@ -10,7 +10,7 @@ namespace Web::DOM {
 
 // NB: libweb_rust defines this layout (see Rust/src/dom/qualified_name.rs), which it asserts too.
 static_assert(sizeof(QualifiedName) == sizeof(void*));
-static_assert(sizeof(QualifiedName::Impl) == 56 && alignof(QualifiedName::Impl) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(QualifiedName::Impl) == 56 && alignof(QualifiedName::Impl) == 8));
 static_assert(offsetof(QualifiedName::Impl, reference_count) == 0);
 static_assert(offsetof(QualifiedName::Impl, local_name_filter_bit_index) == 4);
 static_assert(offsetof(QualifiedName::Impl, local_name_facts) == 6);

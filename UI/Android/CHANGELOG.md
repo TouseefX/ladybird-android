@@ -7,6 +7,13 @@ explains how releases are made.
 
 ## Unreleased
 
+### Added
+- The app installs on 32-bit ARM phones now: a release's APK holds armeabi-v7a libraries next to arm64-v8a ones, in
+  one universal APK. JavaScript runs in the interpreter on 32-bit devices, as the engine's optimizing JIT generates
+  code for 64-bit targets only; everything else, including NEON, is as optimized as on 64-bit ones.
+- The Android workflow builds both ABIs and runs the instrumentation tests of the armeabi-v7a APK on an x86_64
+  emulator, so it tests what it builds rather than only compiling it, and runs the Flap interpreter compiler's tests.
+
 ## 0.3.4.2 (2026-12-15)
 
 This is a test prerelease.

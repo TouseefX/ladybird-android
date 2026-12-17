@@ -185,10 +185,18 @@ fn size_of_field<Struct, Field>(_: fn(&Struct) -> *const Field) -> usize {
 macro_rules! offset {
     ($writer:expr, $name:expr, $type:ident, $($field:tt)+) => {{
         let name = $name;
-        let offset = offset_of!($type, $($field)+);
+        let offset = crate::target_layout::offset(
+            stringify!($type),
+            stringify!($($field)+),
+            offset_of!($type, $($field)+),
+        );
         $writer.define(&format!("{name}_OFFSET"), offset);
         $writer.assert_offset(stringify!($type), stringify!($($field)+), offset);
-        let size = size_of_field(|value: &$type| &raw const value.$($field)+);
+        let size = crate::target_layout::field_size(
+            stringify!($type),
+            stringify!($($field)+),
+            size_of_field(|value: &$type| &raw const value.$($field)+),
+        );
         $writer.define(&format!("{name}_SIZE"), size);
         $writer.assert_field_size(stringify!($type), stringify!($($field)+), size);
     }};
@@ -196,7 +204,7 @@ macro_rules! offset {
 
 macro_rules! size {
     ($writer:expr, $name:expr, $type:ident) => {{
-        let size = size_of::<$type>();
+        let size = crate::target_layout::size(stringify!($type), size_of::<$type>());
         $writer.define(&format!("{}_SIZE", $name), size);
         $writer.assert_size(stringify!($type), size);
     }};
@@ -221,8 +229,14 @@ macro_rules! check_host_object_abi_struct {
             let $type { $($field: _),* } = value;
         };
         let type_name = stringify!($type);
-        $writer.check_host_object_abi(&format!("sizeof({type_name}) == {}", size_of::<$type>()));
-        $writer.check_host_object_abi(&format!("alignof({type_name}) == {}", align_of::<$type>()));
+        $writer.check_host_object_abi(&format!(
+            "sizeof({type_name}) == {}",
+            crate::target_layout::size(stringify!($type), size_of::<$type>())
+        ));
+        $writer.check_host_object_abi(&format!(
+            "alignof({type_name}) == {}",
+            crate::target_layout::align(stringify!($type), align_of::<$type>())
+        ));
         let field_count = [$(stringify!($field)),*].len();
         $writer.check_host_object_abi(&format!(
             "JSEmbeddingLayoutChecks::has_exactly_fields<{type_name}, {field_count}>"
@@ -231,7 +245,7 @@ macro_rules! check_host_object_abi_struct {
             let field_name = stringify!($field).trim_start_matches("r#");
             $writer.check_host_object_abi(&format!(
                 "offsetof({type_name}, {field_name}) == {}",
-                offset_of!($type, $field)
+                crate::target_layout::offset(stringify!($type), stringify!($field), offset_of!($type, $field))
             ));
             $writer.check_host_object_abi(&format!(
                 "std::is_same_v<decltype({type_name}::{field_name}), {}>",
@@ -322,11 +336,18 @@ pub fn generate() -> LayoutHeader {
     w.section("ECMAScript functions, whose [[ScriptOrModule]] is in their shared data");
     w.define(
         "ECMASCRIPT_FUNCTION_OBJECT_SHARED_DATA_OFFSET",
-        ECMASCRIPT_FUNCTION_OBJECT_SHARED_DATA_OFFSET,
+        crate::target_layout::constant(
+            "ECMASCRIPT_FUNCTION_OBJECT_SHARED_DATA_OFFSET",
+            ECMASCRIPT_FUNCTION_OBJECT_SHARED_DATA_OFFSET,
+        ),
     );
     w.define(
         "ECMASCRIPT_FUNCTION_OBJECT_SHARED_DATA_SIZE",
-        size_of_field(|fields: &EcmascriptFunctionFields| &raw const fields.shared_data),
+        crate::target_layout::field_size(
+            "EcmascriptFunctionFields",
+            "shared_data",
+            size_of_field(|fields: &EcmascriptFunctionFields| &raw const fields.shared_data),
+        ),
     );
     offset!(w, "SHARED_FUNCTION_INSTANCE_DATA_SCRIPT_OR_MODULE", SharedFunctionInstanceData, script_or_module);
 
@@ -365,7 +386,7 @@ pub fn generate() -> LayoutHeader {
         new_target,
     });
     size!(w, "EXECUTION_CONTEXT", ExecutionContext);
-    w.define("EXECUTION_CONTEXT_ALIGN", align_of::<ExecutionContext>());
+    w.define("EXECUTION_CONTEXT_ALIGN", crate::target_layout::align("ExecutionContext", align_of::<ExecutionContext>()));
 
     w.section("ScriptOrModule, the script or module cell it names in one word");
     size!(w, "SCRIPT_OR_MODULE", ScriptOrModuleSlot);

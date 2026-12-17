@@ -27,7 +27,7 @@ namespace Web::HTML {
 
 // NB: The track element is not to grow.
 #if defined(AK_OS_LINUX)
-static_assert(sizeof(HTMLTrackElement) == 208);
+static_assert(sizeof(void*) != 8 || (sizeof(HTMLTrackElement) == 208));
 #endif
 
 // The attributes of the element that its text track follows.

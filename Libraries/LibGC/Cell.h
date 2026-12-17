@@ -525,7 +525,9 @@ GC_API StringView class_name_of(Cell const&);
 // header and the Rust side.
 namespace IdentityHashState {
 
-static constexpr size_t offset = 8;
+// The first byte past the vtable pointer of a C++ cell, or past the word a foreign cell's implementation owns, which
+// is half as wide on 32-bit.
+static constexpr size_t offset = sizeof(void*) == 8 ? 8 : 4;
 static constexpr u8 hashed = 1 << 0;
 static constexpr u8 moved = 1 << 1;
 

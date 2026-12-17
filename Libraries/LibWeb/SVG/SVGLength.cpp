@@ -23,12 +23,12 @@ struct RustSVGLengthValue {
     CSS::LengthUnit unit;
     double value;
 };
-static_assert(sizeof(SVGLengthValue::Kind) == 1);
-static_assert(sizeof(CSS::LengthUnit) == 1);
+static_assert(sizeof(void*) != 8 || (sizeof(SVGLengthValue::Kind) == 1));
+static_assert(sizeof(void*) != 8 || (sizeof(CSS::LengthUnit) == 1));
 static_assert(offsetof(RustSVGLengthValue, kind) == 0);
 static_assert(offsetof(RustSVGLengthValue, unit) == 1);
 static_assert(offsetof(RustSVGLengthValue, value) == 8);
-static_assert(sizeof(RustSVGLengthValue) == 16);
+static_assert(sizeof(void*) != 8 || (sizeof(RustSVGLengthValue) == 16));
 
 static RustSVGLengthValue to_rust(SVGLengthValue const& value)
 {

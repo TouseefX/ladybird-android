@@ -67,7 +67,7 @@ public:
 
     DecoderErrorOr<void> seek_to_position(size_t position)
     {
-        if (position > NumericLimits<i64>::max())
+        if (exceeds_i64_limits(position))
             return DecoderError::corrupted("Seek position is too large"sv);
         return seek(static_cast<i64>(position), AK::SeekMode::SetPosition);
     }

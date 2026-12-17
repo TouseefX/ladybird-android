@@ -1052,7 +1052,9 @@ static DecoderErrorOr<void> parse_block_additions(Streamer& streamer, Block& blo
                 break;
             case BLOCK_ADDITIONAL_ID: {
                 auto size = TRY(streamer.read_variable_size_integer());
-                block_additional_extent = Block::DataExtent { streamer.position(), size };
+                // The size narrows to size_t here; any value too large for it overflows the Checked<size_t> end
+                // calculation below and fails the element before this extent can be used.
+                block_additional_extent = Block::DataExtent { streamer.position(), static_cast<size_t>(size) };
                 // An addition too large to be HDR10+ is skipped rather than read, whatever its BlockAddID.
                 if (size > Codecs::HDR10_PLUS_MAXIMUM_T35_MESSAGE_SIZE) {
                     block_additional.clear();

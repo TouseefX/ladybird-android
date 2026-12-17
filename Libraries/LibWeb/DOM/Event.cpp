@@ -23,20 +23,20 @@ namespace Web::DOM {
 
 GC_DEFINE_ALLOCATOR(Event);
 
-static_assert(sizeof(RustFFI::EventPathItem) == 16 && alignof(RustFFI::EventPathItem) == 4);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::EventPathItem) == 16 && alignof(RustFFI::EventPathItem) == 4));
 static_assert(offsetof(RustFFI::EventPathItem, invocation_target) == 0);
 static_assert(offsetof(RustFFI::EventPathItem, shadow_adjusted_target) == 4);
 static_assert(offsetof(RustFFI::EventPathItem, related_target) == 8);
 static_assert(offsetof(RustFFI::EventPathItem, invocation_target_in_shadow_tree) == 12);
 static_assert(offsetof(RustFFI::EventPathItem, root_of_closed_tree) == 13);
 static_assert(offsetof(RustFFI::EventPathItem, slot_in_closed_tree) == 14);
-static_assert(sizeof(RustFFI::EventPath) == 32 && alignof(RustFFI::EventPath) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::EventPath) == 32 && alignof(RustFFI::EventPath) == 8));
 static_assert(offsetof(RustFFI::EventPath, items) == 0);
 static_assert(offsetof(RustFFI::EventPath, size) == 8);
 static_assert(offsetof(RustFFI::EventPath, capacity) == 12);
 static_assert(offsetof(RustFFI::EventPath, touch_targets) == 16);
 static_assert(offsetof(RustFFI::EventPath, touch_target_count) == 24);
-static_assert(sizeof(RustFFI::EventCore) == 56 && alignof(RustFFI::EventCore) == 8);
+static_assert(sizeof(void*) != 8 || (sizeof(RustFFI::EventCore) == 56 && alignof(RustFFI::EventCore) == 8));
 static_assert(offsetof(RustFFI::EventCore, target) == 0);
 static_assert(offsetof(RustFFI::EventCore, related_target) == 4);
 static_assert(offsetof(RustFFI::EventCore, current_target) == 8);

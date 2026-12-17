@@ -1128,7 +1128,7 @@ mod tests {
     fn emits_interpreter_handler_ranges() {
         let mut output = String::new();
 
-        emit_handler_range(&mut output, "Call");
+        emit_handler_range(&mut output, ".quad", "Call");
 
         assert_eq!(
             output,

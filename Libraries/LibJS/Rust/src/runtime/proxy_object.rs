@@ -112,7 +112,12 @@ pub struct ProxyObject {
     is_revoked: Cell<bool>,
 }
 
-const _: () = assert!(size_of::<ProxyObject>() == 48);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<ProxyObject>() == 48);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<ProxyObject>() == 36);
+};
 
 /// The internal methods of a Proxy exotic object. Every proxy has [[Call]] and [[Construct]]: IsCallable and
 /// IsConstructor only reach them for a proxy whose target has them, since the proxy keeps the IsFunction flag only if

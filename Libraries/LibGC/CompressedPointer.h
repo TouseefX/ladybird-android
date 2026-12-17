@@ -16,7 +16,12 @@ namespace GC {
 // A compressed cell pointer is the cell's offset into the heap region in units of the 8-byte cell alignment. A u32 then
 // covers the whole region, so decoding never leaves it whatever the 32 bits are. Null compresses to 0.
 static constexpr u32 COMPRESSED_POINTER_SHIFT = 3;
+#if defined(AK_ARCH_64_BIT)
 static_assert((static_cast<u64>(1) << (32 + COMPRESSED_POINTER_SHIFT)) == HEAP_REGION_SIZE);
+#else
+// The 32-bit region is much smaller than what a u32 shifted by 3 covers, so the offset always fits with room to spare.
+static_assert((static_cast<u64>(1) << (32 + COMPRESSED_POINTER_SHIFT)) >= HEAP_REGION_SIZE);
+#endif
 
 // Every compressed pointer below this decodes into the low guard, so it is never a cell.
 static constexpr u32 MIN_COMPRESSED_CELL_POINTER = HEAP_REGION_LOW_GUARD_SIZE >> COMPRESSED_POINTER_SHIFT;
@@ -28,7 +33,15 @@ ALWAYS_INLINE u32 compress(void const* cell)
     auto address = reinterpret_cast<FlatPtr>(cell);
     ASSERT(!cell || address - heap_region_base() < HEAP_REGION_SIZE);
     ASSERT(address % (1 << COMPRESSED_POINTER_SHIFT) == 0);
+#if defined(AK_ARCH_64_BIT)
+    // The region is aligned to its size, so the low 32 bits of a cell's address shifted right by 3 are its
+    // compressed pointer, which takes no load of the base. Null stays 0.
     return static_cast<u32>(address >> COMPRESSED_POINTER_SHIFT);
+#else
+    // A 32-bit region is not big enough for its base to drop out of the low bits of the address, so the offset within
+    // the region is what gets shifted. Null stays 0, as the base itself is never a cell.
+    return static_cast<u32>((address - heap_region_base()) >> COMPRESSED_POINTER_SHIFT);
+#endif
 }
 
 // Decodes a compressed pointer that is not null.

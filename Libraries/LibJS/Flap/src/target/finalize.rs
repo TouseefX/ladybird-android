@@ -289,6 +289,10 @@ fn finalize_instruction(
                 MachineOpcode::Aarch64(super::aarch64::Opcode::Label),
                 MachineOpcode::Aarch64(super::aarch64::Opcode::Break),
             ),
+            crate::Architecture::Arm => (
+                MachineOpcode::Arm(super::arm::Opcode::Label),
+                MachineOpcode::Arm(super::arm::Opcode::UndefinedInstruction),
+            ),
         };
         emit.assertion_traps.push(MachineInstruction {
             opcode: label_opcode,

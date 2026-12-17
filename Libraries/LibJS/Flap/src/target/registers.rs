@@ -57,6 +57,11 @@ impl PhysicalRegister {
     }
 
     pub(crate) fn byte_name(self) -> String {
+        if self.architecture == Architecture::Arm {
+            // ARMv7 names the register whatever width it is accessed at; the access
+            // instruction carries the width.
+            return self.name.to_string();
+        }
         const NAMES: [&str; 16] = [
             "al", "cl", "dl", "bl", "sil", "dil", "r8b", "r9b", "r10b", "r11b", "r12b", "r13b", "r14b", "r15b", "spl",
             "bpl",
@@ -65,6 +70,9 @@ impl PhysicalRegister {
     }
 
     pub(crate) fn half_word_name(self) -> String {
+        if self.architecture == Architecture::Arm {
+            return self.name.to_string();
+        }
         const NAMES: [&str; 16] = [
             "ax", "cx", "dx", "bx", "si", "di", "r8w", "r9w", "r10w", "r11w", "r12w", "r13w", "r14w", "r15w", "sp",
             "bp",
@@ -80,6 +88,11 @@ impl PhysicalRegister {
                 _ => format!("w{}", self.number),
             };
         }
+        if self.architecture == Architecture::Arm {
+            // ARMv7 has no narrower view of a general register than r0-r15: word forms are
+            // the registers themselves.
+            return self.name.to_string();
+        }
         const NAMES: [&str; 16] = [
             "eax", "ecx", "edx", "ebx", "esi", "edi", "r8d", "r9d", "r10d", "r11d", "r12d", "r13d", "r14d", "r15d",
             "esp", "ebp",
@@ -91,10 +104,11 @@ impl PhysicalRegister {
         format!("s{}", self.number)
     }
 
-    /// The name of the whole 128-bit register: q0 on AArch64, and the native name on x86-64.
+    /// The name of the whole 128-bit register: q0 on AArch64 and NEON, and the native name on
+    /// x86-64.
     pub(crate) fn quad_name(self) -> String {
         match self.architecture {
-            Architecture::Aarch64 => format!("q{}", self.number),
+            Architecture::Aarch64 | Architecture::Arm => format!("q{}", self.number),
             Architecture::X86_64 => self.name.to_string(),
         }
     }
@@ -239,6 +253,54 @@ pub(crate) mod aarch64 {
         D17 = fpr("d17", 17);
         D18 = fpr("d18", 18);
         D19 = fpr("d19", 19);
+    }
+}
+
+pub(crate) mod arm {
+    use super::{PhysicalRegister, RegisterClass};
+    use crate::Architecture;
+
+    const fn gpr(name: &'static str, number: u8) -> PhysicalRegister {
+        PhysicalRegister::new(Architecture::Arm, RegisterClass::GeneralPurpose, name, number, 0)
+    }
+
+    const fn fpr(name: &'static str, number: u8) -> PhysicalRegister {
+        PhysicalRegister::new(Architecture::Arm, RegisterClass::FloatingPoint, name, number, 0)
+    }
+
+    define_registers! {
+        R0 = gpr("r0", 0);
+        R1 = gpr("r1", 1);
+        R2 = gpr("r2", 2);
+        R3 = gpr("r3", 3);
+        R4 = gpr("r4", 4);
+        R5 = gpr("r5", 5);
+        R6 = gpr("r6", 6);
+        R7 = gpr("r7", 7);
+        R8 = gpr("r8", 8);
+        R9 = gpr("r9", 9);
+        R10 = gpr("r10", 10);
+        R11 = gpr("r11", 11);
+        R12 = gpr("r12", 12);
+        SP = gpr("sp", 13);
+        LR = gpr("lr", 14);
+        PC = gpr("pc", 15);
+        D0 = fpr("d0", 0);
+        D1 = fpr("d1", 1);
+        D2 = fpr("d2", 2);
+        D3 = fpr("d3", 3);
+        D4 = fpr("d4", 4);
+        D5 = fpr("d5", 5);
+        D6 = fpr("d6", 6);
+        D7 = fpr("d7", 7);
+        D8 = fpr("d8", 8);
+        D9 = fpr("d9", 9);
+        D10 = fpr("d10", 10);
+        D11 = fpr("d11", 11);
+        D12 = fpr("d12", 12);
+        D13 = fpr("d13", 13);
+        D14 = fpr("d14", 14);
+        D15 = fpr("d15", 15);
     }
 }
 
@@ -395,10 +457,51 @@ pub(crate) const AARCH64_REGS: TargetRegisterInfo = TargetRegisterInfo {
     ],
 };
 
+/// The ARMv7 register conventions: the interpreter's pinned state lives in the callee-saved
+/// r4-r11 and sp, the allocator's temporaries are the caller-saved r0-r3 and r12, and the
+/// floating-point temporaries are the caller-saved d0-d3. Entries that a wider machine keeps
+/// in separate registers share one here, as x86-64 does, because ARMv7 has only eight
+/// callee-saved registers to pin twelve things in.
+pub(crate) const ARM_REGS: TargetRegisterInfo = TargetRegisterInfo {
+    interpreter: [
+        Some(arm::R4),
+        Some(arm::R5),
+        Some(arm::R6),
+        Some(arm::R7),
+        Some(arm::R8),
+        Some(arm::R9),
+        Some(arm::SP),
+        Some(arm::R11),
+        Some(arm::R4),
+        Some(arm::R5),
+        Some(arm::R6),
+        Some(arm::R9),
+    ],
+    // r0-r3 carry arguments and results and are the allocatable temporaries; on ARMv7 each
+    // allocated value occupies an even-odd pair (the allocator hands out only the even bases),
+    // so these four registers are two units. r12 is the intra-procedure-call scratch the
+    // descriptions declare and the backend uses undeclared, so it stays out of the pool; lr
+    // (the handler's return address, saved in the frame) is its pair.
+    temporaries: &[arm::R0, arm::R1, arm::R2, arm::R3],
+    fp_temporaries: &[arm::D0, arm::D1, arm::D2, arm::D3],
+    caller_saved_gpr: &[arm::R0, arm::R1, arm::R2, arm::R3, arm::R12, arm::LR],
+    caller_saved_fpr: &[
+        arm::D0,
+        arm::D1,
+        arm::D2,
+        arm::D3,
+        arm::D4,
+        arm::D5,
+        arm::D6,
+        arm::D7,
+    ],
+};
+
 pub(crate) fn register_info_for(arch: Architecture) -> &'static TargetRegisterInfo {
     match arch {
         Architecture::X86_64 => &X86_64_REGS,
         Architecture::Aarch64 => &AARCH64_REGS,
+        Architecture::Arm => &ARM_REGS,
     }
 }
 
@@ -414,6 +517,7 @@ pub(crate) fn physical_register_named(name: &str, arch: Architecture) -> Option<
     let registers: &[PhysicalRegister] = match arch {
         Architecture::X86_64 => x86_64::ALL,
         Architecture::Aarch64 => aarch64::ALL,
+        Architecture::Arm => arm::ALL,
     };
     registers.iter().copied().find(|register| register.as_str() == name)
 }

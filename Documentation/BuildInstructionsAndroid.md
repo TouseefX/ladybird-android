@@ -13,11 +13,12 @@ upstream engine. This document explains how to build it, how it's put together, 
   - CMake 3.23 or later from the SDK manager, which comes with Ninja,
   - build-tools and platform 35.
 - Java 21, for Gradle.
-- Rust through rustup, with the Android target: `rustup target add aarch64-linux-android`.
+- Rust through rustup, with the Android targets: `rustup target add aarch64-linux-android armv7-linux-androideabi`
+  (and `x86_64-linux-android` for the emulator).
 - Python 3, Git, and what upstream's [build instructions](BuildInstructionsLadybird.md) list for building Ladybird on
   Linux, such as autoconf, automake, libtool, nasm and pkg-config, which vcpkg needs to build the dependencies.
-- A phone or emulator with Android 11 or later. Builds are for 64-bit ARM (arm64-v8a). The x86_64 emulator runs them
-  through its ARM translation, slowly.
+- A phone or emulator with Android 11 or later. Builds are for 64-bit ARM (arm64-v8a) and, for 32-bit devices,
+  armeabi-v7a. The x86_64 emulator runs both through its ARM translation, slowly.
 
 The scripts look for the SDK in `ANDROID_HOME`, or in `~/Android/Sdk`.
 
@@ -36,6 +37,11 @@ adb install -r build/outputs/apk/debug/Ladybird-debug.apk
 into `Build/android-arm64-v8a`, and gathers the libraries for Gradle. Run it again after changing native code. After
 changing only Kotlin or resources, running Gradle again is enough. `LADYBIRD_ANDROID_BUILD_DIR` builds in another
 directory.
+
+`build-native.sh armeabi-v7a` builds for 32-bit ARM devices instead, into `Build/android-armeabi-v7a`. The engine's
+optimizing JavaScript JIT generates code for 64-bit targets only, so that build runs JavaScript in the interpreter:
+the same way the WebAssembly JIT, which is also 64-bit only, stays off. Everything else, including the C++ compiler's
+optimizations and NEON, is the same.
 
 Debug builds are optimized with line tables, so backtraces show functions and lines. Their version ends in `-dev`.
 
@@ -81,7 +87,8 @@ the `android` branch.
   `adb shell run-as org.unllock.ladybird cat cache/ladybird.log` (debug builds only).
 - `adb logcat -s LadybirdLoad` shows how long pages take to load (debug builds only).
 - Crashes leave tombstones, which `llvm-symbolizer` from the NDK symbolizes against the libraries in
-  `Build/android-arm64-v8a/lib` and `UI/Android/build/helpers/arm64-v8a`.
+  `Build/android-<abi>/lib` and `UI/Android/build/helpers/<abi>`, such as `Build/android-arm64-v8a/lib` for arm64-v8a
+  and `Build/android-armeabi-v7a/lib` for armeabi-v7a.
 - Settings › Show frame rate shows how many frames a second the engine draws.
 
 ## Versions and releases
@@ -94,10 +101,15 @@ The version is in [UI/Android/version.properties](../UI/Android/version.properti
 To make a release:
 
 ```sh
-UI/Android/release.sh 0.2.0                       # Builds Build/release/Ladybird-0.2.0-arm64-v8a.apk
+UI/Android/release.sh 0.2.0                       # Builds Build/release/Ladybird-0.2.0-universal.apk
 UI/Android/release.sh 0.2.0 --publish             # Also pushes it, and makes a GitHub release
 UI/Android/release.sh 0.2.0 --publish-prerelease  # Makes a GitHub prerelease instead, which F-Droid doesn't offer
 ```
+
+A release builds three APKs: one of both phone ABIs, arm64-v8a and armeabi-v7a, which is the one a GitHub release
+leads with, and one of each ABI alone. The F-Droid repository keeps those: it is a GitHub Pages site, whose files are
+pushed with git, and git takes no file over 100 MB, while an APK of both ABIs is about 140 MB. All three are attached
+to the GitHub release.
 
 The script needs a clean tree, notes under "Unreleased", and the network: it updates the list of Certificate
 Transparency's logs with [update-ct-logs.py](../UI/Android/update-ct-logs.py), as the app stops to require Certificate
@@ -138,8 +150,9 @@ UI/Android/fdroid-repo.sh --publish  # Also pushes it to GitHub Pages
 This needs [fdroidserver](https://f-droid.org/docs/Installing_the_Server_and_Repo_Tools/), a JDK's `jar` and
 `jarsigner` (on the `PATH`, or in `JAVA_HOME`), and `config.yml` and `keystore.p12` in
 `~/.config/ladybird-android/fdroid` (or `LADYBIRD_FDROID_DIR`), which `fdroid init` makes. Keep both safe: people who
-added the repository only accept an index signed with that key. GitHub doesn't take files over 100 MB, which is a limit
-on the size of the APK.
+added the repository only accept an index signed with that key. The repository holds each release's APK of each ABI
+alone rather than its universal APK: GitHub Pages' files are pushed with git, and git takes no file over 100 MB, while
+a universal APK is about 140 MB.
 
 ## Following upstream
 
@@ -159,10 +172,12 @@ from the Actions tab:
   try it, say in the merge's message what the port had to change, and fast-forward `android` to it, as the pull request
   describes. Once `android` has the branch's upstream changes, the next run deletes the branch.
 
-Each push to `upstream-merge` runs [android-build.yml](../.github/workflows/android-build.yml), which builds the app for
-arm64-v8a, so a merge that breaks the build shows as a failed check on the pull request. It keeps the debug APK for a
-week, as the run's artifact. It only checks that the app builds, so the merge still needs trying before it goes into
-`android`. It can also be run by hand from the Actions tab.
+Each push to `upstream-merge`, and each pull request, runs [android-build.yml](../.github/workflows/android-build.yml),
+which builds the app for arm64-v8a and armeabi-v7a, so a merge that breaks the build shows as a failed check on the
+pull request. It keeps each ABI's debug APK for a week, as the run's artifact. It then runs the instrumentation tests
+of the armeabi-v7a APK on an x86_64 emulator: the ARM runners the builds use have no KVM, and KVM only runs
+same-architecture guests, so the 32-bit APK runs on the emulator through ARM translation, the way developers' APKs run
+on it. It also runs the Flap interpreter compiler's own tests. It can also be run by hand from the Actions tab.
 
 The workflow needs the secret `UPSTREAM_MERGE_TOKEN`, a fine-grained personal access token for this repository with read
 and write access to contents, workflows, pull requests and issues. The token that Actions gives a workflow can't push

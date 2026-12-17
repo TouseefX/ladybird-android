@@ -17,6 +17,6 @@
 <li>Encrypted DNS with Cloudflare, Quad9, Google or a server of your own</li>
 </ul>
 
-<p>Only 64-bit ARM phones running Android 11 or later are supported.</p>
+<p>64-bit and 32-bit ARM phones running Android 11 or later are supported.</p>
 
 <p>The source code, and a place to report problems, is at <a href="https://github.com/kleops9/ladybird-android">github.com/kleops9/ladybird-android</a>.</p>

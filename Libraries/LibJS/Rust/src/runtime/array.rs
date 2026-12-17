@@ -40,7 +40,12 @@ pub struct Array {
     base: Object,
 }
 
-const _: () = assert!(size_of::<Array>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<Array>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<Array>() == 24);
+};
 
 /// The named properties the arrays of create_with_premade_shape() hold in their cell, in its size classes.
 const ARRAY_INLINE_NAMED_CAPACITIES: [u32; 1] = [3];

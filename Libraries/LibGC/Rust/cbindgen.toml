@@ -15,3 +15,9 @@ usize_is_size_t = true
 
 [export.mangle]
 rename_types = "PascalCase"
+
+# The Rust core's exported constants and BlockDescriptor fields carry #[cfg(target_pointer_width)] pairs with
+# different values on 32- and 64-bit, which cbindgen keeps both of without a mapping: it turns the condition into
+# a test of this macro, which the C compiler defines exactly on the LP64 targets the64-bit values describe.
+[defines]
+"target_pointer_width = 64" = "__LP64__"

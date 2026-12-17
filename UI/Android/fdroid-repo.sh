@@ -27,7 +27,8 @@ FDROID=${LADYBIRD_FDROID:-$(command -v fdroid || echo "$HOME/.local/share/fdroid
 GITHUB_REPO=kleops9/ladybird-android
 PAGES_REPO=${LADYBIRD_FDROID_PAGES_REPO:-https://github.com/kleops9/ladybird-android-fdroid.git}
 APP_ID=org.unllock.ladybird
-# How many releases the repository offers. Each is about 100 MB, and GitHub Pages sites should stay under 1 GB.
+# How many releases the repository offers. Each APK holds one phone ABI and is a download of well under 100 MB, as git
+# takes no file over that, and GitHub Pages sites should stay under 1 GB.
 KEEP=3
 
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -49,14 +50,22 @@ TAGS=$(gh release list --repo "$GITHUB_REPO" --limit "$KEEP" --exclude-drafts --
 KEPT=
 for tag in $TAGS; do
     version=${tag#v}
-    apk="Ladybird-$version-arm64-v8a.apk"
-    KEPT="$KEPT $apk"
-    [ -f "$FDROID_DIR/repo/$apk" ] && continue
-    if [ -f "$SOURCE_DIR/Build/release/$apk" ]; then
-        cp "$SOURCE_DIR/Build/release/$apk" "$FDROID_DIR/repo/"
-    else
-        gh release download "$tag" --repo "$GITHUB_REPO" --pattern "$apk" --dir "$FDROID_DIR/repo"
-    fi
+    # Each release's APK of each phone ABI, which is what this repository keeps: it is a GitHub Pages site, whose files
+    # are pushed with git, and git takes no file over 100 MB, while an APK of both ABIs is about 140 MB. Releases from
+    # before arm32 support hold only the arm64-v8a one, so the armeabi-v7a APK is skipped for them.
+    for abi in arm64-v8a armeabi-v7a; do
+        apk="Ladybird-$version-$abi.apk"
+        if [ -f "$FDROID_DIR/repo/$apk" ]; then
+            KEPT="$KEPT $apk"
+            continue
+        fi
+        if [ -f "$SOURCE_DIR/Build/release/$apk" ]; then
+            cp "$SOURCE_DIR/Build/release/$apk" "$FDROID_DIR/repo/"
+        elif ! gh release download "$tag" --repo "$GITHUB_REPO" --pattern "$apk" --dir "$FDROID_DIR/repo" 2>/dev/null; then
+            continue
+        fi
+        KEPT="$KEPT $apk"
+    done
 done
 for apk in "$FDROID_DIR"/repo/*.apk; do
     case " $KEPT " in

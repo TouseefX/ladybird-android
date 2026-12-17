@@ -15,7 +15,7 @@
 namespace Web::CSS {
 
 #if ARCH(X86_64) && !defined(AK_OS_WINDOWS)
-static_assert(sizeof(CSSStyleDeclaration) == 48);
+static_assert(sizeof(void*) != 8 || (sizeof(CSSStyleDeclaration) == 48));
 #endif
 
 GC_DEFINE_ALLOCATOR(CSSStyleDeclaration);

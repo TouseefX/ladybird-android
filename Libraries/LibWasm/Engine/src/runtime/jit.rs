@@ -484,6 +484,9 @@ pub struct CallShape {
 /// adapter (see `call_from_native()`), also whether the value is in the adapter's save area, the slot it is at there
 /// or in the memory it is in otherwise, and the bits of a slot that are the value's (see `slot_bits()`).
 #[derive(Clone, Copy)]
+// The register allocator and the compiled tier read `place` and `register`; where there is no code generator they
+// are set and left alone.
+#[cfg_attr(not(any(target_arch = "x86_64", target_arch = "aarch64")), allow(dead_code))]
 struct ValueShape {
     ty: libwasm_jit::ir::Type,
     place: libwasm_jit::convention::Place,

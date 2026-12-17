@@ -1,14 +1,18 @@
 name: Android build
 
-# Builds the app for arm64-v8a when the daily upstream merge (upstream-merge.yml) pushes the upstream-merge branch, so a
-# merge that breaks the port's build shows as a failed check on its pull request. It only checks that the app builds:
-# whether it works is for someone to try. The debug APK it builds is kept for a week, as the run's artifact.
+# Builds the app for every ABI a release APK holds, arm64-v8a and armeabi-v7a, so a compile error in either is caught
+# here rather than at release, and runs the instrumentation tests of the armeabi-v7a APK on an emulator. The tests
+# cannot run natively on the emulator: ARM runners, which these builds could use for their speed, have no KVM, and KVM
+# only runs same-architecture guests, so the armeabi-v7a APK runs on an x86_64 emulator through ARM translation, the
+# same way developers' arm64-v8a APKs run on it today. It also runs Flap's own tests, the compiler of the
+# interpreter.
 #
 # Upstream's own workflows build the desktop browser, and skip themselves in this repository.
 
 on:
   push:
     branches: [upstream-merge]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -16,16 +20,20 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # A failed build pushes its logs to the ci-logs branch so they can be read from outside the run.
+  contents: write
 
 jobs:
   build:
-    if: github.repository == 'kleops9/ladybird-android'
     runs-on: ubuntu-24.04
     # The first build, with nothing cached, takes hours on the runner's 4 cores.
     timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
     env:
-      ABI: arm64-v8a
+      ABI: ${{ matrix.abi }}
       CCACHE_DIR: ${{ github.workspace }}/../ccache
       CCACHE_MAXSIZE: 4G
       CCACHE_BASEDIR: ${{ github.workspace }}
@@ -66,10 +74,15 @@ jobs:
           # The NDK is a release candidate, which only the SDK manager's other channels offer.
           ndk=$(sed -n 's/.*ndkVersion = "\(.*\)".*/\1/p' UI/Android/build.gradle.kts)
           "$sdkmanager" --channel=3 "ndk;$ndk" "cmake;3.31.6" > /dev/null
-          # The toolchain that rust-toolchain.toml names, with the target. It is also made the default: cargo runs in
-          # the build directory, which can be on the second disk, outside the checkout and its rust-toolchain.toml.
+          # The toolchain that rust-toolchain.toml names, with the target of the ABI being built. The toolchain is also
+          # made the default: cargo runs in the build directory, which can be on the second disk, outside the checkout
+          # and its rust-toolchain.toml.
+          case "$ABI" in
+            arm64-v8a) rust_target=aarch64-linux-android ;;
+            armeabi-v7a) rust_target=armv7-linux-androideabi ;;
+          esac
           rustup toolchain install
-          rustup target add aarch64-linux-android
+          rustup target add "$rust_target"
           rustup default "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
@@ -86,12 +99,98 @@ jobs:
           key: ccache-${{ env.ABI }}-${{ github.sha }}
           restore-keys: ccache-${{ env.ABI }}-
 
+      # vcpkg stops both ABIs while acquiring CMake 4.4.5 with "A suitable version of cmake
+      # was not found", after printing that it downloaded and extracted it. This fetches the
+      # same file the way any shell would, so its annotations say whether the file and the
+      # machine are fine and the problem is inside vcpkg's own copy of it, or not.
+      - name: Check the CMake tool vcpkg wants
+        run: |
+          status=0
+          {
+            df -h / /mnt || true
+            curl -sSL --max-time 120 -o /tmp/cmake-4.4.5.tgz \
+              https://github.com/Kitware/CMake/releases/download/v4.4.5/cmake-4.4.5-linux-x86_64.tar.gz \
+              && ls -la /tmp/cmake-4.4.5.tgz
+            tar tzf /tmp/cmake-4.4.5.tgz | head -3 || status=1
+            mkdir -p /tmp/cmake-tool
+            tar xzf /tmp/cmake-4.4.5.tgz -C /tmp/cmake-tool || status=1
+            /tmp/cmake-tool/cmake-4.4.5-linux-x86_64/bin/cmake --version || status=1
+          } 2>&1 | tee cmake-tool.log || status=${PIPESTATUS[0]}
+          sed 's/^/::notice::/' cmake-tool.log
+          exit "$status"
+
       - name: Build the native code
         id: native
         run: |
           ccache --zero-stats
-          UI/Android/build-native.sh "$ABI"
+          # The errors are repeated as annotations because a job's log is not reachable from every client. The tail
+          # is annotated even when the build succeeds, until the build's own success has been seen once.
+          status=0
+          UI/Android/build-native.sh "$ABI" 2>&1 | tee build.log || status=${PIPESTATUS[0]}
           ccache --show-stats
+          # The log's shape and vcpkg's own log are annotated whichever way the step ends: a
+          # build that ends too early says more by what is missing than by an error line, and
+          # a job only keeps so many annotations, so the things that must be seen come first.
+          echo "build step status: $status"
+          # Where the script's own output landed, and whether the seed filled vcpkg's tool directories.
+          pwd | sed 's/^/::error::cwd: /'
+          ls -la build.log 2>&1 | sed 's/^/::error::build-log: /' || true
+          wc -c build.log 2>&1 | sed 's/^/::error::build-log-bytes: /' || true
+          ls -la Build/vcpkg-release/downloads Build/vcpkg-release/downloads/tools 2>&1 | head -20 | sed 's/^/::error::vcpkg-downloads: /' || true
+          if [ -f "Build/android-$ABI/vcpkg-manifest-install.log" ]; then
+            echo "::notice::vcpkg manifest log:"
+            head -40 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::notice::/'
+            echo "::error::manifest log: $(wc -l < "Build/android-$ABI/vcpkg-manifest-install.log") lines"
+            grep -n -i 'error\|failed\|considered\|expected\|cmake' "Build/android-$ABI/vcpkg-manifest-install.log" | tail -30 | sed 's/^/::error::mline: /'
+            tail -15 "Build/android-$ABI/vcpkg-manifest-install.log" | sed 's/^/::error::mend: /'
+          fi
+          find Build/vcpkg-release -maxdepth 3 -name '*tool*.json' -o -maxdepth 3 -name 'vcpkgTools*' 2>/dev/null | sed 's/^/::error::toolcfg: /'
+          for f in $(find Build/vcpkg-release -maxdepth 3 -name '*tool*.json' 2>/dev/null); do
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); e=[x for x in (d if isinstance(d,list) else d.get('tools',d)) if isinstance(x,dict) and x.get('name')=='cmake']; print(sys.argv[1], json.dumps(e,indent=1)[:900])" "$f" 2>&1 | sed 's/^/::error::cmakedata: /' || true
+          done
+          echo "::notice::log lines: $(wc -l < build.log)"
+          grep -n 'ladybird-android:\|cmake exited\|ninja exited\|Configuring done\|ninja: \|sha512\|cmake version\|tool name' build.log | head -30 | sed 's/^/::notice::/' || true
+          # Where the disk stood when the build stopped, and what the log says around the
+          # CMake tool vcpkg could not settle on, which is the failure both ABIs reach.
+          df -h / /mnt 2>/dev/null | sed 's/^/::notice::/' || true
+          grep -n -B3 -A6 'suitable version\|Extracting cmake\|Downloading https' build.log | head -40 | sed 's/^/::notice::/' || true
+          if [ "$status" -ne 0 ]; then
+            tail -25 build.log | sed 's/^/::error::/'
+          else
+            tail -25 build.log | sed 's/^/::notice::/'
+          fi
+          # A build that produces no engine library has not built the engine, whatever its exit code says.
+          if [ ! -f "Build/android-$ABI/lib/libladybird.so" ]; then
+            echo "::error::Build/android-$ABI/lib/libladybird.so was not produced"
+            ls -la "Build/android-$ABI" 2>/dev/null | head -20 | sed 's/^/::error::/' || true
+            status=1
+          fi
+          exit "$status"
+
+      # The annotation endpoint only ever hands back part of what a job emitted, and artifact
+      # downloads are not reachable from every client either, so a failed build copies its raw
+      # logs onto the ci-logs branch, where they can be read whole through the GitHub API.
+      - name: Publish the failed build's logs
+        if: failure() && steps.native.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          stage=/tmp/ci-logs-$ABI
+          rm -rf "$stage" && mkdir -p "$stage"
+          # The other ABI's job may have published already, so its files are carried along.
+          git clone -q --depth 1 --branch ci-logs \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$stage" 2>/dev/null \
+            || (cd "$stage" && git init -q)
+          cp build.log "$stage/build-$ABI.log" 2>/dev/null || true
+          cp "Build/android-$ABI/vcpkg-manifest-install.log" "$stage/manifest-$ABI.log" 2>/dev/null || true
+          cp cmake-tool.log "$stage/cmake-tool-$ABI.log" 2>/dev/null || true
+          ls -la "$stage"
+          cd "$stage"
+          git config user.email ci@ladybird.local
+          git config user.name "CI logs"
+          git add -A
+          git diff --cached --quiet || git commit -qm "logs for $GITHUB_SHA ($ABI)"
+          git push -qf origin ci-logs
 
       # Kept when the build fails too, as what was built still makes the next try quicker.
       - uses: actions/cache/save@v6.1.0
@@ -106,14 +205,119 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ env.ABI }}-${{ github.sha }}
 
+      # The instrumentation test APK is built here, next to the app, so both are signed with this runner's debug key
+      # and the test APK installs over the app it tests.
       - name: Build the APK
         working-directory: UI/Android
-        run: ./gradlew --no-daemon assembleDebug "-PladybirdNativeBuildDir=$GITHUB_WORKSPACE/Build/android-$ABI"
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest "-PladybirdNativeBuildDir=$GITHUB_WORKSPACE/Build/android-$ABI"
+          cp build/outputs/apk/debug/Ladybird-debug.apk "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk"
+          cp build/outputs/apk/androidTest/debug/Ladybird-debug-androidTest.apk \
+            "$GITHUB_WORKSPACE/Ladybird-androidTest-$ABI-$GITHUB_SHA.apk"
+          # The APK must hold the engine library of its ABI, or it is a shell that cannot run.
+          if ! unzip -l "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk" | grep -q "lib/$ABI/libladybird.so"; then
+            echo "::error::the APK does not contain lib/$ABI/libladybird.so"
+            unzip -l "$GITHUB_WORKSPACE/Ladybird-debug-$ABI-$GITHUB_SHA.apk" | grep ' lib/' | sed 's/^/::error::/' || true
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Ladybird-debug-${{ env.ABI }}-${{ github.sha }}
-          path: UI/Android/build/outputs/apk/debug/Ladybird-debug.apk
+          name: Ladybird-${{ env.ABI }}-${{ github.sha }}
+          path: Ladybird-*.apk
           retention-days: 7
           # An APK is a zip already.
           compression-level: 0
+
+  test:
+    name: Test armeabi-v7a on x86_64 emulator
+    needs: build
+    runs-on: ubuntu-24.04
+    # The emulator boots translated, which is slower than native.
+    timeout-minutes: 180
+    env:
+      ABI: armeabi-v7a
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Download the app and its instrumentation tests
+        uses: actions/download-artifact@v7.0.2
+        with:
+          name: Ladybird-armeabi-v7a-${{ github.sha }}
+
+      # The runners have KVM, but udev gives it to the runner's group only after this rule is in place, and the
+      # emulator runs unaccelerated, at a tenth of the speed, without it.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up Java
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      # The app is armeabi-v7a only, which the x86_64 image runs through its ARM translation, as it runs the
+      # arm64-v8a APKs developers install on it.
+      - name: Run the instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r Ladybird-debug-armeabi-v7a-*.apk
+            adb install -r Ladybird-androidTest-armeabi-v7a-*.apk
+            adb shell am instrument -w org.unllock.ladybird.test/androidx.test.runner.AndroidJUnitRunner
+
+      - name: Dump the logs
+        if: failure()
+        run: |
+          adb logcat -d > logcat.txt || true
+          adb shell run-as org.unllock.ladybird cat cache/ladybird.log > ladybird.log || true
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: test-logs
+          path: |
+            logcat.txt
+            ladybird.log
+          retention-days: 7
+
+  rust:
+    name: Rust check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The crates build for the host here, which catches what they don't compile on, without the hour vcpkg and the
+      # engine take first. The build scripts run too, so the interpreter's layout and assembly are made and checked.
+      # The errors are repeated as annotations because a job's log is not reachable from every client.
+      - name: Check the workspace
+        run: |
+          status=0
+          cargo check --workspace 2>&1 | tee check.log || status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            { grep -E '^error(\[|:)|panicked at' check.log || tail -40 check.log; } | head -40 | sed 's/^/::error::/'
+          fi
+          exit "$status"
+
+  flap:
+    name: Flap tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Run Flap's tests
+        run: |
+          status=0
+          cargo test --manifest-path Libraries/LibJS/Flap/Cargo.toml 2>&1 | tee test.log || status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            { grep -E '^error(\[|:)|panicked at' test.log || tail -40 test.log; } | head -40 | sed 's/^/::error::/'
+          fi
+          exit "$status"

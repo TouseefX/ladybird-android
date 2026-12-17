@@ -51,6 +51,23 @@ pub use aarch64::*;
 #[cfg(target_arch = "x86_64")]
 pub use x86_64::*;
 
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+mod unsupported {
+    use super::Register;
+
+    /// Where the vector registers would start, past every general purpose one: no register is an FPR where there is
+    /// no code generator.
+    pub const FPR_BASE: Register = 32;
+    /// No registers to pass or return in, so `places()` gives every value a memory place.
+    pub const GPR_ARGUMENTS: [Register; 0] = [];
+    pub const FPR_ARGUMENTS: [Register; 0] = [];
+    pub const GPR_RESULTS: [Register; 0] = [];
+    pub const FPR_RESULTS: [Register; 0] = [];
+}
+
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+pub use unsupported::*;
+
 /// Registers as the register allocator numbers them: general purpose registers by their encoding, vector registers
 /// from `FPR_BASE` on.
 pub type Register = u8;

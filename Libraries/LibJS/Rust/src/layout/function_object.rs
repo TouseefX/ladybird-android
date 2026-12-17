@@ -42,7 +42,12 @@ pub struct NativeFunction {
     pub raw_native_function_index: Cell<u32>,
 }
 
-const _: () = assert!(size_of::<NativeFunction>() == 72);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<NativeFunction>() == 72);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<NativeFunction>() == 56);
+};
 const _: () = assert!(core::mem::offset_of!(NativeFunction, inline_named_storage) == size_of::<Object>());
 
 #[repr(C)]
@@ -50,7 +55,12 @@ pub struct RawNativeFunction {
     pub base: NativeFunction,
 }
 
-const _: () = assert!(size_of::<RawNativeFunction>() == 72);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<RawNativeFunction>() == 72);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<RawNativeFunction>() == 56);
+};
 
 /// A raw native getter that reads a wrapped value straight out of a platform object, at offsets the embedder provides:
 /// word offsets of pointer-sized fields, and the byte offset of the implementation value, which is a compressed cell
@@ -87,7 +97,12 @@ pub struct EcmascriptFunctionObject {
     pub base: FunctionObject,
 }
 
-const _: () = assert!(size_of::<EcmascriptFunctionObject>() == 32);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<EcmascriptFunctionObject>() == 32);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<EcmascriptFunctionObject>() == 24);
+};
 
 /// What an ECMAScript function object keeps where other objects have the pointer to their indexed elements. Hardly any
 /// function has indexed properties, and those it has stay in a dictionary outside of the cell (see

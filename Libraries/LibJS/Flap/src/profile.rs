@@ -138,6 +138,23 @@ impl Profile {
                 SizeOfExecutionContext,
                 CanonicalNanBits,
             ],
+            // ARMv7 nan-boxes its values the way AArch64 does, so it needs the same constants.
+            (Self::JavaScript, Architecture::Arm) => &[
+                Int32Tag,
+                BooleanTag,
+                SlowPathContinuationBit,
+                VmRunningExecutionContext,
+                VmBreakpointController,
+                VmHeapRegionBase,
+                ExecutionContextExecutable,
+                ExecutionContextProgramCounter,
+                ExecutableBytecodeData,
+                ExecutableDispatchTableIndex,
+                VmDispatchTables,
+                DispatchTableIndexMask,
+                SizeOfExecutionContext,
+                CanonicalNanBits,
+            ],
             (Self::WebAssembly, _) => &[],
         }
     }

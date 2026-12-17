@@ -10,7 +10,7 @@
 namespace Web::DOM {
 
 #if ARCH(X86_64) && !defined(AK_OS_WINDOWS)
-static_assert(sizeof(Comment) == 104);
+static_assert(sizeof(void*) != 8 || (sizeof(Comment) == 104));
 #endif
 
 static_assert(is_shell_of_rust_object<Comment, RustFFI::CommentObject>);

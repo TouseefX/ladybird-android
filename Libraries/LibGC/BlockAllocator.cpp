@@ -9,6 +9,7 @@
 #include <AK/Checked.h>
 #include <AK/Mutex.h>
 #include <AK/NeverDestroyed.h>
+#include <AK/NumericLimits.h>
 #include <AK/Platform.h>
 #include <AK/Time.h>
 #include <AK/Try.h>
@@ -37,7 +38,9 @@ public:
 
     HeapRegion()
     {
-        static_assert(sizeof(FlatPtr) >= sizeof(u64));
+        // The reservation is twice the region, and its base, every offset within it, and the address just past its end
+        // all stay within a FlatPtr. The smaller 32-bit region keeps that true when FlatPtr is 32 bits wide.
+        static_assert(HEAP_REGION_SIZE * 2 <= NumericLimits<FlatPtr>::max());
         Checked<size_t> reservation_size = size;
         reservation_size += size;
         VERIFY(!reservation_size.has_overflow());

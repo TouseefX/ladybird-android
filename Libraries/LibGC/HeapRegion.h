@@ -14,18 +14,29 @@
 
 namespace GC {
 
-// 32 GiB is what a 32-bit cell offset in units of the 8-byte cell alignment can address. It is the same on every target,
-// and small enough for the second region-sized reservation used to align its base to fit in the user address space of
-// Sv39 RISC-V, 39-bit AArch64, and the application ranges of the sanitizers.
+#if defined(AK_ARCH_64_BIT)
+// 32 GiB is what a 32-bit cell offset in units of the 8-byte cell alignment can address. It is the same on every
+// 64-bit target, and small enough for the second region-sized reservation used to align its base to fit in the user
+// address space of Sv39 RISC-V, 39-bit AArch64, and the application ranges of the sanitizers.
 static constexpr size_t HEAP_REGION_SIZE = 32ull * GiB;
-static_assert(is_power_of_two(HEAP_REGION_SIZE));
-static constexpr size_t HEAP_REGION_OFFSET_MASK = HEAP_REGION_SIZE - 1;
-
 // The bottom of the region is reserved but never committed, so no cell has an offset below 4 GiB. A compressed cell
 // pointer below 512 Mi then never decodes to a cell. That keeps small integers from looking like one, and also the low
 // half of a pointer to memory less than 512 MiB into any mapping aligned to 4 GiB or more, such as this region itself.
 // Such low halves are all over the stack, so a smaller guard has the conservative scanner keep cells alive for them.
 static constexpr size_t HEAP_REGION_LOW_GUARD_SIZE = 4ull * GiB;
+#else
+// A 32-bit process has 4 GiB of address space at most, and reserving twice the region to align its base has to fit in
+// it beside the primitive storage cage, the libraries, and the stacks, so the region is far smaller here. 512 MiB
+// leaves room for all of that and still holds a JavaScript heap of a few hundred megabytes, which is what a device
+// that runs 32-bit code can spare.
+static constexpr size_t HEAP_REGION_SIZE = 512ull * MiB;
+// The same guard at a scale that fits: a compressed cell pointer below 64 Mi / 8 never decodes to a cell, so small
+// integers still do not look like one. A larger integer that lands on a live cell keeps it alive, which is what a
+// conservative scan does with such a word anyway.
+static constexpr size_t HEAP_REGION_LOW_GUARD_SIZE = 64ull * MiB;
+#endif
+static_assert(is_power_of_two(HEAP_REGION_SIZE));
+static constexpr size_t HEAP_REGION_OFFSET_MASK = HEAP_REGION_SIZE - 1;
 
 // The top of the region is reserved but never committed either. Decoding any offset lands inside the region, and this
 // keeps a field access through the decoded address from reaching memory past the end of the reservation.

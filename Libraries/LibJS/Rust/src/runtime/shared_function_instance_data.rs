@@ -212,7 +212,12 @@ pub struct SharedFunctionInstanceDataStorage {
 }
 
 // NB: Every function has these bytes.
-const _: () = assert!(size_of::<SharedFunctionInstanceData>() == 88);
+const _: () = {
+    #[cfg(target_pointer_width = "64")]
+    assert!(size_of::<SharedFunctionInstanceData>() == 88);
+    #[cfg(target_pointer_width = "32")]
+    assert!(size_of::<SharedFunctionInstanceData>() == 72);
+};
 
 /// The most properties that constructions make room for ahead (the largest inline capacity of plain objects).
 const MAX_CONSTRUCT_RESERVE: u32 = 16;

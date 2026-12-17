@@ -109,7 +109,7 @@ DecoderErrorOr<Optional<Sample>> SampleTableIterator::next(TrackEntry const& tra
     };
     Checked<size_t> end = m_data_position;
     end += size;
-    if (end.has_overflow() || end.value() > NumericLimits<i64>::max())
+    if (end.has_overflow() || exceeds_i64_limits(end.value()))
         return DecoderError::corrupted("Sample data offset overflow"sv);
     m_data_position = end.value();
     m_decode_time = saturating_add(m_decode_time, static_cast<i64>(m_delta));

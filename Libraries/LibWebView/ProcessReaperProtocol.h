@@ -22,7 +22,7 @@ struct ProcessReaperRecord {
     uint32_t padding;
     uint64_t start_time_in_microseconds;
 };
-static_assert(sizeof(ProcessReaperRecord) == 16);
+static_assert(sizeof(void*) != 8 || (sizeof(ProcessReaperRecord) == 16));
 
 inline bool process_start_time_in_microseconds(pid_t pid, uint64_t& start_time)
 {

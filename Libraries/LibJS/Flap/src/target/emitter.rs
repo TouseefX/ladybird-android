@@ -285,11 +285,19 @@ fn emit_raw_bytes_dispatch_tables(out: &mut String, program: &MachineProgram) {
     w!(out, "CSYM({handler_ranges}):");
     for index in 0..DISPATCH_TABLE_SIZE {
         let handler = program.dispatch_handlers.get(index).copied().flatten();
-        emit_handler_range(out, name(&handler));
+        emit_handler_range(out, ".quad", name(&handler));
     }
     w!(out);
     w!(out, ".text");
     w!(out);
+}
+
+/// The width of one dispatch-table entry: a pointer in the target's address size.
+fn dispatch_entry_directive(program: &MachineProgram) -> &'static str {
+    match program.target.architecture {
+        crate::Architecture::Arm => ".word",
+        _ => ".quad",
+    }
 }
 
 pub(crate) fn emit_dispatch_tables(out: &mut String, program: &MachineProgram) {
@@ -305,6 +313,7 @@ pub(crate) fn emit_dispatch_tables(out: &mut String, program: &MachineProgram) {
     w!(out, ".p2align 3");
     // The runtime picks a dispatch table for each executable (see
     // VmDispatchTables), so both tables are global.
+    let entry = dispatch_entry_directive(program);
     let dispatch_table = program.interpreter_symbol("dispatch_table");
     w!(out, ".globl CSYM({dispatch_table})");
     w!(out, "CSYM({dispatch_table}):");
@@ -319,10 +328,10 @@ pub(crate) fn emit_dispatch_tables(out: &mut String, program: &MachineProgram) {
         let handler_name = handler
             .and_then(|handler| handler_names.get(&handler).copied())
             .unwrap_or("fallback");
-        w!(out, "    .quad asm_handler_{handler_name}");
+        w!(out, "    {entry} asm_handler_{handler_name}");
     }
     for _ in program.dispatch_handlers.len()..DISPATCH_TABLE_SIZE {
-        w!(out, "    .quad asm_handler_fallback");
+        w!(out, "    {entry} asm_handler_fallback");
     }
     w!(out);
 
@@ -331,7 +340,7 @@ pub(crate) fn emit_dispatch_tables(out: &mut String, program: &MachineProgram) {
     w!(out, "CSYM({debug_dispatch_table}):");
     w!(out, "asm_debug_dispatch_table:");
     for _ in 0..DISPATCH_TABLE_SIZE {
-        w!(out, "    .quad asm_debugger_trampoline");
+        w!(out, "    {entry} asm_debugger_trampoline");
     }
     w!(out);
 
@@ -343,21 +352,21 @@ pub(crate) fn emit_dispatch_tables(out: &mut String, program: &MachineProgram) {
         let handler_name = handler
             .and_then(|handler| handler_names.get(&handler).copied())
             .unwrap_or("fallback");
-        emit_handler_range(out, handler_name);
+        emit_handler_range(out, entry, handler_name);
     }
     for _ in program.dispatch_handlers.len()..DISPATCH_TABLE_SIZE {
-        emit_handler_range(out, "fallback");
+        emit_handler_range(out, entry, "fallback");
     }
     w!(out);
     w!(out, ".text");
     w!(out);
 }
 
-pub(crate) fn emit_handler_range(out: &mut String, handler_name: &str) {
-    w!(out, "    .quad asm_handler_{handler_name}");
-    w!(out, "    .quad asm_handler_{handler_name}_hot_end");
-    w!(out, "    .quad asm_handler_{handler_name}_cold");
-    w!(out, "    .quad asm_handler_{handler_name}_cold_end");
+pub(crate) fn emit_handler_range(out: &mut String, directive: &str, handler_name: &str) {
+    w!(out, "    {directive} asm_handler_{handler_name}");
+    w!(out, "    {directive} asm_handler_{handler_name}_hot_end");
+    w!(out, "    {directive} asm_handler_{handler_name}_cold");
+    w!(out, "    {directive} asm_handler_{handler_name}_cold_end");
 }
 
 pub(crate) fn emit_handlers(
