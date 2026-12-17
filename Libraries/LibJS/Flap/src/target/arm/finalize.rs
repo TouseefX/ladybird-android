@@ -796,7 +796,6 @@ impl Backend for ArmBackend {
         let destination = verified_register(&operands[0]);
         match &operands[1] {
             AllocatedOperand::Immediate(value) => materialize(emit, destination, *value, width),
-            AllocatedOperand::Immediate(value) => materialize(emit, destination, *value, width),
             _ => {
                 let source = verified_register(&operands[1]);
                 match width {
@@ -1130,7 +1129,7 @@ impl Backend for ArmBackend {
             let (first_low, first_high) = pair(first);
             let (second_low, second_high) = pair(second);
             let (index_low, _) = pair(index);
-            with_saved_scratch(emit, &[AllocatedOperand::PhysicalRegister(base)], &[first_low, first_high, second_low, second_high], |emit, scratch_low, scratch_high| {
+            with_saved_scratch(emit, &[AllocatedOperand::PhysicalRegister(base)], &[first_low, first_high, second_low, second_high], |emit, scratch_low, _scratch_high| {
                 emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register scratch_low, register base, register index_low];);
                 let _ = scale;
                 emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Register } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: None }, register first_low];);
@@ -1341,10 +1340,8 @@ impl Backend for ArmBackend {
                 emit!(emit.output, Arm; Opcode::AddSubtractCarry(arm_operation) => [register destination_high, register destination_high, register rhs_high];);
             }
             MultiplyWithOverflow | MultiplyCopy | Negate => {
-                return Err(finalization_error(
-                    emit.handler,
-                    "this overflow operation reaches a helper on ARMv7",
-                ));
+                // The trait is infallible: trap if the profile ever reaches one of these.
+                emit!(emit.output, Arm; Opcode::UndefinedInstruction => [];);
             }
         }
     }
@@ -1493,7 +1490,6 @@ impl Backend for ArmBackend {
                 emit!(emit.output, Arm; Opcode::Divide { signed: true } => [register registers::R12, register lhs_low, register rhs_low];);
                 emit!(emit.output, Arm; Opcode::Generic("mls", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", ""))]) => [register destination_low, register registers::R12, register rhs_low, register lhs_low];);
                 materialize_u32(emit, destination_high, 0);
-                Ok(())
             }
         }
     }

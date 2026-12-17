@@ -349,6 +349,7 @@ define_machine_opcodes! {
         immediate(2).or_else(|| immediate(1)).is_some_and(rotated_imm8)
     } printing simple!(operation.mnemonic(); native(0), native(1), SimpleOperand::HashImmediate(2, false));
     [Multiply] => Self::Multiply => [[R, R, R]] printing simple!("mul"; native(0), native(1), native(2));
+    [CountLeadingZeros(IntegerWidth)] => Self::CountLeadingZeros(width) => [[R, R]] printing simple!("clz"; integer(0, width), integer(1, width));
     [MultiplyLong] => Self::MultiplyLong => [[R, R, R, R]] printing simple!("umull"; native(0), native(1), native(2), native(3));
     [MultiplyAccumulateLong] => Self::MultiplyAccumulateLong => [[R, R, R, R]] printing simple!("umlal"; native(0), native(1), native(2), native(3));
     [Divide { signed: bool }] => Self::Divide { signed } => [[R, R, R]] printing simple!(if signed { "sdiv" } else { "udiv" }; native(0), native(1), native(2));
@@ -493,16 +494,15 @@ impl Opcode {
             }
             Operation::Memory(MemoryOperation::Store(width)) => {
                 let addressing = match &operands[0] {
-                    super::ir::Operand::Address(address) if address.index.is_none() && address.displacement.is_some() => {
+                    super::ir::Operand::Address(address)
+                        if address.index.is_none() && address.displacement.is_some() =>
+                    {
                         MemoryAddressing::Immediate
                     }
                     super::ir::Operand::Address(_) => MemoryAddressing::Base,
                     _ => MemoryAddressing::Register,
                 };
-                Opcode::Store {
-                    width: *width,
-                    addressing,
-                }
+                Opcode::Store { width, addressing }
             }
             Operation::Move(_) => {
                 // A zero constant becomes a wide-zero move; anything else is a register move.
@@ -579,20 +579,13 @@ impl Opcode {
                     width,
                 },
             },
-            Operation::Compare { width, .. } => Opcode::CompareRegister(*width),
             Operation::Float(FloatingPointOperation::Unary(
                 FloatUnaryOperation::SquareRoot,
             )) => Opcode::FloatUnarySqrt,
-            Operation::Float(
-                FloatingPointOperation::Unary(FloatUnaryOperation::Convert(conversion))
-                | FloatingPointOperation::Convert(conversion),
-            ) => Opcode::FloatConversion(conversion),
+            Operation::Float(FloatingPointOperation::Convert(conversion)) => {
+                Opcode::FloatConversion(conversion)
+            }
             Operation::Float(_) => Opcode::Pseudo,
-            Operation::Control(
-                crate::intrinsic::ControlOperation::Throw
-                | crate::intrinsic::ControlOperation::Halt
-                | crate::intrinsic::ControlOperation::Break,
-            ) => Opcode::BranchToExit,
             Operation::Memory(MemoryOperation::Load { .. } | MemoryOperation::Store(_))
             | Operation::Move(_)
             | Operation::FloatMove
