@@ -932,9 +932,9 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     )
                     .arm(
                         spec()
-                            .inputs(&[super::registers::arm::R0, super::registers::arm::R1])
+                            .inputs(&[super::registers::arm::R0, super::registers::arm::R2])
                             .outputs(&[super::registers::arm::R0])
-                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R1), (3, super::registers::arm::R0)]),
+                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R2), (3, super::registers::arm::R0)]),
                     )
             }
         }
@@ -952,7 +952,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .arm(
                         spec()
                             .outputs(&[super::registers::arm::R0, super::registers::arm::R1])
-                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R1)])
+                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R2)])
                             .scratches(&[super::registers::arm::R12]),
                     )
             }

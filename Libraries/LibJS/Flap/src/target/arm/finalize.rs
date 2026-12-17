@@ -493,23 +493,36 @@ impl Backend for ArmBackend {
     }
 
     fn binary_slow_path_call(&self, emit: &mut Emit<'_>, operands: &[AllocatedOperand]) -> Result<(), CompileError> {
-        // Operands: relocation, lhs, rhs. The convention passes them in r0 and r1.
-        let [lhs, rhs] = [verified_register(&operands[1]), verified_register(&operands[2])];
-        move_u64(emit, registers::R0, lhs);
-        move_u64(emit, registers::R1, rhs);
-        emit!(emit.output, Arm; Opcode::BranchLink => [relocation operands.relocation(0)];);
-        Ok(())
-    }
-
-    fn jump_slow_path_call(&self, emit: &mut Emit<'_>, operands: &[AllocatedOperand]) -> Result<(), CompileError> {
-        let [first, second, third] = [
+        // Operands: relocation, destination, lhs, rhs. AAPCS-32: r0 = vm, r1 = pc, the
+        // first u64 in r2:r3, the second on the stack (the call is terminal, so the frame
+        // pointer still unwinds past the pushes).
+        vm_pc_arguments(emit);
+        let [destination, lhs, rhs] = [
             verified_register(&operands[1]),
             verified_register(&operands[2]),
             verified_register(&operands[3]),
         ];
-        move_u64(emit, registers::R0, first);
-        move_u64(emit, registers::R1, second);
-        move_u64(emit, registers::R2, third);
+        move_u64(emit, registers::R2, lhs);
+        push_u64_argument(emit, rhs);
+        emit!(emit.output, Arm; Opcode::BranchLink => [relocation operands.relocation(0)];);
+        move_u64(emit, destination, registers::R0);
+        Ok(())
+    }
+
+    fn jump_slow_path_call(&self, emit: &mut Emit<'_>, operands: &[AllocatedOperand]) -> Result<(), CompileError> {
+        // Operands: relocation, lhs, rhs, true target, false target. AAPCS-32: r0 = vm,
+        // r1 = pc, lhs in r2:r3, and rhs plus both targets on the stack, lowest word first.
+        vm_pc_arguments(emit);
+        let [lhs, rhs, true_target, false_target] = [
+            verified_register(&operands[1]),
+            verified_register(&operands[2]),
+            verified_register(&operands[3]),
+            verified_register(&operands[4]),
+        ];
+        move_u64(emit, registers::R2, lhs);
+        push_stack_argument(emit, false_target);
+        push_stack_argument(emit, true_target);
+        push_u64_argument(emit, rhs);
         emit!(emit.output, Arm; Opcode::BranchLink => [relocation operands.relocation(0)];);
         Ok(())
     }
@@ -1620,6 +1633,28 @@ impl Backend for ArmBackend {
             "atomic operations are not used by the JavaScript profile",
         ))
     }
+}
+
+/// r0 = vm*, r1 = the pc offset from the bytecode base, the first two words of every
+/// slow-path call.
+fn vm_pc_arguments(emit: &mut Emit<'_>) {
+    emit!(emit.output, Arm; Opcode::MoveRegister(IntegerWidth::U32) => [register registers::R0, register registers::R10];);
+    emit!(emit.output, Arm; Opcode::MoveRegister(IntegerWidth::U32) => [register registers::R1, register registers::R4];);
+}
+
+/// Push a u64 argument: four words below sp, lowest word at [sp] after the pushes.
+fn push_u64_argument(emit: &mut Emit<'_>, value: PhysicalRegister) {
+    let (low, high) = pair(value);
+    for register in [high, low] {
+        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: registers::SP, index: None, scale: None, displacement: Some(-4) }, register register];);
+        emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Subtract, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 4];);
+    }
+}
+
+/// Push a single-word argument below sp.
+fn push_stack_argument(emit: &mut Emit<'_>, value: PhysicalRegister) {
+    emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: registers::SP, index: None, scale: None, displacement: Some(-4) }, register value];);
+    emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Subtract, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 4];);
 }
 
 /// Store a u64 value at `[values + offset]`.
