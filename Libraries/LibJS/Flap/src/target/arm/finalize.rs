@@ -27,12 +27,13 @@ use crate::target::description::{
     MemoryWidth, Operation, OverflowOperation, PairWidth, ShiftOperation, SignCondition, ZeroCondition,
 };
 use crate::target::finalize_support::{
-    AllocatedOperands, Emit, finalization_error, finalize_error, machine_address, memory_branch, verified_register,
+    AllocatedOperands, Emit, finalization_error, machine_address, memory_branch, verified_register,
 };
-use crate::target::ir::{AllocatedOperand, MachineInstruction, MachineMemoryAddress, MachineOperand};
+use crate::target::ir::{AllocatedOperand, MachineMemoryAddress};
 use crate::target::machine_verify::emit_machine_instructions as emit;
 use crate::target::registers::{PhysicalRegister, RegisterClass, arm as registers};
 use crate::CompileError;
+use crate::intrinsic::IntegerSignedness;
 
 use super::Slot;
 
@@ -111,10 +112,13 @@ fn with_saved_scratch(
         body(emit, low, high);
         return;
     };
-    // Saving the pair itself keeps whatever the allocator placed in it intact.
-    emit!(emit.output, Arm; Opcode::Generic("push", [Some(Slot::Register("{", "}")), None, None, None]) => [register low, register high];);
+    // Saving the pair itself keeps whatever the allocator placed in it intact: strd the pair
+    // below sp, then restore in the same order with ldrd.
+    emit!(emit.output, Arm; Opcode::Generic("strd", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Literal("[sp]")), None]) => [register low, register high];);
+    emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Subtract, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 8];);
     body(emit, low, high);
-    emit!(emit.output, Arm; Opcode::Generic("pop", [Some(Slot::Register("{", "}")), None, None, None]) => [register high, register low];);
+    emit!(emit.output, Arm; Opcode::Generic("ldrd", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Literal("[sp]")), None]) => [register low, register high];);
+    emit!(emit.output, Arm; Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register registers::SP, register registers::SP, immediate 8];);
 }
 
 /// The trailing scratch pair when the instruction declared one and it does not collide with
@@ -396,7 +400,7 @@ impl Backend for ArmBackend {
         if rotated_imm8(mask) {
             emit!(emit.output, Arm; Opcode::LogicalImmediate { operation: LogicalOperation::And } => [register destination_low, register destination_low, immediate mask];);
         } else {
-            with_saved_scratch(emit, &[destination], &[destination_low, destination_high], |emit, scratch_low, _| {
+            with_saved_scratch(emit, &[AllocatedOperand::PhysicalRegister(destination)], &[destination_low, destination_high], |emit, scratch_low, _scratch_high| {
                 materialize_u32(emit, scratch_low, mask);
                 emit!(emit.output, Arm; Opcode::Logical { operation: LogicalOperation::And } => [register destination_low, register destination_low, register scratch_low];);
             });
@@ -482,7 +486,7 @@ impl Backend for ArmBackend {
         source: PhysicalRegister,
         _scratches: &[AllocatedOperand],
         failure: &Label,
-    ) -> Result<(), CompileError> {
+    ) {
         let FloatingPointOperation::Convert(conversion) = operation else {
             unreachable!("checked conversion operation was verified");
         };
@@ -494,7 +498,6 @@ impl Backend for ArmBackend {
         emit!(emit.output, Arm; Opcode::CompareDouble => [register FLOAT_SCRATCH, register source];);
         emit!(emit.output, Arm; Opcode::MoveFloatStatus => [];);
         emit!(emit.output, Arm; Opcode::BranchCondition(ArmCondition::NotEqual) => [label failure.clone()];);
-        Ok(())
     }
 
     fn helper_call(&self, emit: &mut Emit<'_>, function: crate::low_ir::Relocation, argument_count: usize) {
@@ -604,9 +607,11 @@ impl Backend for ArmBackend {
         let rhs = &operands[1];
         let condition = match operation {
             Operation::Branch(BranchOperation::Equality { condition, .. }) => arm_condition(condition),
-            Operation::Branch(BranchOperation::Ordered { condition, .. }) => {
-                relation_condition(condition, false)
-            }
+            Operation::Branch(BranchOperation::Ordered {
+                relation,
+                signedness,
+                ..
+            }) => relation_condition(relation, signedness == IntegerSignedness::Signed),
             _ => unreachable!("scalar compare branch operation was verified"),
         };
         match operation {
@@ -649,7 +654,9 @@ impl Backend for ArmBackend {
         let bit = u32::try_from(operands.immediate(1)).unwrap_or(63);
         let condition = match operation {
             Operation::Branch(BranchOperation::Bit(condition)) => condition.select(ArmCondition::Minus, ArmCondition::Plus),
-            Operation::Branch(BranchOperation::Bits { condition, .. }) => condition,
+            Operation::Branch(BranchOperation::Bits { condition, .. }) => {
+                condition.select(ArmCondition::Minus, ArmCondition::Plus)
+            }
             _ => unreachable!("bit branch operation was verified"),
         };
         let (low, high) = pair(value);
@@ -706,7 +713,7 @@ impl Backend for ArmBackend {
         operands: &[AllocatedOperand],
     ) -> Result<(), CompileError> {
         let target = operands.label(operands.len() - 1);
-        let kind = memory_branch(emit, operation, operands, emit.handler)?;
+        let kind = memory_branch(operation, operands, None, emit.handler)?;
         match kind {
             crate::target::finalize_support::MemoryBranch::CompareRegister {
                 width,
@@ -789,7 +796,7 @@ impl Backend for ArmBackend {
         let destination = verified_register(&operands[0]);
         match &operands[1] {
             AllocatedOperand::Immediate(value) => materialize(emit, destination, *value, width),
-            AllocatedOperand::ValueConstant(value) => materialize(emit, destination, *value, width),
+            AllocatedOperand::Immediate(value) => materialize(emit, destination, *value, width),
             _ => {
                 let source = verified_register(&operands[1]);
                 match width {
@@ -825,7 +832,7 @@ impl Backend for ArmBackend {
                 1 => {
                     emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register destination_low, register destination_low, register index_low];);
                 }
-                _ if scale.is_power_of_two() => {
+                _ if scale > 0 && (scale as u64).is_power_of_two() => {
                     let shift = scale.trailing_zeros();
                     with_saved_scratch(emit, &[], &[destination_low, destination_high], |emit, scratch_low, _| {
                         emit!(emit.output, Arm; Opcode::ShiftImmediate { operation: ShiftOperation::Left, width: IntegerWidth::U32 } => [register scratch_low, register index_low, immediate i64::from(shift)];);
@@ -962,7 +969,7 @@ impl Backend for ArmBackend {
         let value = verified_register(&operands[3]);
         let (value_low, value_high) = pair(value);
         let (index_low, _) = pair(index);
-        with_saved_scratch(emit, &[base], &[value_low, value_high], |emit, scratch_low, _| {
+        with_saved_scratch(emit, &[AllocatedOperand::PhysicalRegister(base)], &[value_low, value_high], |emit, scratch_low, _scratch_high| {
             emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register scratch_low, register base, register index_low];);
             if displacement != 0 {
                 if rotated_imm8(displacement) {
@@ -973,8 +980,8 @@ impl Backend for ArmBackend {
                     emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register scratch_low, register scratch_low, register registers::R0];);
                 }
             }
-            emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal("]"))]) => [register value_low, register scratch_low];);
-            emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal(", #4]"))]) => [register value_high, register scratch_low];);
+            emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Register } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: None }, register value_low];);
+            emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: Some(4) }, register value_high];);
         });
     }
 
@@ -1004,7 +1011,8 @@ impl Backend for ArmBackend {
         let (scratch_low, _) = pair(registers::R12);
         match rhs {
             AllocatedOperand::Immediate(value) if rotated_imm8(*value) => {
-                emit_binary(emit, operation, IntegerWidth::U32, scratch_low, scratch_low, *value);
+                materialize_u32(emit, registers::R0, *value);
+                emit_binary(emit, operation, IntegerWidth::U32, scratch_low, scratch_low, registers::R0);
             }
             AllocatedOperand::Immediate(value) => {
                 materialize_u32(emit, registers::R0, *value);
@@ -1122,13 +1130,13 @@ impl Backend for ArmBackend {
             let (first_low, first_high) = pair(first);
             let (second_low, second_high) = pair(second);
             let (index_low, _) = pair(index);
-            with_saved_scratch(emit, &[base], &[first_low, first_high, second_low, second_high], |emit, scratch_low, _| {
+            with_saved_scratch(emit, &[AllocatedOperand::PhysicalRegister(base)], &[first_low, first_high, second_low, second_high], |emit, scratch_low, scratch_high| {
                 emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register scratch_low, register base, register index_low];);
                 let _ = scale;
-                emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal("]"))]) => [register first_low, register scratch_low];);
-                emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal(", #4]"))]) => [register first_high, register scratch_low];);
-                emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal(", #8]"))]) => [register second_low, register scratch_low];);
-                emit!(emit.output, Arm; Opcode::Generic("str", [Some(Slot::Register("r", "")), Some(Slot::Literal("[")), Some(Slot::Register("r", "")), Some(Slot::Literal(", #12]"))]) => [register second_high, register scratch_low];);
+                emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Register } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: None }, register first_low];);
+                emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: Some(4) }, register first_high];);
+                emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: Some(8) }, register second_low];);
+                emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base: scratch_low, index: None, scale: None, displacement: Some(12) }, register second_high];);
             });
             return Ok(());
         }
@@ -1332,6 +1340,12 @@ impl Backend for ArmBackend {
                 emit!(emit.output, Arm; Opcode::AddSubtract { operation: arm_operation, flags: FlagUpdate::Preserve } => [register destination_low, register destination_low, register rhs_low];);
                 emit!(emit.output, Arm; Opcode::AddSubtractCarry(arm_operation) => [register destination_high, register destination_high, register rhs_high];);
             }
+            MultiplyWithOverflow | MultiplyCopy | Negate => {
+                return Err(finalization_error(
+                    emit.handler,
+                    "this overflow operation reaches a helper on ARMv7",
+                ));
+            }
         }
     }
 
@@ -1472,10 +1486,9 @@ impl Backend for ArmBackend {
         let rhs = verified_register(&operands[2]);
         let (rhs_low, _) = pair(rhs);
         match width {
-            IntegerWidth::U64 => Err(finalization_error(
-                emit.handler,
-                "64-bit remainder reaches a helper, not the ARMv7 backend",
-            )),
+            IntegerWidth::U64 => {
+                unreachable!("64-bit remainder reaches a helper, not the ARMv7 backend")
+            }
             _ => {
                 emit!(emit.output, Arm; Opcode::Divide { signed: true } => [register registers::R12, register lhs_low, register rhs_low];);
                 emit!(emit.output, Arm; Opcode::Generic("mls", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", ""))]) => [register destination_low, register registers::R12, register rhs_low, register lhs_low];);
@@ -1540,34 +1553,85 @@ impl Backend for ArmBackend {
                 let rhs = verified_register(&operands[2]);
                 let (lhs_low, _) = pair(lhs);
                 let (rhs_low, _) = pair(rhs);
-                emit!(emit.output, Arm; Opcode::Divide { signed: matches!(operation, DivideSigned32) } => [register destination_low, register lhs_low, register rhs_low];);
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::Divide { signed: matches!(operation, DivideSigned32) } => [register destination_low, register lhs_low, register rhs_low];
+                );
                 materialize_u32(emit, destination_high, 0);
                 Ok(())
             }
-            DivideSigned64 | DivideUnsigned64 | RemainderSigned32 | RemainderUnsigned32 | RemainderSigned64
-            | RemainderUnsigned64 => Err(finalization_error(
-                emit.handler,
-                "64-bit division and remainder reach a helper, not the ARMv7 backend",
-            )),
-            CountLeadingZeros32 | CountLeadingZeros64 => {
+            RemainderSigned32 | RemainderUnsigned32 => {
+                let lhs = verified_register(&operands[1]);
+                let rhs = verified_register(&operands[2]);
+                let (lhs_low, _) = pair(lhs);
+                let (rhs_low, _) = pair(rhs);
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::Divide { signed: matches!(operation, RemainderSigned32) } => [register registers::R12, register lhs_low, register rhs_low];
+                );
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::Generic("mls", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), Some(Slot::Register("r", ""))]) => [register destination_low, register registers::R12, register rhs_low, register lhs_low];
+                );
+                materialize_u32(emit, destination_high, 0);
+                Ok(())
+            }
+            CountLeadingZeros32 => {
                 let source = verified_register(&operands[1]);
                 let (source_low, _) = pair(source);
-                emit!(emit.output, Arm; Opcode::Generic("clz", [Some(Slot::Register("r", "")), Some(Slot::Register("r", "")), None, None]) => [register destination_low, register source_low];);
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::CountLeadingZeros(IntegerWidth::U32) => [register destination_low, register source_low];
+                );
                 materialize_u32(emit, destination_high, 0);
                 Ok(())
             }
-            CountTrailingZeros32 | PopulationCount32 | CountTrailingZeros64 | PopulationCount64
-            | RotateLeft32 | RotateRight32 | RotateLeft64 | RotateRight64 | Float64FromBits | Float32FromBits
-            | ConvertSigned64ToFloat32 | ConvertSigned64ToFloat64 | Float64ToBits | Float32ToBits
-            | TruncateFloat64ToSigned64 | RoundFloat64ToZero | RoundFloat64ToNearest | RoundFloat64Up
-            | RoundFloat64ToDown | SquareRootFloat64 | SquareRootFloat32 | PromoteFloat32 | DemoteFloat64
-            | AddFloat32 | SubtractFloat32 | MultiplyFloat32 | DivideFloat32 => Err(finalization_error(
+            CountLeadingZeros64 => {
+                let source = verified_register(&operands[1]);
+                let (source_low, source_high) = pair(source);
+                let nonzero_high = emit.unique_label("clz64_high_nonzero");
+                let done = emit.unique_label("clz64_done");
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::CompareImmediate(IntegerWidth::U32) => [register source_high, immediate 0];
+                );
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::BranchCondition(ArmCondition::NotEqual) => [label nonzero_high.clone()];
+                );
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::CountLeadingZeros(IntegerWidth::U32) => [register destination_low, register source_low];
+                );
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::AddSubtractImmediate { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register destination_low, register destination_low, immediate 32];
+                );
+                emit!(emit.output, Arm; Opcode::Branch => [label done.clone()];);
+                emit!(emit.output, Arm; Opcode::Label => [label nonzero_high];);
+                emit!(
+                    emit.output,
+                    Arm;
+                    Opcode::CountLeadingZeros(IntegerWidth::U32) => [register destination_low, register source_high];
+                );
+                emit!(emit.output, Arm; Opcode::Label => [label done];);
+                materialize_u32(emit, destination_high, 0);
+                Ok(())
+            }
+            _ => Err(finalization_error(
                 emit.handler,
-                "this numeric operation is not implemented for ARMv7 yet",
+                "the ARMv7 backend routes this numeric operation to a helper",
             )),
         }
     }
-
     fn finalize_vector(
         &self,
         emit: &mut Emit<'_>,
@@ -1598,22 +1662,19 @@ fn store_u64_at_values(emit: &mut Emit<'_>, value: PhysicalRegister, offset: i64
     let (low, high) = pair(value);
     let base = registers::R6;
     if offset == 0 {
-        let address = MachineMemoryAddress { base, index: None, scale: None, displacement: None };
-        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address address, register low];);
-        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address address, register high];);
+        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address MachineMemoryAddress { base, index: None, scale: None, displacement: None }, register low];);
+        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address MachineMemoryAddress { base, index: None, scale: None, displacement: None }, register high];);
         return;
     }
     if (-4095..=4095).contains(&offset) && offset % 4 == 0 {
-        let address = MachineMemoryAddress { base, index: None, scale: None, displacement: Some(offset) };
-        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address address, register low];);
-        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address address, register high];);
+        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base, index: None, scale: None, displacement: Some(offset) }, register low];);
+        emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Immediate } => [address MachineMemoryAddress { base, index: None, scale: None, displacement: Some(offset) }, register high];);
         return;
     }
     materialize_u32(emit, registers::R12, offset);
     emit!(emit.output, Arm; Opcode::AddSubtract { operation: AddSubtractOperation::Add, flags: FlagUpdate::Preserve } => [register registers::R12, register base, register registers::R12];);
-    let address = MachineMemoryAddress { base: registers::R12, index: None, scale: None, displacement: None };
-    emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address address, register low];);
-    emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address address, register high];);
+    emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address MachineMemoryAddress { base: registers::R12, index: None, scale: None, displacement: None }, register low];);
+    emit!(emit.output, Arm; Opcode::Store { width: MemoryWidth::Word, addressing: MemoryAddressing::Base } => [address MachineMemoryAddress { base: registers::R12, index: None, scale: None, displacement: None }, register high];);
 }
 
 /// Emit a u64 multiply into (destination_low, destination_low + 1) from four32-bit halves.

@@ -33,6 +33,7 @@ use super::ir::{
 use super::machine_verify::{define_machine_opcodes, operands_match};
 use super::registers::{PhysicalRegister, arm as registers};
 use crate::frontend::layout::KnownLayoutConstant;
+use crate::intrinsic::IntegerBinaryOperation;
 use crate::runtime_interface::{BREAKPOINT_CHECK, FALLBACK_HANDLER};
 use crate::{Architecture, CompileOptions, ObjectFormat};
 use std::fmt::Write;
@@ -472,39 +473,21 @@ impl Opcode {
             Operation::UnboxInt32 => Self::SignExtend32To64,
             Operation::Negate => Self::Negate,
             Operation::Not(width) => Self::BitwiseNot(width),
-            Operation::Memory(MemoryOperation::Load {
-                width,
-                signed,
-                address,
-            }) => {
-                let addressing = match address {
-                    super::description::MemoryOperand::Base(base) => {
-                        if operands[1].register() == Some(*base) {
-                            MemoryAddressing::Base
-                        } else {
-                            MemoryAddressing::Register
-                        }
+            Operation::Memory(MemoryOperation::Load { width, signed }) => {
+                let addressing = match operands.get(1) {
+                    Some(super::ir::Operand::Address(address)) if address.index.is_some() => {
+                        MemoryAddressing::Register
                     }
-                    super::description::MemoryOperand::Offset { base, offset } => {
-                        if operands[1].register() == Some(*base) && (0..4095).contains(offset) {
-                            MemoryAddressing::Immediate
-                        } else {
-                            MemoryAddressing::Register
-                        }
+                    Some(super::ir::Operand::Address(address))
+                        if address.displacement.is_some() =>
+                    {
+                        MemoryAddressing::Immediate
                     }
-                    super::description::MemoryOperand::Indexed { base, index } => {
-                        if operands[1].register() == Some(*base)
-                            && operands[2].register() == Some(*index)
-                        {
-                            MemoryAddressing::Register
-                        } else {
-                            MemoryAddressing::Base
-                        }
-                    }
+                    _ => MemoryAddressing::Base,
                 };
                 Opcode::Load {
-                    width: *width,
-                    signed: *signed,
+                    width,
+                    signed,
                     addressing,
                 }
             }
@@ -529,10 +512,6 @@ impl Opcode {
                     _ => Opcode::MoveRegister(IntegerWidth::U64),
                 }
             }
-            Operation::Compare { .. } => match operands.get(1) {
-                Some(super::ir::Operand::Immediate(_)) => Opcode::CompareImmediate(IntegerWidth::U32),
-                _ => Opcode::CompareRegister(IntegerWidth::U32),
-            },
             Operation::Float(_) | Operation::IntegerBinary { .. } | Operation::LoadEffectiveAddress => {
                 Self::select(operation)
             }
@@ -563,8 +542,7 @@ impl Opcode {
     }
 
     pub(crate) fn select(operation: super::description::Operation) -> Self {
-        use crate::intrinsic::FloatConversion;
-        use crate::intrinsic::FloatUnaryOperation;
+        use crate::intrinsic::{FloatUnaryOperation, FloatingPointOperation};
         match operation {
             Operation::AssertBranch(branch) => Self::select(Operation::Branch(branch)),
             Operation::AssertFailure => Self::UndefinedInstruction,
@@ -577,45 +555,39 @@ impl Opcode {
             Operation::IntegerBinary {
                 operation: binary,
                 width,
-                ..
             } => match binary {
-                BinaryOperation::Add => Opcode::AddSubtract {
+                IntegerBinaryOperation::Binary(BinaryOperation::Add) => Opcode::AddSubtract {
                     operation: AddSubtractOperation::Add,
                     flags: FlagUpdate::Preserve,
                 },
-                BinaryOperation::Subtract => Opcode::AddSubtract {
+                IntegerBinaryOperation::Binary(BinaryOperation::Subtract) => Opcode::AddSubtract {
                     operation: AddSubtractOperation::Subtract,
                     flags: FlagUpdate::Preserve,
                 },
-                BinaryOperation::BitwiseAnd => Opcode::Logical {
+                IntegerBinaryOperation::Binary(BinaryOperation::And) => Opcode::Logical {
                     operation: LogicalOperation::And,
                 },
-                BinaryOperation::BitwiseOr => Opcode::Logical {
+                IntegerBinaryOperation::Binary(BinaryOperation::Or) => Opcode::Logical {
                     operation: LogicalOperation::Or,
                 },
-                BinaryOperation::BitwiseXor => Opcode::Logical {
+                IntegerBinaryOperation::Binary(BinaryOperation::Xor) => Opcode::Logical {
                     operation: LogicalOperation::Xor,
                 },
-                BinaryOperation::Multiply => Opcode::Multiply(*width),
-                BinaryOperation::Divide | BinaryOperation::Modulo => Opcode::Divide { signed: true },
-                BinaryOperation::Min => Opcode::Pseudo,
-                BinaryOperation::Max => Opcode::Pseudo,
-                BinaryOperation::Pow => Opcode::Pseudo,
-                BinaryOperation::Shift(shift) => Opcode::Shift {
-                    operation: *shift,
-                    width: *width,
+                IntegerBinaryOperation::Binary(BinaryOperation::Multiply) => Opcode::Multiply,
+                IntegerBinaryOperation::Shift(shift) => Opcode::Shift {
+                    operation: shift,
+                    width,
                 },
-                BinaryOperation::RotateLeft | BinaryOperation::RotateRight => Opcode::Pseudo,
             },
             Operation::Compare { width, .. } => Opcode::CompareRegister(*width),
-            Operation::MemoryCompare => Opcode::FloatArithmetic(crate::intrinsic::FloatBinaryOperation::Compare),
+            Operation::Float(FloatingPointOperation::Unary(
+                FloatUnaryOperation::SquareRoot,
+            )) => Opcode::FloatUnarySqrt,
             Operation::Float(
-                crate::intrinsic::FloatOperation::Unary(FloatUnaryOperation::SquareRoot),
-            ) => Opcode::FloatUnarySqrt,
-            Operation::Float(crate::intrinsic::FloatOperation::Unary(
-                FloatUnaryOperation::Convert(conversion),
-            )) => Opcode::FloatConversion(*conversion),
-            Operation::Float(_) => Opcode::FloatArithmetic(crate::intrinsic::FloatBinaryOperation::Add),
+                FloatingPointOperation::Unary(FloatUnaryOperation::Convert(conversion))
+                | FloatingPointOperation::Convert(conversion),
+            ) => Opcode::FloatConversion(conversion),
+            Operation::Float(_) => Opcode::Pseudo,
             Operation::Control(
                 crate::intrinsic::ControlOperation::Throw
                 | crate::intrinsic::ControlOperation::Halt
@@ -764,7 +736,7 @@ fn generate_entry_point(out: &mut String, program: &Program, _fmt: ObjectFormat)
     w!(out);
 }
 
-fn generate_fallback_handler(out: &mut String, program: &Program, _object_format: ObjectFormat) {
+fn generate_fallback_handler(out: &mut String, program: &Program, object_format: ObjectFormat) {
     emit_handler_alignment(out, object_format);
     w!(out, "asm_debugger_trampoline:");
     w!(out, "    mov r0, {VM_REGISTER}");
@@ -978,12 +950,6 @@ fn emit_instruction(out: &mut String, insn: &MachineInstruction, handler: &Handl
         Opcode::DecompressCellPointer => {
             let [destination, source] = [insn.physical_register(0), insn.physical_register(1)];
             w!(out, "    add {destination}, r9, {source}");
-        }
-        Opcode::SelectNotEqualElseZero => {
-            let [destination, source] = [insn.physical_register(0), insn.physical_register(1)];
-            w!(out, "    cmp {source}, #0");
-            w!(out, "    movne {destination}, {source}");
-            w!(out, "    moveq {destination}, #0");
         }
         _ => unreachable!("target pseudo reached the ARM machine printer"),
     }
