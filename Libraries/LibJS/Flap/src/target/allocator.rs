@@ -256,7 +256,12 @@ pub(crate) fn allocate_handler(
         Ok(assignments) => assignments,
         Err(error) => match crate::target::spill::SpillArea::of(runtime) {
             Some(area) => return allocate_with_spills(handler, runtime, area, error),
-            None => return Err(error),
+            None => {
+                return Err(allocation_error(
+                    &handler.name,
+                    format!("{error} [no spill area in the layout constants]"),
+                ));
+            }
         },
     };
     finish_allocation(handler, &assignments, runtime)
@@ -327,7 +332,10 @@ fn allocate_with_spills(
             return finish_allocation(&function, &assignments, runtime);
         }
     }
-    Err(original_error)
+    Err(allocation_error(
+        &function.name,
+        format!("{original_error} [spilled {slot} slots and still no coloring]"),
+    ))
 }
 
 /// For each instruction of `function`, the indices of the virtual registers live right after it. Cold annotations
