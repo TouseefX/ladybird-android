@@ -570,10 +570,8 @@ pub(crate) struct InstructionDescription {
     pub(crate) zeroes_if_inputs_alias: bool,
     pub(crate) x86_64: ArchSpec,
     pub(crate) aarch64: ArchSpec,
-    /// ARMv7's footprint. Until the arm backend's instruction family lands, the builders copy
-    /// the AArch64 footprint into it, whose registers are tagged AArch64 and so do not name
-    /// ARM registers; nothing reads it while opcode selection for ARM panics rather than
-    /// selecting an instruction.
+    /// ARMv7's footprint. The scratch builders give it the r12:lr pair; the rest of the fields
+    /// start empty, and the arm backend names the registers it needs when it emits.
     pub(crate) arm: ArchSpec,
 }
 
@@ -631,6 +629,11 @@ impl InstructionDescription {
         self
     }
 
+    const fn arm(mut self, specification: ArchSpec) -> Self {
+        self.arm = specification;
+        self
+    }
+
     const fn variadic(
         mut self,
         kind: OperandKind,
@@ -651,11 +654,17 @@ impl InstructionDescription {
     }
 
     /// Scratch registers appended after every operand, per architecture.
+    ///
+    /// ARMv7 takes the r12:lr pair wherever another architecture takes scratch registers: r12 is
+    /// the intra-procedure-call scratch and lr rides along so the pair can hold a u64.
     const fn scratches(mut self, x86_64: &'static [PhysicalRegister], aarch64: &'static [PhysicalRegister]) -> Self {
         self.x86_64.trailing_scratch_registers = x86_64;
         self.aarch64.trailing_scratch_registers = aarch64;
-        // See the field's comment: a placeholder until the arm footprint lands.
-        self.arm.trailing_scratch_registers = aarch64;
+        self.arm.trailing_scratch_registers = if x86_64.is_empty() && aarch64.is_empty() {
+            &[]
+        } else {
+            &[super::registers::arm::R12, super::registers::arm::LR]
+        };
         self
     }
 
@@ -668,8 +677,11 @@ impl InstructionDescription {
     ) -> Self {
         self.x86_64.scratch_registers_before_trailing_operands = x86_64;
         self.aarch64.scratch_registers_before_trailing_operands = aarch64;
-        // See the field's comment: a placeholder until the arm footprint lands.
-        self.arm.scratch_registers_before_trailing_operands = aarch64;
+        self.arm.scratch_registers_before_trailing_operands = if x86_64.is_empty() && aarch64.is_empty() {
+            &[]
+        } else {
+            &[super::registers::arm::R12, super::registers::arm::LR]
+        };
         self
     }
 
@@ -793,6 +805,7 @@ fn numeric_description(operation: crate::intrinsic::NumericOperation) -> &'stati
                 plain(&[GprOut, GprIn, GprIn])
                     .x86_64(spec().outputs(&[RAX]).fixed(&[(0, RAX)]).scratches(&[RDX]))
                     .aarch64(spec().scratches(&[X9]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         RemainderSigned32 | RemainderUnsigned32 | RemainderSigned64 | RemainderUnsigned64 => {
@@ -800,6 +813,7 @@ fn numeric_description(operation: crate::intrinsic::NumericOperation) -> &'stati
                 plain(&[GprOut, GprIn, GprIn])
                     .x86_64(spec().outputs(&[RDX]).fixed(&[(0, RDX)]).scratches(&[RAX]))
                     .aarch64(spec().scratches(&[X9]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         CountLeadingZeros32 | CountTrailingZeros32 | PopulationCount32 | CountLeadingZeros64 | CountTrailingZeros64
@@ -854,6 +868,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .call()
                     .x86_64(spec().scratches(&[RAX, RCX]))
                     .aarch64(spec().scratches(&[X9, X10]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         Operation::Call(CallKind::BinarySlowPath) => {
@@ -863,6 +878,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .call()
                     .x86_64(spec().scratches(&[RAX, R11]))
                     .aarch64(spec().scratches(&[X9, X10]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         Operation::Call(CallKind::JumpSlowPath) => {
@@ -872,6 +888,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .call()
                     .x86_64(spec().scratches(&[RAX, R11]))
                     .aarch64(spec().scratches(&[X9, X10]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         Operation::Call(CallKind::Helper) => {
@@ -880,6 +897,12 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .call()
                     .x86_64(spec().inputs(&[RCX]).outputs(&[RAX]).fixed(&[(1, RCX), (2, RAX)]))
                     .aarch64(spec().inputs(&[X0]).outputs(&[X0]).fixed(&[(1, X0), (2, X0)]))
+                    .arm(
+                        spec()
+                            .inputs(&[super::registers::arm::R0])
+                            .outputs(&[super::registers::arm::R0])
+                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R0)]),
+                    )
             }
         }
         Operation::Call(CallKind::Interpreter) => {
@@ -888,6 +911,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                     .call()
                     .x86_64(spec().outputs(&[RAX]).fixed(&[(1, RAX)]))
                     .aarch64(spec().outputs(&[X0]).fixed(&[(1, X0)]))
+                    .arm(spec().outputs(&[super::registers::arm::R0]).fixed(&[(1, super::registers::arm::R0)]))
             }
         }
         Operation::Call(CallKind::HelperWithTwoArguments) => {
@@ -906,6 +930,12 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                             .outputs(&[X0])
                             .fixed(&[(1, X0), (2, X1), (3, X0)]),
                     )
+                    .arm(
+                        spec()
+                            .inputs(&[super::registers::arm::R0, super::registers::arm::R1])
+                            .outputs(&[super::registers::arm::R0])
+                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R1), (3, super::registers::arm::R0)]),
+                    )
             }
         }
         Operation::Call(CallKind::RawNative) => {
@@ -919,6 +949,12 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                             .scratches(&[R11]),
                     )
                     .aarch64(spec().outputs(&[X0, X1]).fixed(&[(1, X0), (2, X1)]).scratches(&[X9]))
+                    .arm(
+                        spec()
+                            .outputs(&[super::registers::arm::R0, super::registers::arm::R1])
+                            .fixed(&[(1, super::registers::arm::R0), (2, super::registers::arm::R1)])
+                            .scratches(&[super::registers::arm::R12]),
+                    )
             }
         }
         Operation::LoadVm => &const { plain(&[GprOut]) },
@@ -928,6 +964,11 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                 plain(&[Imm, GprInOrImm])
                     .variadic(GprScratch, 1, Some(2), &[])
                     .aarch64(spec().selected_variadic(0).scratches(&[X9, X10]))
+                    .arm(
+                        spec()
+                            .selected_variadic(0)
+                            .scratches(&[super::registers::arm::R12, super::registers::arm::LR]),
+                    )
             }
         }
         Operation::LoadLabel => &const { plain(&[GprOut, Imm]).scratches(&[], &[X9]) },
@@ -1087,6 +1128,7 @@ fn lookup_operation(operation: Operation) -> &'static InstructionDescription {
                 plain(&[GprOut, GprIn, GprIn])
                     .x86_64(spec().outputs(&[RDX]).fixed(&[(0, RDX)]).scratches(&[RAX]))
                     .aarch64(spec().scratches(&[X9]))
+                    .arm(spec().scratches(&[super::registers::arm::R12, super::registers::arm::LR]))
             }
         }
         Operation::Overflow(AddWithOverflow) | Operation::Overflow(SubtractWithOverflow) => {
