@@ -540,8 +540,7 @@ impl Opcode {
             }
             Operation::Float(_) => Opcode::Pseudo,
             Operation::Memory(MemoryOperation::Load { .. } | MemoryOperation::Store(_))
-            | Operation::Move(_)
-            | Operation::IntegerBinary { .. } => {
+            | Operation::Move(_) => {
                 unreachable!("operand-sensitive operation must use select_for_operands")
             }
             _ => Self::Pseudo,

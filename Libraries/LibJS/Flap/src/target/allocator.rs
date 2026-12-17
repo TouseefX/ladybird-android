@@ -899,7 +899,7 @@ fn allocate(
         // the neighbouring register -- so only even bases are handed out and the odd halves
         // stay reserved as high halves. r12 (the undeclared scratch) and lr are not in the
         // pool to begin with.
-        gpr_pool.retain(|register| register.number % 2 == 0);
+        gpr_pool.retain(|register| register.number() % 2 == 0);
     }
     let fpr_pool = mapping.fp_temporaries.to_vec();
 
